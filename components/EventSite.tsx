@@ -5,12 +5,12 @@ import type { Team } from "@/lib/teams";
 
 const TABS: [string, string][] = [
   ["home", "Home"],
-  ["schedule", "Schedule"],
   ["flights", "Flights"],
+  ["schedule", "Schedule"],
   ["formats", "Formats"],
+  ["contests", "Contests"],
   ["horserace", "Horse Race"],
   ["parimutuel", "Parimutuel"],
-  ["contests", "Contests"],
 ];
 
 const TITLES: Record<string, string> = {
@@ -27,6 +27,13 @@ const HR_LABEL: Record<string, string> = {
   green1: "Green 1",
   green2: "Green 2",
   combo: "Combo",
+};
+
+// Tournament (overall event) flights are named by tee selection.
+const FLIGHT_LABEL: Record<string, string> = {
+  "1": "Green Tee Flight 1",
+  "2": "Green Tee Flight 2",
+  "3": "Combo Tee Flight",
 };
 
 function Horseshoe({ size = 26 }: { size?: number }) {
@@ -71,7 +78,7 @@ export default function EventSite({ teams }: { teams: Team[] }) {
   const groups = flightOrder
     .map((f) => ({
       flight: f,
-      label: f === null ? "Additional Teams" : `Flight ${f}`,
+      label: f === null ? "Additional Teams" : FLIGHT_LABEL[String(f)] ?? `Flight ${f}`,
       teams: teams.filter((t) => (t.flight ?? null) === f),
     }))
     .filter((g) => g.teams.length > 0);
@@ -145,6 +152,11 @@ export default function EventSite({ teams }: { teams: Team[] }) {
             <div className="wrap">
               <div className="facts">
                 <div>
+                  <div className="k">Practice Round</div>
+                  <div className="v">Aug 3</div>
+                  <div className="n">1:00 PM tee times &amp; on</div>
+                </div>
+                <div>
                   <div className="k">The Rounds</div>
                   <div className="v">Aug 4 &amp; 5</div>
                   <div className="n">Tuesday &amp; Wednesday</div>
@@ -153,11 +165,6 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                   <div className="k">Shotgun Start</div>
                   <div className="v">9:00 AM</div>
                   <div className="n">Check-in &amp; breakfast 7:30</div>
-                </div>
-                <div>
-                  <div className="k">Practice Round</div>
-                  <div className="v">Aug 3</div>
-                  <div className="n">1:00 PM tee times &amp; on</div>
                 </div>
                 <div>
                   <div className="k">The Clubhouse</div>
@@ -401,14 +408,14 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                   <div className="eyebrow">Two-Day Competition</div>
                   <h3>Tournament Flights</h3>
                   <p>
-                    The field is split into three flights by team index. Every flight plays for its own low-net prizes
-                    &mdash; first, second, and third &mdash; in addition to the overall Low Gross and Low Net awards
-                    contested across the whole field.
+                    The field is split into three flights. Every flight plays for its own low-net prizes &mdash; first,
+                    second, and third &mdash; in addition to the overall Low Gross and Low Net awards contested across
+                    the whole field.
                   </p>
                   <ul className="clean">
-                    <li><strong>Flight 1</strong> &mdash; lowest team indexes</li>
-                    <li><strong>Flight 2</strong> &mdash; middle team indexes</li>
-                    <li><strong>Flight 3</strong> &mdash; highest team indexes</li>
+                    <li><strong>Green Tee Flight 1</strong> &mdash; plays the Green tees</li>
+                    <li><strong>Green Tee Flight 2</strong> &mdash; plays the Green tees</li>
+                    <li><strong>Combo Tee Flight</strong> &mdash; plays the Green/Hollins Combo tees</li>
                   </ul>
                 </div>
                 <div className="panel">
@@ -559,10 +566,10 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                   <p className="fine">Pace of play: this is a Stableford event &mdash; if you&rsquo;re worse than a net bogey, pick up and move to the next hole.</p>
                 </div>
                 <div className="panel">
-                  <h3>Scramble &amp; Shamble Rules</h3>
+                  <h3>Scramble Rules</h3>
                   <ul className="clean">
                     <li>Selected shots may be played within <strong>one club length</strong> of the chosen ball, no closer to the hole.</li>
-                    <li>The ball must stay in the <strong>same cut</strong>: rough stays in rough, fringe in fringe, penalty area in the penalty area.</li>
+                    <li>You may move the ball between cuts of grass &mdash; but <strong>never onto the putting green</strong>, and <strong>never out of a penalty area or bunker</strong> (a ball that lies in a bunker or penalty area must be played from there).</li>
                     <li>On the greens, place within <strong>one putter-head</strong> of the selected putt, no nearer the hole.</li>
                   </ul>
                   <h4>Tees</h4>
@@ -727,9 +734,9 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                   <h3>Tournament Prizes</h3>
                   <div className="prize"><span className="nm big">Overall Low Gross</span><span className="aw">Over the field</span></div>
                   <div className="prize"><span className="nm big">Overall Low Net</span><span className="aw">Over the field</span></div>
-                  <div className="prize"><span className="nm">Flight 1 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
-                  <div className="prize"><span className="nm">Flight 2 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
-                  <div className="prize"><span className="nm">Flight 3 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
+                  <div className="prize"><span className="nm">Green Tee Flight 1 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
+                  <div className="prize"><span className="nm">Green Tee Flight 2 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
+                  <div className="prize"><span className="nm">Combo Tee Flight &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
                 </div>
                 <div className="panel">
                   <div className="eyebrow">On the Course &amp; At the Race</div>

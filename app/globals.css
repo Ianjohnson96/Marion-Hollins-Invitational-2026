@@ -70,8 +70,8 @@ header.site{
   border-bottom:1px solid var(--line);
 }
 .brandbar{
-  max-width:1120px;margin:0 auto;padding:12px 22px;
-  display:flex;align-items:center;gap:16px;justify-content:space-between;
+  max-width:1120px;margin:0 auto;padding:11px 22px;
+  display:flex;flex-direction:column;align-items:center;gap:9px;
 }
 .brand{display:flex;align-items:center;gap:13px;text-decoration:none;color:inherit;flex:none;background:none;border:none;cursor:pointer;text-align:left;font:inherit;padding:0;}
 .brand img{width:42px;height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.15));}
@@ -79,21 +79,20 @@ header.site{
 :root[data-theme="dark"] .brand .bt1{color:var(--gold-bright);}
 @media (prefers-color-scheme:dark){.brand .bt1{color:var(--gold-bright);}:root[data-theme="light"] .brand .bt1{color:var(--green);}}
 .brand .bt2{font-family:var(--disp);font-style:italic;font-size:14px;color:var(--ink-soft);letter-spacing:.02em;}
-nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
-nav.tabs::-webkit-scrollbar{display:none;}
+nav.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;width:100%;border-top:1px solid var(--line);padding-top:5px;}
 nav.tabs button{
   appearance:none;border:none;background:none;cursor:pointer;white-space:nowrap;
-  font-family:var(--disp);font-weight:600;text-transform:uppercase;letter-spacing:.18em;
-  font-size:14px;color:var(--ink-soft);padding:9px 15px 7px;border-bottom:2px solid transparent;
+  font-family:var(--disp);font-weight:600;text-transform:uppercase;letter-spacing:.14em;
+  font-size:13.5px;color:var(--ink-soft);padding:7px 13px 5px;border-bottom:2px solid transparent;
   transition:color .2s,border-color .2s;
 }
 nav.tabs button:hover{color:var(--ink);}
 nav.tabs button[aria-current="true"]{color:var(--claret);border-bottom-color:var(--gold);}
 :root[data-theme="dark"] nav.tabs button[aria-current="true"]{color:var(--gold-bright);}
 @media (prefers-color-scheme:dark){nav.tabs button[aria-current="true"]{color:var(--gold-bright);}}
-@media (max-width:860px){
-  .brandbar{flex-direction:column;gap:10px;padding:11px 14px 0;}
-  nav.tabs{width:100%;justify-content:flex-start;border-top:1px solid var(--line);padding-top:4px;}
+@media (max-width:600px){
+  .brandbar{padding:10px 12px;}
+  nav.tabs button{padding:7px 10px 5px;letter-spacing:.1em;}
 }
 
 /* generic section */
