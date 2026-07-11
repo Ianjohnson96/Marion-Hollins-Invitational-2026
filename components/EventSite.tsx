@@ -31,10 +31,16 @@ const HR_LABEL: Record<string, string> = {
 
 // Tournament (overall event) flights are named by tee selection.
 const FLIGHT_LABEL: Record<string, string> = {
-  "1": "Green Tee Flight 1",
-  "2": "Green Tee Flight 2",
+  "1": "Green Tee 1st Flight",
+  "2": "Green Tee 2nd Flight",
   "3": "Combo Tee Flight",
 };
+
+// Handicap indexes: plus handicaps are stored negative (e.g. -1.4 → "+1.4").
+function fmtIndex(v: number | null): string {
+  if (v === null) return "";
+  return v < 0 ? "+" + Math.abs(v).toFixed(1) : v.toFixed(1);
+}
 
 function Horseshoe({ size = 26 }: { size?: number }) {
   return (
@@ -413,8 +419,8 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                     the whole field.
                   </p>
                   <ul className="clean">
-                    <li><strong>Green Tee Flight 1</strong> &mdash; plays the Green tees</li>
-                    <li><strong>Green Tee Flight 2</strong> &mdash; plays the Green tees</li>
+                    <li><strong>Green Tee 1st Flight</strong> &mdash; plays the Green tees</li>
+                    <li><strong>Green Tee 2nd Flight</strong> &mdash; plays the Green tees</li>
                     <li><strong>Combo Tee Flight</strong> &mdash; plays the Green/Hollins Combo tees</li>
                   </ul>
                 </div>
@@ -446,31 +452,40 @@ export default function EventSite({ teams }: { teams: Team[] }) {
 
               <h4 className="mt40">Teams &amp; Pairings</h4>
               {flightsPresent ? (
-                groups.map((g) => (
-                  <div className="flight-group" key={g.label}>
-                    <h4>{g.label}</h4>
-                    <div className="teamgrid">
-                      {g.teams.map((t) => (
-                        <div className="teamcard" key={t.id}>
-                          <div className="tname">
-                            <span>{t.name || "Team"}</span>
-                            {t.horseRaceFlight && HR_LABEL[t.horseRaceFlight] && (
-                              <span className="hrtag">{HR_LABEL[t.horseRaceFlight]}</span>
-                            )}
+                <>
+                  <p className="fine">Team and player indexes as of July 11 — final adjustments may occur before play.</p>
+                  {groups.map((g) => (
+                    <div className="flight-group" key={g.label}>
+                      <h4>{g.label}</h4>
+                      <div className="teamgrid">
+                        {g.teams.map((t) => (
+                          <div className="teamcard" key={t.id}>
+                            <div className="tname">
+                              <span>{t.name || "Team"}</span>
+                              {t.teamIndex !== null ? (
+                                <span className="hrtag">{fmtIndex(t.teamIndex)}</span>
+                              ) : (
+                                t.horseRaceFlight &&
+                                HR_LABEL[t.horseRaceFlight] && (
+                                  <span className="hrtag">{HR_LABEL[t.horseRaceFlight]}</span>
+                                )
+                              )}
+                            </div>
+                            <ul>
+                              {t.players.map((p, i) => (
+                                <li key={i}>
+                                  {p.name}
+                                  {p.index !== null && <span className="pidx"> ({fmtIndex(p.index)})</span>}
+                                  {!p.isMember && <span className="guest"> · guest</span>}
+                                </li>
+                              ))}
+                            </ul>
                           </div>
-                          <ul>
-                            {t.players.map((p, i) => (
-                              <li key={i}>
-                                {p.name}
-                                {!p.isMember && <span className="guest"> · guest</span>}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </>
               ) : (
                 <div className="tba">
                   <span className="big">🏆&nbsp; Team rosters &amp; flight assignments</span>
@@ -734,8 +749,8 @@ export default function EventSite({ teams }: { teams: Team[] }) {
                   <h3>Tournament Prizes</h3>
                   <div className="prize"><span className="nm big">Overall Low Gross</span><span className="aw">Over the field</span></div>
                   <div className="prize"><span className="nm big">Overall Low Net</span><span className="aw">Over the field</span></div>
-                  <div className="prize"><span className="nm">Green Tee Flight 1 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
-                  <div className="prize"><span className="nm">Green Tee Flight 2 &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
+                  <div className="prize"><span className="nm">Green Tee 1st Flight &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
+                  <div className="prize"><span className="nm">Green Tee 2nd Flight &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
                   <div className="prize"><span className="nm">Combo Tee Flight &mdash; Low Net</span><span className="aw">1st · 2nd · 3rd</span></div>
                 </div>
                 <div className="panel">

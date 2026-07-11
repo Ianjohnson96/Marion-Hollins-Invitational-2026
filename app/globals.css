@@ -262,6 +262,7 @@ td.num,th.num{text-align:right;}
 .teamcard li{padding:4px 0;border-bottom:1px dotted var(--line);font-size:15.5px;}
 .teamcard li:last-child{border-bottom:none;}
 .teamcard li .guest{color:var(--ink-soft);font-style:italic;}
+.teamcard li .pidx{color:var(--ink-soft);font-variant-numeric:tabular-nums;}
 
 /* divider band with photo */
 .histband{position:relative;height:340px;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;margin:8px 0;}
