@@ -1,10 +1,7 @@
 import * as THREE from 'three';
-import { segDist, S } from '../sim/hole.js';
-import { noise2 } from '../sim/rng.js';
 import { gridUniforms } from './shared.js';
+import { S } from '../sim/hole.js';
 
-/** The trails between holes are only a picture; the rules know them as open ground. */
-export const TRAIL = 8;
 const nearest = (t) => { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
 
 /**
@@ -16,10 +13,6 @@ export function createGround(world) {
   const W = Math.max(...holes.map((h) => (h.x0 - x0) * 4 + h.W)), H = Math.max(...holes.map((h) => (h.z0 - z0) * 4 + h.H));
   const data = new Uint8Array(W * H * 4), full = new Uint8Array(W * H);
 
-  for (const t of course.trails) for (let k = 1; k < t.length; k++) {
-    const [a, b] = [t[k - 1], t[k]], R = course.trailWidth + 0.4, i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R - x0) * 4)), i1 = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + R - x0) * 4)), j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R - z0) * 4)), j1 = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + R - z0) * 4));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) / 4, z = z0 + (j + 0.5) / 4; if (segDist(x, z, ...a, ...b)[0] < 1.25 + (noise2(x * 0.6, z * 0.6, 3) - 0.5) * 0.9) data[(j * W + i) * 4 + 2] = TRAIL * 16; }
-  }
   const write = (h, [i0, j0, i1, j1]) => {
     const ox = (h.x0 - x0) * 4, oz = (h.z0 - z0) * 4, id = h.def.id;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -41,7 +34,7 @@ export function createGround(world) {
   const land = new THREE.DataTexture(lie, lw, lh, THREE.RGBAFormat, THREE.HalfFloatType); land.minFilter = land.magFilter = THREE.LinearFilter;
   for (const t of [state, base, land]) t.needsUpdate = true;
   const u = gridUniforms; u.uState.value = state; u.uFull.value = base; u.uLand.value = land; u.uGrid.value.set(x0, z0, 4, 0); u.uGridSize.value.set(W, H); u.uLandAt.value.set(world.x0, world.z0, lw, lh);
-  course.holes.filter((d) => d.pond).slice(0, 2).forEach((d, i) => u.uPonds.value[i].set(...d.pond));
+  course.holes.filter((d) => d.pond).slice(0, 4).forEach((d, i) => u.uPonds.value[i].set(...d.pond));
 
   return {
     x0, z0, W, H, data,

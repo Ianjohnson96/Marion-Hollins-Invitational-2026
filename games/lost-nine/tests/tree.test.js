@@ -12,7 +12,7 @@ it('is well formed', () => {
   expect(new Set(NODES.map((n) => n.id)).size).toBe(NODES.length); const repairs = new Set(ALL_REPAIRS.map((r) => r.id));
   for (const n of NODES) {
     if (n.id !== 'root') { expect(byId.get(n.req), n.id).toBeTruthy(); expect((byId.get(n.req).needs ?? 0) <= (n.needs ?? 0), `${n.id} opens before its parent`).toBe(true); expect(LIMBS[n.limb]).toBeTruthy(); expect(cost(n, 0)).toBeGreaterThan(0); }
-    expect(n.joke.length).toBeGreaterThan(5); expect(ICONS[n.icon], n.icon).toBeTruthy(); expect(n.needs ?? 0).toBeLessThanOrEqual(9); if (n.repair) expect(repairs.has(n.repair)).toBe(true);
+    expect(n.joke.length).toBeGreaterThan(5); expect(ICONS[n.icon], n.icon).toBeTruthy(); expect(n.needs ?? 0).toBeLessThanOrEqual(18); if (n.repair) expect(repairs.has(n.repair)).toBe(true);
     for (let r = 0; r <= n.ranks; r++) expect(String(n.show(r)), n.id).not.toMatch(/undefined|NaN|null/);
   }
 });
@@ -28,6 +28,6 @@ it('refuses what you cannot afford, cannot reach or already have', () => {
 });
 it('has a mower for every kind of growth and a tool for every job', () => { const s = deriveStats(Object.fromEntries(NODES.map((n) => [n.id, n.ranks]))); expect(s.grade).toBeGreaterThanOrEqual(Math.max(...COURSES[0].holes.map((h) => h.tough))); for (const t of [3, 4, 5, 6, 7, 8]) expect(NODES.some((n) => n.tool === t), `tool ${t}`).toBe(true); });
 it('has words for every hole and a place for every building', () => {
-  for (const d of COURSES[0].areas) { expect(FINDS[d.id], d.name).toHaveLength(5); expect(FINISHED[d.id]).toBeTruthy(); expect(LETTERS[d.id].length).toBeGreaterThan(3); }
+  for (const d of COURSES[0].areas) { if (d.path) continue; expect(FINDS[d.id], d.name).toHaveLength(5); expect(FINISHED[d.id]).toBeTruthy(); expect(LETTERS[d.id].length).toBeGreaterThan(3); }
   for (const id in REPAIRS) { expect(BUILDINGS[id]).toBeTruthy(); const c = REPAIRS[id].jobs.map((j) => j.cost); expect([...c].sort((a, b) => a - b)).toEqual(c); }
 });

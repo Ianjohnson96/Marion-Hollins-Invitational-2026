@@ -7,12 +7,13 @@ import { stepLeaves } from './leaves.js';
 import { createHelpers, stepHelpers } from './helpers.js';
 import { createShows } from './shows.js';
 import { createGuests } from './guests.js';
-import { blasts, DECK, objectsNear, pickUp, damage, useTool } from './tools.js';
+import { createHire } from './carts.js';
+import { blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
 
 export { toolsOwned, leafModes } from './tools.js';
-const HOLE_BONUS = 150, FIND_PAY = 12, SHOP_NEAR = 7.5, CART = [0, 8.5, 11.5];
+const HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, SHOP_NEAR = 7.5, CART = [0, 8.5, 11.5];
 
 export function createGame(data = null) {
   const courses = data?.courses ?? 0, course = COURSES[courses % COURSES.length], log = data?.log ?? {}, world = createWorld(course, log);
@@ -20,12 +21,12 @@ export function createGame(data = null) {
   const game = {
     world, course, holes: world.holes, courses,
     cash: data?.cash ?? 0, owned: { root: 1, ...(data?.owned ?? {}) }, built: data?.built ?? {}, /** building work paid for: { id: seconds done } */ sites: data?.sites ?? {},
-    stats: deriveStats({}), at: clamp(data?.at ?? 10, 1, world.holes.length), done: 0,
+    stats: deriveStats({}), at: clamp(data?.at ?? course.lawn, 1, world.holes.length), done: 0,
     bag: { units: 0, value: 0, ...(data?.bag ?? {}) }, combo: { level: 0, idle: 9 },
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
     seen: data?.seen ?? {}, ended: data?.ended ?? false,
-    time: 0, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null),
+    time: 0, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), paths: 0,
     player: { x: sx, z: sz, vx: 0, vz: 0, yaw: data?.yaw ?? 0, tool: 1, leafMode: 0, mowYaw: data?.yaw ?? 0, load: 0, working: false, speed: 0, cart: 0 },
     /** Gerald and his cart. The bins on each hole are always there; Gerald is the one that comes to you. */
     trailer: { x: course.oak[0] + 4.5, z: course.oak[1] - 3, yaw: 0.4, path: /** @type {number[][]} */ ([]), moving: false },
@@ -36,10 +37,13 @@ export function createGame(data = null) {
     logOf(n) { return (this.log[n] ??= { finished: false, finds: [], letters: 0 }); },
     get rec() { return this.logOf(this.at); },
     refresh() { this.stats = deriveStats(this.owned, this.built, this.courses); this.count(); },
-    count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; },
+    count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; this.paths = this.course.legs.filter((d) => this.logOf(d.id).finished).length; },
+    /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
+    percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
+    total() { let v = 0; for (const h of this.holes) v += (h.def.path ? 0.25 : 1) * this.percent(h.def.id); return Math.floor(v / (this.course.holes.length + 1 + this.course.legs.length * 0.25)); },
     comboNow() { return 1 + (this.stats.comboMax - 1) * this.combo.level; },
     /** What work is worth on a hole. The lawn keeps up with the rest of the course. */
-    payOf(h) { return h.def.pay * (h.def.grounds ? 1.45 ** this.done : 1); },
+    payOf(h) { return h.def.pay * (h.def.grounds ? LAWN ** this.done : 1); },
     rate(h) { return this.payOf(h) * this.stats.price * this.stats.income; },
     leafValue(h) { return h.def.leafPay * this.rate(h); },
     /** Holes a circle might touch. */
@@ -63,7 +67,7 @@ export function createGame(data = null) {
 
     /** Every place a bag can be emptied, nearest first. */
     bins() {
-      const p = this.player, out = this.holes.map((h) => ({ x: h.def.trailer[0], z: h.def.trailer[1], goat: false })); if (this.stats.gerald) out.push({ x: this.trailer.x, z: this.trailer.z, goat: true });
+      const p = this.player, out = this.holes.filter((h) => !h.def.noBin).map((h) => ({ x: h.def.trailer[0], z: h.def.trailer[1], goat: false })); if (this.stats.gerald) out.push({ x: this.trailer.x, z: this.trailer.z, goat: true });
       for (const b of out) b.d = Math.hypot(b.x - p.x, b.z - p.z);
       return out.sort((a, b) => a.d - b.d);
     },
@@ -123,7 +127,9 @@ export function createGame(data = null) {
       p.working = false; p.yaw = input.yaw; p.aim = input.aim ?? 0; if (input.tool) p.tool = input.tool;
       this.move(dt, input);
       // The hole you stand on is the one on the scorecard. The edges of two may touch, so it takes a clear step.
-      if (!(this.hole.edge(p.x, p.z) > 0)) { const h = this.world.at(p.x, p.z); if (h && h !== this.hole && h.edge(p.x, p.z) > 0.6) { this.at = h.def.id; this.events.push({ type: 'enter', n: this.at, finished: this.rec.finished }); } }
+      // Brushing or crossing a cart path does not count, only setting off along one.
+      const off = this.hole.edge(p.x, p.z);
+      if (!(off > 0)) { const h = this.world.at(p.x, p.z), on = h && h !== this.hole && h.edge(p.x, p.z) > 0.6; this.onPath = on && h.def.path ? (this.onPath ?? 0) + dt : 0; if (on && (!h.def.path || this.hole.def.path || off < -5 || this.onPath > 2)) { this.at = h.def.id; this.events.push({ type: 'enter', n: this.at, finished: this.rec.finished }); } }
       this.bin = this.bins()[0];
       if (input.using && p.cart < 0.5) useTool(this, dt); else p.load = lerp(p.load, 0, 1 - Math.exp(-8 * dt));
 
@@ -138,7 +144,7 @@ export function createGame(data = null) {
         this.earnCash(this.leafValue(h) * this.comboNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
       this.siteTick(dt, input);
-      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.shows.step(dt, input);
+      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input);
       pickUp(this); this.lookAround(); this.act(input);
       if ((this.jobLook -= dt) <= 0) { this.jobLook = 0.2; this.checkJobs(); if ((this.bagTick = (this.bagTick ?? 0) + 1) % 5 === 0) this.watchBag(); }
     },
@@ -162,7 +168,7 @@ export function createGame(data = null) {
       }
       if (this.bag.units > 0 && this.bin.d < s.throwRange) list.push({ id: 'bin', do: () => this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand') });
       const shop = this.shopAt(); if (s.shopRange < 2 && shop.d <= 0 && Math.hypot(shop.x - p.x, shop.z - p.z) < 4.5) list.push({ id: 'shop', do: () => this.events.push({ type: 'opentree' }) });
-      if (this.rec.finished && !this.hole.def.grounds) { const [gx, gz, gr] = greenOf(this.hole.def); if (Math.hypot(gx - p.x, gz - p.z) < gr - 1) list.push({ id: 'putt', best: this.rec.putt, do: () => this.events.push({ type: 'putt' }) }); }
+      if (this.rec.finished && !this.hole.def.grounds && !this.hole.def.path) { const [gx, gz, gr] = greenOf(this.hole.def); if (Math.hypot(gx - p.x, gz - p.z) < gr - 1) list.push({ id: 'putt', best: this.rec.putt, do: () => this.events.push({ type: 'putt' }) }); }
       this.action = list[0] ?? null;
       if (input.interact && this.action?.do) this.action.do();
     },
@@ -171,7 +177,7 @@ export function createGame(data = null) {
       const p = this.player, s = this.stats, w = this.world, wet = this.surfaceAt(p.x, p.z) === S.WATER;
       const carting = s.cart > 0 && input.sprint && !input.using && !wet; p.cart += ((carting ? 1 : 0) - p.cart) * (1 - Math.exp(-9 * dt));
       const riding = p.tool === 1 && s.ride > 0 && !carting; let speed = s.walk;
-      if (carting) speed = CART[s.cart] + s.walk * 0.4;
+      if (carting) speed = CART[s.cart] + s.walk * 0.4 + (this.hole.def.path && this.rec.finished && this.hole.inside(p.x, p.z) ? 3.5 + s.lane : 0); // Smooth going on a path you have cleared
       else if (p.tool === 1 && input.using) speed *= s.mowSpeed * lerp(1, s.drag, p.load);
       else if (riding) speed *= Math.max(1.35, s.mowSpeed) * (input.sprint ? 1.4 : 1);
       else if (input.sprint) speed *= 1.5;
@@ -186,7 +192,7 @@ export function createGame(data = null) {
       this.slide(dt);
       const push = (x, z, r) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { p.x = x + dx / d * r; p.z = z + dz / d * r; } };
       for (const [o] of objectsNear(this, p.x, p.z, 0.3)) { if (!OBJECTS[o.type].solid) continue; if (s.swallow > 1 && riding) damage(this, o, 99); else push(o.x, o.z, o.r + 0.3); }
-      for (const b of this.near(p.x, p.z, 1)) push(b.def.trailer[0], b.def.trailer[1], 1.1);
+      for (const b of this.near(p.x, p.z, 1)) if (!b.def.noBin) push(b.def.trailer[0], b.def.trailer[1], 1.1);
       if (s.gerald) this.makeWay(dt);
       w.collide(p, carting || riding ? 0.45 : 0.3);
       p.speed = Math.hypot(p.vx, p.vz);
@@ -274,15 +280,19 @@ export function createGame(data = null) {
         }
         if (!all) continue;
         rec.finished = true; this.refresh();
+        if (h.def.path) {
+          const v = LEG_BONUS * this.payOf(h) * this.stats.letters * this.stats.income; this.earnCash(v, 'hole');
+          this.events.push({ type: 'legdone', n, leg: h.def.leg, bonus: v, joined: this.hire.joined().has(h.def.leg), loop: this.hire.ways.find((w) => w.loop && w.legs.includes(h.def.leg)) ? 1 : 0 }); continue;
+        }
         const bonus = HOLE_BONUS * this.payOf(h) * this.stats.letters * this.stats.income; this.earnCash(bonus, 'hole');
         this.events.push({ type: 'holedone', n, bonus, done: this.done, all: this.done === this.course.holes.length });
       }
     },
-    /** The ending waits for all nine holes and for the clubhouse door. */
+    /** The ending waits for every hole and for the clubhouse door. */
     ready() { return this.done === this.course.holes.length && !!this.built.door; },
   };
   for (const h of game.holes) for (const id of game.logOf(h.def.id).jobsDone ?? []) if (h.jobs[id]) h.jobs[id].done = true;
-  game.shows = createShows(game); game.guests = createGuests(game);
+  game.shows = createShows(game); game.guests = createGuests(game); game.hire = createHire(game);
   game.refresh(); game.bin = game.bins()[0]; game.act({});
   return game;
 }

@@ -17,7 +17,7 @@ export function createCast(view, scene, world) {
   const ducks = world.holes.filter((h) => h.def.pond).flatMap((h) => [0, 1, 2, 3].map((i) => { const d = add(bird('duck')); d.userData.h = h; d.userData.i = i; flap(d, 0, 0); return d; }));
   const birds = Array.from({ length: 11 }, (_, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.16, -0.5, 0, 0.05, 0, 0, 0.12, 0, 0, -0.16, 0, 0, 0.12, 0.5, 0, 0.05], 3)); const b = add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#39424c', side: THREE.DoubleSide }))); b.userData = { r: 14 + i * 5, s: 0.1 + (i % 4) * 0.03, h: 15 + (i * 7) % 12, p: i * 1.7 }; b.frustumCulled = false; return b; });
   const butterflies = Array.from({ length: 14 }, (_, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.03, -0.075, 0, -0.06, -0.06, 0, 0.055, 0, 0, -0.03, 0.06, 0, 0.055, 0.075, 0, -0.06], 3)); const b = add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ['#fff3b0', '#ff9d5c', '#a9d4ff', '#ffffff'][i % 4], side: THREE.DoubleSide }))); b.userData = { x: 0, z: 0, p: i * 2.1 }; return b; });
-  let tx = null, tz = 0;
+  const taxis = []; let tx = null, tz = 0;
 
   const guests = [];
   return {
@@ -62,6 +62,11 @@ export function createCast(view, scene, world) {
       for (const b of game.guests.lost) if (near(b, C, 60)) { balls.add(b.x, y(b.x, b.z) + 0.08, b.z, 0, 1.7); if (Math.random() < dt * 2) P.add(b.x + rand(0.1), y(b.x, b.z) + 0.2, b.z + rand(0.1), 0, 0.5, 0, { color: '#ffffff', size: 0.16, kind: 2, life: 0.7, gravity: 0 }); }
       balls.end();
 
+      // The hire carts, and whoever is in them
+      fit(taxis, game.hire.list.length, (i) => { const o = new THREE.Group(), c = cart(['#e0ad2f', '#7fb0c8', '#d8593a', '#8fb878', '#c79ad0'][i % 5]); o.add(c); o.userData = { c, riders: [0, 1, 2, 3].map((k) => { const g = golfer(i * 5 + k * 3 + 1); o.add(g); return g; }) }; return o; });
+      game.hire.list.forEach((k, i) => { const o = taxis[i], far = Math.hypot(k.x - C.x, k.z - C.z), big = !!game.owned.stretch, U = o.userData; o.visible = far < 130; if (!o.visible) return; o.position.set(k.x, y(k.x, k.z) + rand(0.004) * k.speed, k.z); o.rotation.set(Math.atan((y(k.x - Math.sin(k.yaw), k.z - Math.cos(k.yaw)) - y(k.x + Math.sin(k.yaw), k.z + Math.cos(k.yaw))) / 2), k.yaw, 0, 'YXZ'); U.c.scale.z = big ? 1.7 : 1;
+        U.riders.forEach((g, n) => { g.visible = far < 60 && (n < 2 || big); if (!g.visible) return; g.position.set(n % 2 ? 0.27 : -0.27, -0.1, n < 2 ? (big ? -0.35 : 0.1) : 0.75); g.rotation.set(0, Math.sin(t * 0.7 + n * 2 + i) * 0.2, 0); poseGolfer(g, { riding: true, state: k.hold > 0 && n % 2 ? 'cheer' : 'walk', swing: 0 }, t + i + n); }); if (k.speed > 7 && Math.random() < dt * 8) fx.puff(k.x + Math.sin(k.yaw), y(k.x, k.z) + 0.1, k.z + Math.cos(k.yaw), 1, '#cdbd9a', 0.5); });
+
       // Whatever is going on
       const gh = show?.kind === 'gopher' ? show : null; for (const o of [pal, boss]) o.visible = false;
       if (gh) { const o = gh.boss ? boss : pal, k = gh.boss ? 2.4 : 1.25; o.visible = gh.up > 0.03; o.scale.setScalar(k); o.userData.wear(gh.look); o.position.set(gh.x, y(gh.x, gh.z) - 0.66 * k * (1 - gh.up), gh.z); o.rotation.y = Math.atan2(-(p.x - gh.x), -(p.z - gh.z)); o.rotation.z = Math.sin(t * 2) * 0.05 + Math.sin(gh.shake * 30) * gh.shake * 0.3; const st = o.userData.stars; st.visible = gh.shake > 0; st.rotation.y = t * 7; }
@@ -74,7 +79,7 @@ export function createCast(view, scene, world) {
 
       // Life returning
       for (const d of ducks) { const { h, i } = d.userData, done = game.logOf(h.def.id).finished, [x, z, r] = h.def.pond, a = t * (0.07 + i * 0.011) + i * 1.7, R = r * (0.36 + 0.1 * i); d.visible = (done || h.progress('pond') > 0.3 + i * 0.15) && Math.hypot(C.x - x, C.z - z) < 90; if (!d.visible) continue; d.position.set(x + Math.cos(a) * R, WATER_Y - 0.17 + Math.sin(t * 1.4 + i) * 0.012, z + Math.sin(a) * R); d.rotation.y = -a + Math.PI; d.rotation.x = Math.sin(t * 0.31 + i * 2) > 0.96 ? 1.1 : 0; if (Math.random() < dt * 0.5) for (const q of view.ponds) q.splash(d.position.x, d.position.z); }
-      const life = (game.done + game.hole.overall()) / 10; birds.forEach((b, i) => { const q = b.userData, a = t * q.s + q.p, f = Math.sin(t * 9 + i * 2) * (Math.sin(t * 0.7 + i) > -0.2 ? 0.26 : 0.04) + 0.1, v = b.geometry.attributes.position; b.visible = i < 3 + life * 8; b.position.set(C.x + Math.cos(a) * q.r, q.h + C.y + Math.sin(t * 0.4 + i), C.z + Math.sin(a) * q.r); b.rotation.y = -a; v.setY(1, f); v.setY(5, f); v.needsUpdate = true; });
+      const life = (game.done + game.hole.overall()) / (game.course.holes.length + 1); birds.forEach((b, i) => { const q = b.userData, a = t * q.s + q.p, f = Math.sin(t * 9 + i * 2) * (Math.sin(t * 0.7 + i) > -0.2 ? 0.26 : 0.04) + 0.1, v = b.geometry.attributes.position; b.visible = i < 3 + life * 8; b.position.set(C.x + Math.cos(a) * q.r, q.h + C.y + Math.sin(t * 0.4 + i), C.z + Math.sin(a) * q.r); b.rotation.y = -a; v.setY(1, f); v.setY(5, f); v.needsUpdate = true; });
       const bloom = game.hole.overall(); butterflies.forEach((b, i) => { const q = b.userData; b.visible = i < bloom * 15; if (!b.visible) return; if (Math.hypot(q.x - p.x, q.z - p.z) > 20) { const a = Math.random() * 6.28, r = 7 + Math.random() * 10; q.x = p.x + Math.cos(a) * r; q.z = p.z + Math.sin(a) * r; } const x = q.x + Math.sin(t * 0.5 + q.p) * 2.4 + Math.sin(t * 1.7 + q.p) * 0.4, z = q.z + Math.cos(t * 0.42 + q.p) * 2.4, f = Math.abs(Math.sin(t * 13 + i)) * 0.08, v = b.geometry.attributes.position; b.position.set(x, y(x, z) + 0.75 + Math.sin(t * 2.3 + q.p) * 0.3, z); b.rotation.y = t * 0.5 + q.p; for (const k of [1, 2, 4, 5]) v.setY(k, f); v.needsUpdate = true; });
     },
   };

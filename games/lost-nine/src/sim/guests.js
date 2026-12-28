@@ -2,11 +2,11 @@ import { GOLFER_SAYS } from '../data/letters.js';
 import { greenOf } from './hole.js';
 import { turn } from './rng.js';
 
-const MOST = 28, FEE = 22, BALL = 1.6, R = Math.random;
+const MOST = 30, FEE = 22, BALL = 1.6, R = Math.random;
 
 /** Golfers on finished holes. They pay to start, play badly, and lose balls worth picking up. They never undo your work. */
 export function createGuests(game) {
-  const list = /** @type {any[]} */ ([]), lost = /** @type {any[]} */ ([]);
+  const list = /** @type {any[]} */ ([]), share = () => Math.min(game.stats.party, Math.max(1, Math.floor(MOST / Math.max(1, game.done)))), lost = /** @type {any[]} */ ([]);
   const say = (g, text = GOLFER_SAYS[Math.floor(R() * GOLFER_SAYS.length)]) => { g.say = text; g.sayFor = 3.2; };
   /** Stops for the ball down the hole, roughly where a hopeful person would aim. */
   const plan = (def) => {
@@ -17,15 +17,16 @@ export function createGuests(game) {
     const [tx, tz] = def.tee, g = { hole: def, i, x: tx + (R() - 0.5) * 3, z: tz + 1 + i * 0.9, yaw: 0, look: Math.floor(R() * 1000), stops: plan(def), state: 'wait', t: 2 + i * 7 + R() * 5, ball: /** @type {any} */ (null), say: '', sayFor: 0, swing: 0 };
     g.ball = { x: tx, z: tz - 0.5, y: 0, rest: true }; return g;
   };
-  const fee = (def) => FEE * def.pay * game.stats.fees * game.stats.income;
+  /** With the course full, a group is one golfer paying for all of them. */
+  const fee = (def) => FEE * def.pay * game.stats.fees * game.stats.income * game.stats.party / share();
   return {
     list, lost, fee,
     step(dt) {
       const s = game.stats, p = game.player, fleet = s.fleet ? 3.4 : 1.7;
-      for (const def of game.course.holes) {
+      const most = share(); for (const def of game.course.holes) {
         if (!game.logOf(def.id).finished) continue;
         const here = list.filter((g) => g.hole === def).length;
-        if (here < s.party && list.length < MOST) list.push(start(def, here));
+        if (here < most && list.length < MOST) list.push(start(def, here));
       }
       for (let k = list.length - 1; k >= 0; k--) {
         const g = list[k], b = g.ball; g.t -= dt; g.sayFor -= dt; g.swing = Math.max(0, g.swing - dt * 1.6); g.pace = 0; g.flop = Math.max(0, (g.flop ?? 0) - dt);

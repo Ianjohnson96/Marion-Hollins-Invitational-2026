@@ -10,7 +10,7 @@ import { createPutt, puttBonus } from '../src/sim/putting.js';
 
 const go = (g, secs, i) => { for (let t = 0; t < secs; t += 0.05) g.step(0.05, { x: 0, z: 0, yaw: g.player.yaw, using: false, ...i }); };
 const put = (g, x, z) => Object.assign(g.player, { x, z, vx: 0, vz: 0 });
-const on = (g, n) => { put(g, ...g.course.areas[n - 1].spine[n === 10 ? 0 : 1]); go(g, 0.1); return g.holes[n - 1]; };
+const on = (g, n) => { put(g, ...g.course.areas[n - 1].spine[n === g.course.lawn ? 0 : 1]); go(g, 0.1); return g.holes[n - 1]; };
 const finish = (g, n) => { const h = g.holes[n - 1]; for (const id in h.jobs) { if (id === 'leaves') { for (let i = 0; i < h.leaves.n; i++) if (h.leaves.state[i] !== 2) { h.leaves.drop(i); g.leafGone(h); } } else if (!h.finishJob(id)) { for (const o of h.objects) o.hp = 0; h.jobs[id].left = 0; } } go(g, 0.3); };
 const rich = () => { const g = createGame(); for (const d of g.course.holes) g.logOf(d.id).finished = true; for (const r of ALL_REPAIRS) g.built[r.id] = true; g.refresh(); g.cash = 1e15; for (let k = 0; k < 14; k++) for (const n of NODES) while (buy(g, n.id)); for (const d of g.course.holes) g.logOf(d.id).finished = false; g.count(); g.cash = 0; g.events.length = 0; return g; };
 const type = (g, t) => g.events.filter((e) => e.type === t);
@@ -23,7 +23,7 @@ it('mowing fills the bag, a full bag stops the mower, and a bin pays', () => {
 it('lets you walk from any hole to any other, and never out of the woods or into a wall', () => {
   const g = createGame(); for (const h of g.holes) { on(g, h.def.id); for (let i = 0; i < 10; i++) { go(g, 4, { z: 1, yaw: i * 2.1, sprint: true, tool: 2 }); expect(g.world.edge(g.player.x, g.player.z)).toBeGreaterThan(-13); for (const b of g.world.boxes) expect(Math.abs(g.player.x - b.x) < b.hw && Math.abs(g.player.z - b.z) < b.hd).toBe(false); } }
 });
-it('changes the scorecard as you walk from one hole to the next, with no loading', () => { const g = createGame(); expect(g.at).toBe(10); on(g, 1); expect(g.at).toBe(1); on(g, 2); expect(g.at).toBe(2); expect(type(g, 'enter').map((e) => e.n)).toEqual([1, 2]); });
+it('changes the scorecard as you walk from one hole to the next, with no loading', () => { const g = createGame(); expect(g.at).toBe(g.course.lawn); on(g, 1); expect(g.at).toBe(1); on(g, 2); expect(g.at).toBe(2); expect(type(g, 'enter').map((e) => e.n)).toEqual([1, 2]); });
 it('keeps every hole as you left it', () => { const g = createGame(), h = g.holes[3]; h.clearRect([K.WEED, K.TALL], ...h.def.spine[1].slice(0, 2), 0, 4, 4, 9, 1); const p = h.overall(); expect(p).toBeGreaterThan(0); on(g, 1); on(g, 4); expect(g.hole.overall()).toBe(p); });
 it('needs a strong enough mower, and says so', () => { const g = createGame(), h = on(g, 3); go(g, 2, { z: 1, using: true, tool: 1 }); expect(h.progress('weeds')).toBe(0); expect(type(g, 'tough')[0]).toMatchObject({ need: 2 }); g.owned.engine = 1; g.refresh(); go(g, 3, { z: 1, yaw: 2, using: true, tool: 1 }); expect(h.progress('weeds')).toBeGreaterThan(0); });
 it('hands over tools as they are bought', () => { const g = createGame(); expect(toolsOwned(g)).toEqual([1, 2]); go(g, 1, { tool: 7, using: true }); expect(type(g, 'swing')).toHaveLength(0); expect(toolsOwned(rich())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); });
@@ -41,7 +41,7 @@ it('finishing a hole pays once, opens it, and play goes straight on', () => {
   const g = createGame(); on(g, 1); g.events.length = 0; finish(g, 1); expect(type(g, 'holedone')).toMatchObject([{ n: 1, done: 1, all: false }]); expect(g.done).toBe(1); const x = g.player.x; go(g, 1, { z: 1, yaw: 0 }); expect(g.player.x !== x || g.player.speed > 0).toBe(true);
   g.events.length = 0; go(g, 3); expect(type(g, 'holedone')).toHaveLength(0); expect(g.guests.list.length).toBe(1); go(g, 14); expect(type(g, 'cash').some((e) => e.why === 'fee')).toBe(true);
 });
-it('opens the course when all nine are done and the door is fixed', () => { const g = createGame(); for (let n = 1; n <= 9; n++) finish(g, n); expect(g.done).toBe(9); expect(g.ready()).toBe(false); g.built.door = true; expect(g.ready()).toBe(true); });
+it('opens the course when all eighteen are done and the door is fixed', () => { const g = createGame(); for (let n = 1; n <= 18; n++) finish(g, n); expect(g.done).toBe(18); expect(g.ready()).toBe(false); g.built.door = true; expect(g.ready()).toBe(true); });
 it('makes the next course a little quicker', () => { const a = createGame(), b = createGame({ courses: 1 }); expect(b.stats.walk).toBeGreaterThan(a.stats.walk); expect(b.stats.income).toBeCloseTo(1.25); });
 it('dynamite clears a circle and always goes off', () => { const g = rich(); on(g, 9); go(g, 0.1, { tool: 8, using: true }); expect(g.bombs).toHaveLength(5); go(g, 2.8, { tool: 8 }); expect(g.bombs).toHaveLength(0); expect(type(g, 'boom')).toHaveLength(5); });
 it('the biggest machine eats everything in front of it', () => { const g = rich(), h = on(g, 9); g.owned.kevin = 0; g.refresh(); const n = h.objects.filter((o) => o.hp > 0).length; for (const o of h.objects.slice(0, 6)) { put(g, o.x, o.z + 6); g.player.yaw = g.player.mowYaw = 0; go(g, 2, { z: 1, yaw: 0, using: true, tool: 1 }); } expect(h.objects.filter((o) => o.hp > 0).length).toBeLessThan(n); expect(g.bag.units).toBe(0); });
@@ -82,3 +82,26 @@ describe('putting', () => {
   it('pays less for more', () => { for (let i = 2; i <= 6; i++) expect(puttBonus(i)).toBeLessThan(puttBonus(i - 1)); });
 });
 it('a finished game can be saved and carried on', () => { const g = createGame(); finish(g, 1); g.built.windows = true; const b = createGame(restore(serialize(g))); expect(b.done).toBe(1); expect(b.stats.letters).toBeCloseTo(1.25); });
+
+describe('cart paths and percentages', () => {
+  const open = (g, ...legs) => { for (const l of legs) { put(g, ...g.course.legs[l - 1].line[2]); go(g, 0.1); finish(g, g.course.legs[l - 1].id); } };
+  it('counts up from nothing to all of it, and only says 100 when a hole is done', () => {
+    const g = createGame(); expect(g.percent(1)).toBe(0); expect(g.total()).toBe(0); on(g, 1); const h = g.holes[0], seen = [];
+    for (let i = 0; i < 40; i++) { h.clearRect([K.WEED, K.TALL], ...h.def.spine[1].slice(0, 2), 0, 1 + i, 1 + i, 9, i); seen.push(g.percent(1)); } expect([...seen].sort((a, b) => a - b)).toEqual(seen); expect(seen.at(-1)).toBeGreaterThan(10); expect(seen.at(-1)).toBeLessThan(100);
+    finish(g, 1); expect(g.percent(1)).toBe(100); expect(g.total()).toBeGreaterThan(0); expect(g.total()).toBeLessThan(12); for (const d of g.course.areas) if (d.id > 1) finish(g, d.id); expect(g.total()).toBe(100);
+  });
+  it('mows clear with the first mower, pays, and counts as a path, not a hole', () => {
+    const g = createGame(); open(g, 1); expect(type(g, 'legdone')).toHaveLength(1); expect(g.paths).toBe(1); expect(g.done).toBe(0); expect(type(g, 'holedone')).toHaveLength(0);
+    const p = g.course.legs[1]; put(g, ...p.line[4]); go(g, 0.1); expect(g.at).toBe(p.id); go(g, 4, { z: 1, using: true, tool: 1, yaw: Math.atan2(p.line[4][0] - p.line[9][0], p.line[4][1] - p.line[9][1]) }); expect(g.percent(p.id)).toBeGreaterThan(0);
+  });
+  it('earns nothing until the hire stand is open, then more for more path, and most for a loop', () => {
+    const g = createGame(); open(g, 1, 2); go(g, 30); expect(type(g, 'cash').some((e) => e.why === 'fare')).toBe(false); expect(g.hire.list).toHaveLength(0);
+    g.built.hire = true; g.refresh(); go(g, 9); expect(g.hire.list).toHaveLength(2); g.events.length = 0; go(g, 90); expect(type(g, 'cash').filter((e) => e.why === 'fare').length).toBeGreaterThan(1); const two = g.hire.rate();
+    open(g, 3, 4); const four = g.hire.rate(); expect(four).toBeGreaterThan(two); open(g, 5, 6, 7, 8, 9); expect(g.hire.rate()).toBeGreaterThan(four); g.events.length = 0; g.stats.hireSpeed = 18; go(g, 150); expect(type(g, 'loop').length).toBeGreaterThan(0);
+  });
+  it('only uses path that joins up, and stays on it, out of walls', () => {
+    const g = createGame(); g.built.hire = true; g.refresh(); open(g, 5); go(g, 5); expect(g.hire.list.every((c) => Math.hypot(c.x, c.z) < 60)).toBe(true); open(g, 1, 2, 3, 4, 10);
+    for (let i = 0; i < 120; i++) { go(g, 1); for (const c of g.hire.list) { expect(Number.isFinite(c.x + c.z + c.yaw)).toBe(true); for (const b of g.world.boxes) expect(Math.abs(c.x - b.x) < b.hw && Math.abs(c.z - b.z) < b.hd).toBe(false); } }
+  });
+  it('keeps the paths through a save', () => { const g = createGame(); open(g, 1, 2); g.built.hire = true; const b = createGame(restore(serialize(g))); expect(b.paths).toBe(2); expect(b.percent(b.course.legs[0].id)).toBe(100); go(b, 9); expect(b.hire.list).toHaveLength(2); expect(type(b, 'legdone')).toHaveLength(0); });
+});

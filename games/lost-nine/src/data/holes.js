@@ -4,18 +4,18 @@
  *
  * `spine` is the playable ribbon: [x, z, radius] points joined together. Blobs are [x, z, radius].
  * `objects` are things to break: [type, x, z, turn]. `pay` scales what everything on the hole is worth.
- * `tough` is the mower grade needed to cut there, 1 to 4.
+ * `tough` is the mower grade needed to cut there, 1 to 6. Each `landmark` finds its own spot at the edge (see course.js).
  */
 export const HOLES = [
   {
-    id: 1, name: 'First Light', par: 3, yards: 98, seed: 11, pay: 2.2, tough: 1, flower: 'daisy', landmark: 'gatehouse', mark: [13.5, -62],
+    id: 1, name: 'First Light', par: 3, yards: 98, seed: 11, pay: 2.2, tough: 1, flower: 'daisy', landmark: 'gatehouse',
     note: 'It was mown last in 1987. It shows.', sign: 'Please keep off the grass',
     spine: [[0, 3, 5], [0, -12, 5.6], [5, -34, 6.6], [3, -58, 6.4], [-3, -80, 8.6]],
     tall: 0.4, leaves: 800, leafPay: 0.16, trailer: [4.2, -14],
     finds: [[-3.4, -16], [8.6, -31], [-1, -50], [6.6, -64], [-8, -84]],
   },
   {
-    id: 2, name: 'The Sands', par: 4, yards: 164, seed: 22, pay: 3.1, tough: 1, flower: 'poppy', landmark: 'boat', mark: [-13.5, -76],
+    id: 2, name: 'The Sands', par: 4, yards: 164, seed: 22, pay: 3.1, tough: 1, flower: 'poppy', landmark: 'boat',
     note: 'There are four bunkers out here. Mind your step until you find them.', sign: 'Beach closed. No lifeguard. No sea.',
     spine: [[0, 3, 5], [0, -20, 6.8], [-2, -52, 7.6], [6, -82, 8], [19, -104, 8], [30, -118, 9.4]],
     tall: 0.3, leaves: 650, leafPay: 0.2,
@@ -24,7 +24,7 @@ export const HOLES = [
     trailer: [3, -56], finds: [[4.6, -31], [-6.4, -61], [10, -89], [24, -106], [35, -121]],
   },
   {
-    id: 3, name: 'Mirror Pond', par: 3, yards: 131, seed: 33, pay: 4.2, tough: 2, flower: 'iris', landmark: 'boathouse', mark: [16.5, -40],
+    id: 3, name: 'Mirror Pond', par: 3, yards: 131, seed: 33, pay: 4.2, tough: 2, flower: 'iris', landmark: 'boathouse',
     note: 'The mirror is under there somewhere.', sign: 'No diving. No golfing. No comment.',
     spine: [[0, 3, 5], [0, -16, 7], [0, -46, 17.5], [4, -76, 7.6], [0, -98, 9]],
     tall: 0.38, leaves: 700, leafPay: 0.22, pond: [0, -46, 12.4],
@@ -33,7 +33,7 @@ export const HOLES = [
     trailer: [4.6, -26], finds: [[-5, -20], [0, -46], [-15, -44], [8, -76], [6, -100]],
   },
   {
-    id: 4, name: 'The Tip', par: 4, yards: 158, seed: 44, pay: 5.6, tough: 2, flower: 'buddleia', landmark: 'junktower', mark: [2, -66],
+    id: 4, name: 'The Tip', par: 4, yards: 158, seed: 44, pay: 5.6, tough: 2, flower: 'buddleia', landmark: 'junktower',
     note: 'The village has been using this one for storage.', sign: 'NO TIPPING (this means you, Derek)',
     spine: [[0, 3, 5], [3, -22, 7], [-8, -48, 8.4], [-14, -72, 8], [-10, -98, 7.6], [0, -120, 9]],
     tall: 0.35, leaves: 550, leafPay: 0.26,
@@ -47,16 +47,16 @@ export const HOLES = [
     trailer: [-9, -46], finds: [[6.6, -28], [-1.6, -41], [-19, -73], [-15, -96], [5, -124]],
   },
   {
-    id: 5, name: 'Molehill Moor', par: 5, yards: 187, seed: 55, pay: 7.8, tough: 2, flower: 'heather', landmark: 'stones', mark: [-8, -84],
+    id: 5, name: 'Molehill Moor', par: 5, yards: 187, seed: 55, pay: 7.8, tough: 2, flower: 'heather', landmark: 'stones',
     note: 'He was here first. He has made that clear.', sign: 'Please do not feed the gopher',
     spine: [[0, 3, 5], [-4, -26, 7], [4, -56, 9], [12, -80, 8], [10, -112, 8.4], [0, -134, 9]],
     tall: 0.3, leaves: 550, leafPay: 0.3,
     brambles: [[-7, -32, 2.6], [10, -62, 3], [16, -96, 3]],
     bunkers: [[-1, -52, 2.8], [15, -84, 2.8], [6, -128, 3]],
-    moles: 34, trailer: [9, -66], finds: [[-8, -30], [10, -50], [18, -84], [5, -108], [-5, -138]],
+    moles: 34, trailer: [9, -54], finds: [[-8, -30], [10, -50], [18, -84], [5, -108], [-5, -138]],
   },
   {
-    id: 6, name: 'Old Stone', par: 4, yards: 153, seed: 66, pay: 12, tough: 3, flower: 'foxglove', landmark: 'chapel', mark: [23, -78],
+    id: 6, name: 'Old Stone', par: 4, yards: 153, seed: 66, pay: 12, tough: 3, flower: 'foxglove', landmark: 'chapel',
     note: 'Somewhere under the muck is a very nice path.', sign: 'Ruins. They were like that when we got here.',
     spine: [[0, 3, 5], [0, -24, 7.4], [8, -50, 9], [8, -80, 8.4], [-2, -104, 8], [-5, -118, 9]],
     tall: 0.32, leaves: 550, leafPay: 0.36,
@@ -67,7 +67,7 @@ export const HOLES = [
     trailer: [5, -56], finds: [[-6, -20], [15, -50], [15, -82], [-8, -106], [-10, -122]],
   },
   {
-    id: 7, name: 'The Beeches', par: 4, yards: 178, seed: 77, pay: 18, tough: 3, flower: 'bluebell', landmark: 'treehouse', mark: [14, -56],
+    id: 7, name: 'The Beeches', par: 4, yards: 178, seed: 77, pay: 18, tough: 3, flower: 'bluebell', landmark: 'treehouse',
     note: 'We counted the leaves. We stopped.', sign: 'Mind the leaf',
     spine: [[0, 3, 5], [-4, -24, 9.4], [-3, -56, 12.4], [6, -84, 12], [3, -118, 11.4], [-4, -143, 12]],
     tall: 0.36, leaves: 4200, leafPay: 0.26, moles: 8,
@@ -76,7 +76,7 @@ export const HOLES = [
     trailer: [-1, -46], finds: [[-9, -28], [3, -50], [-9, -60], [12, -86], [-8, -146]],
   },
   {
-    id: 8, name: 'The Mill', par: 4, yards: 168, seed: 88, pay: 32, tough: 4, flower: 'sunflower', landmark: 'windmill', mark: [18, -70],
+    id: 8, name: 'The Mill', par: 4, yards: 168, seed: 88, pay: 32, tough: 4, flower: 'sunflower', landmark: 'windmill',
     note: 'It has not turned since the war. Nobody will say which.', sign: 'Danger: wind (if any)',
     spine: [[0, 3, 5], [2, -20, 9], [-3, -48, 12], [-2, -76, 12], [3, -106, 11.4], [6, -132, 12]],
     tall: 0.8, leaves: 500, leafPay: 0.6,
@@ -85,7 +85,7 @@ export const HOLES = [
     trailer: [-1, -40], finds: [[8, -18], [-10, -44], [2, -56], [-9, -80], [8, -138]],
   },
   {
-    id: 9, name: 'The Last Green', par: 5, yards: 207, seed: 99, pay: 52, tough: 4, flower: 'rose', landmark: 'arch', mark: [0, -134],
+    id: 9, name: 'The Last Green', par: 5, yards: 207, seed: 99, pay: 52, tough: 4, flower: 'rose', landmark: 'arch',
     note: 'The clubhouse is at the end. The kettle may still be on.', sign: 'Members only. We have one. He is asleep.',
     spine: [[0, 3, 5], [4, -26, 8], [-2, -58, 10], [-11, -86, 14], [-7, -122, 9], [0, -148, 11]],
     tall: 0.45, leaves: 1200, leafPay: 0.5, pond: [-13, -86, 8.4],
@@ -94,5 +94,86 @@ export const HOLES = [
     bunkers: [[8, -36, 2.8], [6, -66, 2.8], [-12, -128, 2.8], [-7, -150, 3]],
     objects: [['log', 2, -44, 0.6], ['log', -4, -74, 1.8], ['log', -3, -130, 0.3], ['sofa', 9, -24, 0.4], ['trolley', -9, -54, 1], ['bath', -22, -80, 0.2], ['fridge', -4, -112, 0.4], ['gnome', 8, -154, 0], ['gnome', 4, -140, 1]],
     moles: 12, trailer: [-1, -66], finds: [[11, -28], [-11, -56], [-13, -86], [-13, -120], [-8, -154]],
+  },
+  {
+    id: 10, name: 'The Orchard', par: 4, yards: 142, seed: 110, pay: 66, tough: 4, flower: 'blossom', landmark: 'cider',
+    note: 'The apples have been falling since 1987. Nobody has picked up a single one.', sign: 'Pick your own. Please. Somebody.',
+    spine: [[0, 3, 5], [2, -20, 7.4], [-3, -46, 8], [2, -74, 7.6], [0, -100, 9]],
+    tall: 0.4, leaves: 1100, leafPay: 0.3,
+    brambles: [[4, -26, 2.8], [-6, -54, 3], [6, -82, 2.8]], bunkers: [[-5, -34, 2.6]],
+    objects: [['barrel', 3, -14, 0.3], ['barrel', -4, -28, 1], ['log', 0, -40, 0.5], ['barrel', 3, -48, 2], ['barrel', 4, -50, 0.4], ['log', -2, -66, 2], ['barrel', 6, -72, 1], ['barrel', -4, -88, 0]],
+    trailer: [1, -56], finds: [[-4, -18], [3, -38], [-7, -58], [5, -70], [-5, -104]],
+  },
+  {
+    id: 11, name: 'The Allotments', par: 4, yards: 146, seed: 121, pay: 82, tough: 4, flower: 'marigold', landmark: 'greenhouse',
+    note: 'Twelve plots, one feud, and a marrow with its own postcode.', sign: 'The marrows are being watched',
+    spine: [[0, 3, 5], [0, -22, 7.4], [4, -50, 8.4], [2, -78, 8], [0, -104, 9]],
+    tall: 0.45, leaves: 500, leafPay: 0.4, brambles: [[-4, -20, 2.6], [8, -56, 2.8], [-3, -84, 3]],
+    paths: [[[1.8, -4], [1, -24], [4, -48], [3, -76], [1, -94]]], pathWidth: 0.9, plazas: [[4, -50, 2.4]],
+    objects: [['pumpkin', -3, -12, 0], ['pumpkin', 4, -20, 1], ['pumpkin', -4, -28, 2], ['pumpkin', 6, -34, 0], ['pumpkin', -1, -40, 1], ['pumpkin', 9, -46, 2], ['pumpkin', 0, -54, 0], ['pumpkin', -3, -62, 1], ['pumpkin', 7, -66, 2], ['pumpkin', -2, -74, 0], ['pumpkin', 6, -82, 1], ['pumpkin', 4, -90, 2], ['pumpkin', -5, -98, 0], ['bath', -3, -47, 0.4], ['gnome', 8, -74, 0], ['gnome', -5, -70, 1], ['gnome', 5, -104, 0]],
+    trailer: [0, -34], finds: [[4, -14], [-4, -36], [8, -52], [-4, -78], [5, -98]],
+  },
+  {
+    id: 12, name: 'Flamingo Bay', par: 3, yards: 138, seed: 132, pay: 100, tough: 4, flower: 'hibiscus', landmark: 'flamingo',
+    note: 'Somebody ordered one plastic flamingo. The form had an extra nought on it.', sign: 'Do not feed the flamingos. They are plastic.',
+    spine: [[0, 3, 5], [0, -18, 7.4], [0, -52, 17], [-2, -82, 8], [0, -102, 9]],
+    tall: 0.4, leaves: 500, leafPay: 0.45, pond: [0, -52, 11.4],
+    brambles: [[4, -22, 2.8], [-6, -78, 2.8]], bunkers: [[-4, -92, 2.6]],
+    objects: [...Array.from({ length: 18 }, (_, i) => ['flamingo', Math.cos(i * 0.349 + 0.2) * (14 + (i % 3) * 0.6), -52 + Math.sin(i * 0.349 + 0.2) * (14 + (i % 2) * 0.7), i * 0.8]), ['flamingo', -3, -10, 1], ['flamingo', 3, -14, 2], ['flamingo', 2, -84, 0], ['flamingo', -5, -100, 1], ['flamingo', 4, -104, 2]],
+    trailer: [3, -30], finds: [[-4, -20], [0, -52], [14, -46], [-6, -80], [5, -98]],
+  },
+  {
+    id: 13, name: 'The Long Wait', par: 5, yards: 205, seed: 143, pay: 125, tough: 5, flower: 'dandelion', landmark: 'bus',
+    note: 'There is a bus due. It was due in 1988.', sign: 'Queue this side',
+    spine: [[0, 3, 5], [2, -26, 7.4], [-4, -54, 8.4], [2, -84, 8.4], [-2, -112, 8], [0, -134, 9]],
+    tall: 0.5, leaves: 900, leafPay: 0.45, brambles: [[5, -30, 3], [-8, -60, 3], [6, -90, 3], [-6, -116, 2.8]], bunkers: [[4, -74, 2.8], [-6, -100, 2.8], [5, -126, 2.8]],
+    paths: [[[-2, -30], [-5, -48], [-3, -66], [2, -80], [0, -100]]], pathWidth: 1.3, plazas: [[-4, -56, 3]],
+    objects: [['trolley', 3, -14, 1], ['tyres', -2, -22, 0], ['tyres', 5, -40, 0], ['sofa', -1, -50, 0.2], ['tv', 1, -62, 1], ['tyres', -4, -76, 0], ['trolley', 7, -82, 2], ['log', 0, -92, 0.6], ['gnome', -7, -104, 0], ['tyres', 3, -110, 0], ['log', -3, -122, 2]],
+    trailer: [2, -46], finds: [[-4, -20], [6, -44], [-9, -56], [6, -98], [-5, -138]],
+  },
+  {
+    id: 14, name: 'The Volcano', par: 4, yards: 150, seed: 154, pay: 155, tough: 5, flower: 'poker', landmark: 'volcano',
+    note: 'Left over from the crazy golf. We were told it was extinct. We were told a lot of things.', sign: 'Volcano closed. Volcano not informed.',
+    spine: [[0, 3, 5], [-2, -22, 7.6], [4, -50, 9], [-2, -80, 8.4], [0, -106, 9]],
+    tall: 0.4, leaves: 450, leafPay: 0.6, brambles: [[-6, -26, 2.8], [2, -88, 3]],
+    bunkers: [[3, -16, 2.6], [-4, -34, 2.8], [9, -44, 2.8], [0, -62, 3], [-7, -76, 2.8], [5, -94, 2.8]],
+    objects: [['log', 0, -28, 1], ['log', 4, -70, 0.2], ['barrel', -5, -46, 0], ['barrel', 6, -58, 0], ['barrel', -3, -96, 1], ['tyres', 3, -84, 0]],
+    moles: 16, trailer: [1, -42], finds: [[-5, -18], [8, -36], [-3, -60], [4, -78], [-5, -110]],
+  },
+  {
+    id: 15, name: 'The Dinosaur', par: 4, yards: 155, seed: 165, pay: 190, tough: 5, flower: 'fern', landmark: 'dinosaur',
+    note: 'He was put up in 1962 to frighten the crows. The crows have moved in.', sign: 'Please do not climb the member',
+    spine: [[0, 3, 5], [3, -24, 7.6], [-3, -52, 9], [2, -82, 8.6], [0, -110, 9]],
+    tall: 0.7, leaves: 700, leafPay: 0.6, brambles: [[-4, -20, 3], [5, -34, 3.2], [-8, -48, 3], [3, -62, 3.4], [-4, -76, 3], [7, -88, 3], [-4, -102, 3]],
+    objects: [['log', 2, -14, 0.4], ['log', -3, -30, 1.4], ['log', 4, -46, 0], ['log', -5, -60, 2], ['log', 4, -74, 0.8], ['log', -2, -90, 1.8], ['log', 4, -104, 0.3], ['bath', 6, -54, 0.5]],
+    trailer: [-1, -40], finds: [[6, -20], [-8, -42], [6, -64], [-5, -84], [5, -112]],
+  },
+  {
+    id: 16, name: 'The Visitors', par: 4, yards: 163, seed: 176, pay: 240, tough: 6, flower: 'cosmos', landmark: 'saucer',
+    note: 'They parked here in 1974. The Committee sent them a bill for the parking.', sign: 'Visitors must sign in at reception',
+    spine: [[0, 3, 5], [2, -22, 9], [-2, -52, 11.4], [2, -84, 11], [0, -116, 11.4]],
+    tall: 0.85, leaves: 600, leafPay: 0.8, brambles: [[-6, -30, 3], [7, -74, 3.2], [-7, -94, 3]],
+    objects: [['fridge', 5, -34, 0.4], ['tv', -4, -44, 1], ['tv', -2, -46, 2], ['tv', -5, -47, 0], ['barrel', 6, -62, 0], ['fridge', -7, -80, 2], ['gnome', 4, -96, 0], ['tv', 6, -104, 1]],
+    moles: 26, trailer: [0, -40], finds: [[-6, -20], [8, -44], [-9, -66], [8, -86], [-6, -120]],
+  },
+  {
+    id: 17, name: 'The Bandstand', par: 4, yards: 171, seed: 187, pay: 300, tough: 6, flower: 'lavender', landmark: 'bandstand',
+    note: 'The band is still on its break.', sign: 'Requests in writing. Not that one.',
+    spine: [[0, 3, 5], [-2, -22, 9], [3, -52, 11.4], [-2, -84, 11], [0, -118, 11.4]],
+    tall: 0.5, leaves: 2200, leafPay: 0.5, brambles: [[6, -28, 3], [-7, -72, 3.2]],
+    paths: [[[2.4, 3], [0, -24], [3, -52], [0, -84], [2, -104]], [[3, -52], [-6, -56]], [[3, -52], [11, -46]]], pathWidth: 1.4, plazas: [[3, -52, 4], [0, -84, 2.6]],
+    bunkers: [[-7, -36, 2.8], [6, -96, 3]],
+    objects: [['log', 6, -40, 1], ['log', -5, -64, 0.3], ['barrel', 8, -60, 0], ['barrel', 9, -61.5, 0], ['sofa', -6, -48, 1], ['trolley', 5, -76, 2], ['bath', -7, -92, 0]],
+    trailer: [-2, -36], finds: [[6, -18], [-8, -44], [10, -66], [-8, -88], [6, -122]],
+  },
+  {
+    id: 18, name: 'Home', par: 5, yards: 210, seed: 198, pay: 380, tough: 6, flower: 'sweetpea', landmark: 'bigball',
+    note: 'Last one. The biscuits are on. So is the kettle. So, briefly, was the curtain.', sign: 'Nearly there. It is always nearly there.',
+    spine: [[0, 3, 5], [3, -24, 8.4], [-2, -54, 13], [2, -86, 10], [0, -118, 11.6]],
+    tall: 0.55, leaves: 1400, leafPay: 0.8, pond: [-4, -54, 7.8],
+    paths: [[[2.4, 3], [7, -26], [8, -50], [6, -80], [4, -106]]], pathWidth: 1.3,
+    brambles: [[-3, -26, 3], [-12, -44, 2.8], [-5, -76, 3.2], [7, -92, 3], [-6, -108, 3]], bunkers: [[-4, -36, 2.8], [-6, -90, 2.8], [6, -110, 2.8]],
+    objects: [['log', 1, -18, 0.6], ['log', 4, -66, 1.8], ['fridge', -5, -70, 0.3], ['barrel', 4, -38, 0], ['flamingo', -13, -52, 1], ['pumpkin', 0, -80, 0], ['pumpkin', -3, -98, 0], ['gnome', 7, -118, 0], ['gnome', -7, -120, 1], ['sofa', 2, -96, 0.4]],
+    moles: 14, trailer: [3, -72], finds: [[-6, -22], [8, -36], [-4, -54], [8, -84], [-6, -114]],
   },
 ];

@@ -35,10 +35,10 @@ const GROUND = /* glsl */`
   // Last year's leaves, thicker under the trees.
   float litter = smoothstep(.5, .75, vnoise(xz * 2.3) * .6 + n3 * .4); forest = mix(forest, mix(${glc('#8d6a3a')}, ${glc('#6b4e2e')}, n3), litter * .6);
   forest *= .62 + .9 * blade;
-  if (c.surf < .5) col = forest;
-  else if (c.surf > 7.5) {
-    vec3 dirt = mix(${glc('#a58b62')}, ${glc('#c4ab7e')}, n2 * .5 + n3 * .5); float wear = smoothstep(.62, .35, vnoise(xz * 1.7));
-    col = mix(mix(forest, ${glc('#7d8a48')}, .5), dirt, .35 + .65 * wear); col = mix(col, ${glc('#8a7550')}, step(.9, hash12(floor(xz * 9.))) * .35);
+  if (c.surf < .5) {
+    // Light rough between the holes: shaggy, a little dry, and never mown.
+    vec3 rough = mix(${glc('#74843f')}, ${glc('#93994f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.16, 1.02, .72), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
+    col = mix(forest, rough, smoothstep(-.8, 1.6, landAt(xz).y + (n2 - .5) * 1.6));
   }
   else if (c.surf > 4.5 && c.surf < 5.5) {
     float perp = dot(xz, vec2(mow.y, -mow.x)) + (n2 - .5) * .03;
@@ -50,6 +50,12 @@ const GROUND = /* glsl */`
     // The bed: silt, stones, and light wandering over it.
     float cx = vnoise(xz * 2.6 + uTime * .25), cy = vnoise(xz * 2.6 - uTime * .2 + 9.); float light = smoothstep(.12, .0, abs(cx - cy));
     col = mix(${glc('#5a5236')}, ${glc('#8b7f56')}, n2 * .6 + n3 * .4) * (1. + light * .55);
+  } else if (c.own > 19.5) {
+    // A cart path: pale old tarmac with grit in it, a few cracks, and whatever has grown over the top.
+    float grit = hash12(floor(xz * 46.)), crack = smoothstep(.035, .0, abs(vnoise(xz * 1.4 + 3.) - .5)) * smoothstep(.45, .62, vnoise(xz * .7)), patchy = vnoise(xz * .8 + 17.);
+    vec3 tar = mix(${glc('#aaa496')}, ${glc('#c2baa8')}, patchy * .7 + n2 * .3) * (.9 + .2 * grit); tar = mix(tar, ${glc('#d9c9a2')}, bloom * .28); tar = mix(tar, ${glc('#5f5b4c')}, crack * (.75 - .5 * bloom)); tar = mix(tar, ${glc('#8f8b80')}, step(.62, vnoise(xz * .33 + 41.)) * .4);
+    vec3 moss = mix(${glc('#5a6a2c')}, ${glc('#7c8a3e')}, n2) * (.6 + .85 * blade); float over = smoothstep(.0, .22, c.h);
+    col = mix(tar, moss, over * (.62 + .38 * smoothstep(.25, .6, n1 * .6 + n2 * .4)));
   } else if (c.surf > 6.5) {
     vec2 q = xz * vec2(1.15, 1.6); q.x += step(.5, fract(q.y * .5)) * .5;
     vec2 id = floor(q), f = fract(q); float r = hash12(id);
@@ -72,7 +78,7 @@ const GROUND = /* glsl */`
   }
   col *= mix(vec3(1.), vec3(.4, .47, .5), shade * .8);
   // Mud at the water's edge.
-  for (int i = 0; i < 2; i++) { float d = distance(xz, uPonds[i].xy) - uPonds[i].z * 1.3; if (d < 0.) { float wet = smoothstep(.2, -.05, vWorld.y + (n2 - .5) * .12); col = mix(col, mix(${glc('#5b4a30')}, ${glc('#7b6844')}, n3), wet * (c.surf > 5.5 && c.surf < 6.5 ? .35 : .8)); } }
+  for (int i = 0; i < 4; i++) { float d = distance(xz, uPonds[i].xy) - uPonds[i].z * 1.3; if (d < 0.) { float wet = smoothstep(.2, -.05, vWorld.y + (n2 - .5) * .12); col = mix(col, mix(${glc('#5b4a30')}, ${glc('#7b6844')}, n3), wet * (c.surf > 5.5 && c.surf < 6.5 ? .35 : .8)); } }
   col += waveAt(xz) * vec3(.5, .42, .18);
   // Beyond the reach of real shadows the trees still throw soft ones.
   float thrown = 1. - .5 * smoothstep(.12, .6, shadeAt(xz + uSunDir.xz * 5.5)) * smoothstep(30., 44., eye);

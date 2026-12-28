@@ -4,10 +4,10 @@ export const CELL = 0.25;
 const TAU = Math.PI * 2;
 
 /** What can be lying on a cell. */
-export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6 };
-export const STAGES = [0, 1, 2, 4, 2, 1, 3];
+export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7 };
+export const STAGES = [0, 1, 2, 4, 2, 1, 3, 2];
 /** Bag space taken by one cell, for one stage cleared. */
-export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03];
+export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03];
 /** Surfaces. */
 export const S = { OUT: 0, FAIRWAY: 1, GREEN: 2, TEE: 3, FRINGE: 4, BUNKER: 5, WATER: 6, PATH: 7 };
 
@@ -19,8 +19,10 @@ export const JOBS = {
   sand: { name: 'Bunkers', kinds: [K.SAND], weight: 1.5 },
   pond: { name: 'Pond', kinds: [K.ALGAE], weight: 2.5 },
   paths: { name: 'Paths', kinds: [K.DIRT], weight: 2 },
+  growth: { name: 'Overgrowth', kinds: [K.MOSS], weight: 5 },
+  holes: { name: 'Potholes', types: ['pothole'], weight: 1.5 },
   logs: { name: 'Fallen trees', types: ['log'], weight: 1 },
-  junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome'], weight: 2 },
+  junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
 };
 /** How much of a job counts as finished. Chasing the last strays is no fun, and leaves have the most of them. */
@@ -35,6 +37,10 @@ export const OBJECTS = {
   tv: { hp: 3, r: 0.5, pay: 6, solid: true, tool: 'hammer' },
   bath: { hp: 8, r: 0.9, pay: 10, solid: true, tool: 'hammer' },
   gnome: { hp: 1, r: 0.35, pay: 14, solid: true, tool: 'hammer' },
+  barrel: { hp: 5, r: 0.5, pay: 7, solid: true, tool: 'hammer' },
+  pumpkin: { hp: 2, r: 0.5, pay: 6, solid: true, tool: 'hammer' },
+  flamingo: { hp: 1, r: 0.3, pay: 5, solid: true, tool: 'hammer' },
+  pothole: { hp: 2, r: 0.6, pay: 7, solid: false, tool: 'hammer' },
   mole: { hp: 2, r: 0.5, pay: 1.6, solid: false, tool: 'hammer' },
 };
 
@@ -53,7 +59,7 @@ export function edgeDistance(def, x, z) {
     const e = t * t * (3 - 2 * t);
     best = Math.max(best, lerp(sp[i][2], sp[i + 1][2], e) - d);
   }
-  return best + (noise2(x * 0.22, z * 0.22, def.seed) - 0.5) * 2.2;
+  return best + (noise2(x * 0.22, z * 0.22, def.seed) - 0.5) * (def.path ? 0.5 : 2.2);
 }
 
 export const blobEdge = (b, x, z, seed, wobble = 0.9) =>
@@ -101,7 +107,15 @@ function layoutOf(def) {
   // Tall weeds go where the noise is highest, so the share comes out as asked.
   const tallNoise = (x, z, along) => noise2(x * 0.13, z * 0.13, def.seed + 31) + smooth(-3, -10, along) * smooth(-26, -12, along) * 0.35;
   const sample = [], tall = new Float32Array(n);
-  for (let bj = 0; bj < H; bj += 8) for (let bi = 0; bi < W; bi += 8) {
+  // A cart path is long and thin, so follow it rather than search the whole box.
+  if (def.path) for (let k = 1; k < def.spine.length; k++) {
+    const [ax, az, r] = def.spine[k - 1], [bx, bz] = def.spine[k], lo = (a, b, o) => Math.floor((Math.min(a, b) - r - 0.4 - o) / CELL), hi = (a, b, o) => Math.ceil((Math.max(a, b) + r + 0.4 - o) / CELL);
+    for (let j = lo(az, bz, z0); j <= hi(az, bz, z0); j++) for (let i = lo(ax, bx, x0); i <= hi(ax, bx, x0); i++) {
+      const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL, c = j * W + i, v = noise2(x * 0.8, z * 0.8, def.seed + 51);
+      if (surface[c] || segDist(x, z, ax, az, bx, bz)[0] > r + (v - 0.5) * 0.3 || def.skip(x, z)) continue; surface[c] = S.PATH; kind[c] = K.MOSS; base[c] = v;
+    }
+  }
+  else for (let bj = 0; bj < H; bj += 8) for (let bi = 0; bi < W; bi += 8) {
     if (edgeDistance(def, x0 + bi * CELL + 1, z0 + bj * CELL + 1) < -3.6) continue; // A block well outside
     for (let j = bj; j < bj + 8; j++) for (let i = bi; i < bi + 8; i++) {
       const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL, c = j * W + i, e = edgeDistance(def, x, z);
@@ -133,7 +147,7 @@ function layoutOf(def) {
     if (!kind[c]) continue;
     if (kind[c] === K.WEED && tall[c] > cutoff) kind[c] = K.TALL;
     full[c] = STAGES[kind[c]]; const v = base[c];
-    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : 0.3;
+    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : kind[c] === K.MOSS ? 0.3 + v * 0.45 : 0.3;
     // The resting mow pattern, used where the course finishes itself.
     dir[c] = (dir[c] + facing) & 255;
     blockTotal[(Math.floor(c / W) >> 3) * (W / 8) + ((c % W) >> 3)] += full[c];
@@ -297,6 +311,8 @@ export function createHole(def, saved = null) {
       return best;
     },
     progress(id) { const j = this.jobs[id]; return j ? 1 - Math.max(0, j.left) / j.total : 1; },
+    /** The same, but counting each job as done when it would be ticked off, so the last percent is not a lie. */
+    share() { let w = 0, p = 0; for (const id in this.jobs) { w += JOBS[id].weight; p += JOBS[id].weight * (this.jobs[id].done ? 1 : Math.min(1, this.progress(id) / doneAt(id))); } return w ? p / w : 1; },
     overall() {
       let w = 0, p = 0;
       for (const id in this.jobs) { w += JOBS[id].weight; p += JOBS[id].weight * this.progress(id); }

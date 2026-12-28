@@ -76,9 +76,12 @@ export class View {
     const y = world.y, set = (o, x, z, ry = 0) => { o.position.set(x, y(x, z), z); o.rotation.y = ry; return o; };
     this.areas = world.holes.map((h) => {
       const d = h.def, g = new THREE.Group(), a = { h, d, g, k: game.logOf(d.id).finished ? 1 : 0, objects: [] }; scene.add(g);
+      if (d.path) { // A little sign where each leg starts, on whichever side has room
+        const [p, q] = [d.line[1], d.line[3] ?? d.line[2]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l, s = world.edge(p[0] + nx * 2.4, p[1] + nz * 2.4) > world.edge(p[0] - nx * 2.4, p[1] - nz * 2.4) ? -1 : 1; a.board = M.progressBoard(d.name.replace(/^Cart path, /, 'Cart path '), 0.72); g.add(set(a.board, p[0] + nx * 2.1 * s, p[1] + nz * 2.1 * s, Math.atan2(-nx * s, -nz * s))); return a;
+      }
       g.add(set(bin(), ...d.trailer.slice(0, 2), d.turn + 0.4)); if (d.grounds) return a;
       const c = Math.cos(d.turn), s = Math.sin(d.turn), by = (x, z) => [d.tee[0] + x * c + z * s, d.tee[1] - x * s + z * c];
-      g.add(set(M.sign([[`${d.id}. ${d.name}`, 1.15], `Par ${d.par}, ${d.yards} yards`, [d.sign || 'Visitors welcome', 0.72]], { size: 36 }), ...by(3.2, -1.2), d.turn - 0.35), set(M.bench(), ...by(3.6, 1.8), d.turn - Math.PI / 2 - 0.2)); for (const x of [-1.7, 1.7]) g.add(set(M.teeMarker('#c8402f'), ...by(x, -1.2)));
+      g.add(set(M.sign([[`${d.id}. ${d.name}`, 1.15], `Par ${d.par}, ${d.yards} yards`, [d.sign || 'Visitors welcome', 0.72]], { size: 36 }), ...by(3.2, -1.2), d.turn - 0.35), set(a.board = M.progressBoard('Restored'), ...by(-3.1, -1.4), d.turn + 0.35), set(M.bench(), ...by(3.6, 1.8), d.turn - Math.PI / 2 - 0.2)); for (const x of [-1.7, 1.7]) g.add(set(M.teeMarker('#c8402f'), ...by(x, -1.2)));
       const [gx, gz] = greenOf(d); a.flag = set(M.flag(d.id), gx, gz, d.turn); g.add(a.flag); a.mark = landmark(d, world); scene.add(a.mark); return a;
     });
     // The oak, and its cuttings
@@ -105,7 +108,7 @@ export class View {
     }
   }
   within(o, root) { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }
-  celebrate(n) { const h = this.world.byId(n), [x, z] = h.def.grounds ? [0, 0] : greenOf(h.def); this.wave = { x, z, r: 0, far: h.def.grounds ? 40 : 170 }; for (const p of this.ponds) if (p.hole === h) p.stale(); }
+  celebrate(n) { const h = this.world.byId(n), [x, z] = h.def.grounds ? [0, 0] : greenOf(h.def); this.wave = { x, z, r: 0, far: h.def.grounds ? 40 : h.def.path ? 60 : 170 }; for (const p of this.ponds) if (p.hole === h) p.stale(); }
 
   /** Swap the tool in view when the player or their gear changes. */
   syncTools(game) {
@@ -176,7 +179,7 @@ export class View {
     const C = camera.position;
     if (this.wave) { const w = this.wave; w.r += dt * (10 + w.r * 0.35); u.uWave.value.set(w.x, w.z, w.r); if (w.r > w.far) { this.wave = null; u.uWave.value.z = -99; } }
     for (const a of this.areas) {
-      const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < 130;
+      const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < (d.path ? 60 : 130); if (a.board && a.g.visible && near < 50) a.board.userData.show(game.percent(d.id));
       if (a.mark) { const far = Math.hypot(a.mark.position.x - C.x, a.mark.position.z - C.z); a.mark.visible = far < 330; if (far < 160) a.mark.userData.live(t, a.k, dt, WATER_Y - a.mark.position.y); const sm = a.mark.userData.smoke; if (sm && a.k > 0.5 && far < 90 && Math.random() < dt * 3) this.smoke(a.mark, sm); }
       if (a.flag && a.g.visible) { const f = a.flag.userData; f.mat.userData.t.value = t; f.f.position.y = 1.05 + a.k * 1.02; f.mat.userData.limp.value = 1 - a.k; }
       h.objects.forEach((o, i) => {

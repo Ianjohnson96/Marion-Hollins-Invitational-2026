@@ -9,8 +9,8 @@ import { makeRng } from '../sim/rng.js';
  * The upgrade tree is an actual tree. Buying things puts its leaves back.
  * Limbs fan out from the trunk; every upgrade is a knot on a branch.
  */
-const LIMB_TINT = { trunk: '#d9b45a', mowing: '#7fb241', leaves: '#e2902f', clearing: '#c4504a', hauling: '#b98a4a', staff: '#4d97c9', club: '#e6b727' };
-const ORDER = ['clearing', 'leaves', 'mowing', 'club', 'hauling', 'staff'];
+const LIMB_TINT = { trunk: '#d9b45a', mowing: '#7fb241', leaves: '#e2902f', clearing: '#c4504a', hauling: '#b98a4a', staff: '#4d97c9', carts: '#8f7fd0', club: '#e6b727' };
+const ORDER = ['clearing', 'leaves', 'mowing', 'club', 'carts', 'hauling', 'staff'];
 
 function layout() {
   const kids = new Map(NODES.map((n) => [n.id, []]));

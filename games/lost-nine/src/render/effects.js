@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { K } from '../sim/hole.js';
 
 const rand = (a = 1) => (Math.random() - 0.5) * 2 * a, any = (l) => l[Math.floor(Math.random() * l.length)];
-const BITS = { [K.WEED]: ['#7ea33c', '#a9b654', '#5f8a30'], [K.TALL]: ['#c4b064', '#a5aa4c', '#7ea33c'], [K.BRAMBLE]: ['#4f7f33', '#6b3b34', '#b3283c'], [K.SAND]: ['#e8d29a', '#c9ac6a', '#7f9138'] };
-const RUBBLE = { fridge: ['#e6ece4', '#8c9690', '#e0ad2f'], tyres: ['#2d2d30', '#4a4a4e'], trolley: ['#c3cacd', '#c8402f'], sofa: ['#a8602f', '#f1ead6', '#c98042'], tv: ['#6f4a2d', '#5e7f86', '#1f2b2e'], bath: ['#f1f3ee', '#ffcf24', '#5b6a3a'], gnome: ['#c8402f', '#3a6ea8', '#ffffff'], log: ['#6b4d36', '#d9b482', '#6f8a3c'], mole: ['#5b4026', '#7d5a38'] };
+const BITS = { [K.WEED]: ['#7ea33c', '#a9b654', '#5f8a30'], [K.TALL]: ['#c4b064', '#a5aa4c', '#7ea33c'], [K.BRAMBLE]: ['#4f7f33', '#6b3b34', '#b3283c'], [K.SAND]: ['#e8d29a', '#c9ac6a', '#7f9138'], [K.MOSS]: ['#7c8a3e', '#5a6a2c', '#aaa496'] };
+const RUBBLE = { fridge: ['#e6ece4', '#8c9690', '#e0ad2f'], tyres: ['#2d2d30', '#4a4a4e'], trolley: ['#c3cacd', '#c8402f'], sofa: ['#a8602f', '#f1ead6', '#c98042'], tv: ['#6f4a2d', '#5e7f86', '#1f2b2e'], bath: ['#f1f3ee', '#ffcf24', '#5b6a3a'], gnome: ['#c8402f', '#3a6ea8', '#ffffff'], log: ['#6b4d36', '#d9b482', '#6f8a3c'], mole: ['#5b4026', '#7d5a38'], barrel: ['#9a6a3c', '#5d6266', '#c8402f', '#e0a23a'], pumpkin: ['#e8802a', '#f0b04a', '#f6e2a8', '#5d7a34'], flamingo: ['#f07aa0', '#e85a88', '#ffd0de'], pothole: ['#a59e8e', '#6f6a5e', '#e8702a', '#57788a'] };
 const PARTY = ['#ffd23c', '#c8402f', '#ffffff', '#79b54a', '#9ccfe0'];
 
 /** Everything that happens in the rules, turned into things you can see. */
@@ -46,13 +46,14 @@ export function createEffects(view) {
       if (far) for (let i = 0; i < 40; i++) { const T = 0.75 + Math.random() * 0.25; P.add(c.x + rand(0.3), c.y - 0.5, c.z + rand(0.3), (e.x - c.x) / T + rand(0.6), (g + 1 - c.y + 0.5) / T + 3.5 * T, (e.z - c.z) / T + rand(0.6), { color: any(['#7ea33c', '#a9b654', '#b9853a', '#5d4a28']), size: 0.12, life: T, gravity: 7, drag: 0 }); }
       for (let i = 0; i < 24; i++) P.add(e.x + rand(0.4), g + 1.2 + Math.random() * 0.6, e.z + rand(0.5), rand(0.7), Math.random() * 1.6, rand(0.7), { color: any(['#7ea33c', '#a9b654', '#b9853a', '#5d4a28']), size: 0.09, life: 0.8, gravity: 8 }); fx.stars(e.x, g + 1.3, e.z, 10, 2.8);
     },
-    cash(e) { if (!e.x || !['coin', 'net', 'ball', 'goose', 'bonk', 'cone', 'sorry', 'thanks', 'caught', 'fee'].includes(e.why)) return; if (Math.hypot(e.x - view.camera.position.x, e.z - view.camera.position.z) < 60) fx.stars(e.x, y(e.x, e.z) + 0.6, e.z, { net: 1, coin: 6, cone: 2, fee: 5 }[e.why] ?? 9, 2.6, '#ffd23c', 0.15); },
+    cash(e) { if (!e.x || !['coin', 'net', 'ball', 'goose', 'bonk', 'cone', 'sorry', 'thanks', 'caught', 'fee', 'fare', 'loop'].includes(e.why)) return; if (Math.hypot(e.x - view.camera.position.x, e.z - view.camera.position.z) < 60) fx.stars(e.x, y(e.x, e.z) + 0.6, e.z, { net: 1, coin: 6, cone: 2, fee: 5, fare: 4, loop: 16 }[e.why] ?? 9, 2.6, '#ffd23c', 0.15); },
     find(e) { for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; P.add(e.x, y(e.x, e.z) + 0.7, e.z, Math.cos(a) * 2.3, 1.6 + Math.random() * 2, Math.sin(a) * 2.3, { color: '#fff0a8', size: 0.18, kind: 2, life: 1.2, gravity: 2.4 }); } },
     munch(e) { fx.burst(e.x, y(e.x, e.z) + 0.4, e.z, 3, ['#7ea33c'], 1.2); }, mole(e) { fx.burst(e.x, y(e.x, e.z) + 0.2, e.z, 16, ['#5b4026', '#7d5a38'], 3); }, fuse() { view.swing = 1; },
     knock(e) { const b = view.world.course.buildings[e.building], w = b.face % 2, o = rand((w ? b.hd : b.hw) * 0.8), s = [1, 1, -1, -1][b.face], out = (w ? b.hw : b.hd) + 0.2, x = b.x + (w ? s * out : o), z = b.z + (w ? o : s * out); fx.burst(x, y(x, z) + 0.8 + Math.random() * 1.8, z, 4, ['#d9b482', '#c79a5a', '#e8dcbc'], 2); view.swing = 1; },
     scaffold(e) { const b = view.world.course.buildings[e.building]; fx.puff(b.x, y(b.x, b.z) + 1, b.z, 16, '#d8ccb0', 3); },
     built(e) { const g = y(e.x, e.z), b = view.world.course.buildings[e.building]; view.shake = Math.max(view.shake, 0.3); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, x = e.x + Math.cos(a) * (b.hw + 0.8), z = e.z + Math.sin(a) * (b.hd + 0.8); P.add(x, g + 0.4 + Math.random() * 3, z, Math.cos(a) * 2, 0.6, Math.sin(a) * 2, { color: '#e8dcc4', size: 0.9, kind: 1, life: 1.1, gravity: -0.2, grow: 1.4, alpha: 0.5 }); P.add(x, g + 1 + Math.random() * 3, z, Math.cos(a) * 1.5, 3 + Math.random() * 3, Math.sin(a) * 1.5, { color: PARTY[i % 5], size: 0.13, kind: i % 3 ? 0 : 2, life: 2.2, gravity: 3 }); } },
     job(e, game) { fx.confetti(game.player.x, game.player.z, 40); },
+    legdone(e, game) { fx.confetti(game.player.x, game.player.z, 60, 4); view.celebrate(e.n); },
     holedone(e, game) { fx.confetti(game.player.x, game.player.z, 120, 6); view.celebrate(e.n); },
     bonk(e) { fx.stars(e.x, y(e.x, e.z) + (e.boss ? 1.4 : 0.6), e.z, 12, 3, '#ffe27a', 0.22); view.shake = Math.max(view.shake, 0.2); },
     honk(e) { for (let i = 0; i < 9; i++) P.add(e.x + rand(0.3), y(e.x, e.z) + 0.6, e.z + rand(0.3), rand(1), 1 + Math.random(), rand(1), { color: '#f7f4ea', size: 0.11, life: 1.6, gravity: 1, drag: 2.5 }); },

@@ -33,8 +33,9 @@ const GRASS_VERTEX = /* glsl */`
   Cell c = cellAt(base.xz);
   float far = distance(cameraPosition, base), belt = 0.;
   float h = 0., cut = 0.;
-  if (c.surf < .5) { float k = -lie.y; if (k > .0 && k < 4.6 && seed > k * .19) { belt = 1.; h = (.35 + vnoise(base.xz * .5) * .75) * (.7 + .6 * seed); } }
-  else if (c.surf > 7.5) { if (seed > .8) { belt = 1.; h = .16; } }
+  if (c.surf < .5 && lie.y > 0.) { if (seed > .3) { belt = 1.; h = (.1 + .3 * smoothstep(.35, .8, vnoise(base.xz * .32 + 5.))) * (.7 + .6 * seed) * smoothstep(0., .8, lie.y); } }
+  else if (c.surf < .5) { float k = -lie.y; if (k > .0 && k < 4.6 && seed > k * .19) { belt = 1.; h = (.35 + vnoise(base.xz * .5) * .75) * (.7 + .6 * seed); } }
+  else if (c.kind > 6.5) { if (seed > .22) h = c.h * (.6 + .6 * seed); }
   else if (c.kind > .5 && c.kind < 2.5) { h = c.h * (.72 + .5 * seed); if (c.h < .02) cut = 1.; }
   else if (c.kind > 2.5 && c.kind < 3.5) cut = c.h < .02 ? 1. : 0.;
   bool fine = c.surf > 1.5 && c.surf < 3.5;
@@ -58,11 +59,11 @@ const GRASS_VERTEX = /* glsl */`
   if (belt > .5) { root *= .8; tip = mix(tip, ${glc('#5d7f38')}, .55); }
   vTint = mix(root * .8, tip, smoothstep(0., .85, t)) * mix(vec3(1.), vec3(.5, .57, .58), shadeAt(base.xz) * .75) * cloudAt(base.xz) + waveAt(base.xz) * vec3(.6, .5, .2) * t; vT = t; vWorldP = transformed; transformed -= vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
 `;
-const FLOWERS = ['daisy', 'poppy', 'iris', 'buddleia', 'heather', 'foxglove', 'bluebell', 'sunflower', 'rose'];
+const FLOWERS = ['daisy', 'poppy', 'iris', 'buddleia', 'heather', 'foxglove', 'bluebell', 'sunflower', 'rose', 'blossom', 'marigold', 'hibiscus', 'dandelion', 'poker', 'fern', 'cosmos', 'lavender', 'sweetpea'];
 /** How tall each one stands, in metres. */
-const TALL = [0.42, 0.55, 0.75, 1.25, 0.38, 1.15, 0.45, 1.7, 0.95];
+const TALL = [0.42, 0.55, 0.75, 1.25, 0.38, 1.15, 0.45, 1.7, 0.95, 0.9, 0.42, 0.85, 0.4, 1.1, 0.8, 0.95, 0.6, 1.2];
 
-const flowerTexture = () => canvasTexture(64 * 9, 128, (c) => {
+const flowerTexture = () => canvasTexture(64 * FLOWERS.length, 128, (c) => {
   const at = (i, f) => { c.save(); c.translate(i * 64 + 32, 0); f(); c.restore(); }, r = makeRng(4);
   const stem = (col = '#5c8a34', top = 24, w = 3) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 128); c.quadraticCurveTo(-4, 80, 0, top); c.stroke(); };
   const leaf = (y, s, col = '#5c8a34') => { c.fillStyle = col; c.beginPath(); c.moveTo(0, y); c.quadraticCurveTo(s * 14, y - 18, s * 24, y - 12); c.quadraticCurveTo(s * 14, y, 0, y); c.fill(); };
@@ -77,6 +78,15 @@ const flowerTexture = () => canvasTexture(64 * 9, 128, (c) => {
   at(6, () => { c.strokeStyle = '#5c8a34'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(0, 128); c.quadraticCurveTo(-8, 30, 16, 22); c.stroke(); leaf(124, 1); leaf(120, -1); for (let i = 0; i < 7; i++) { const x = -6 + i * 3.8, y = 62 - i * 6.5; c.fillStyle = i % 2 ? '#5468d8' : '#6f83f0'; c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 5, y); c.lineTo(x + 9, y + 17); c.lineTo(x + 1, y + 13); c.lineTo(x - 7, y + 17); c.fill(); } });
   at(7, () => { stem('#5f8a38', 34, 6); leaf(98, 1.25); leaf(80, -1.25); petals(0, 32, 16, 31, '#ffc61f', '#5a3416', 0.24); dot(0, 32, 13, '#4a2a12'); });
   at(8, () => { stem('#4c6b34', 40, 4); leaf(112, 1.2, '#3f6b34'); leaf(94, -1.2, '#3f6b34'); leaf(76, 1, '#3f6b34'); for (const [x, y, q] of [[0, 26, 21], [-17, 52, 13], [18, 58, 12]]) { dot(x, y, q, '#c8324a'); dot(x - q * 0.15, y - q * 0.1, q * 0.72, '#dc4a62'); dot(x + q * 0.1, y, q * 0.46, '#b02440'); dot(x, y - q * 0.05, q * 0.22, '#ec7a8c'); } });
+  at(9, () => { stem('#7a5a44', 30, 4); c.strokeStyle = '#7a5a44'; c.lineWidth = 3; for (const [y, x] of [[92, 20], [74, -20], [52, 16]]) { c.beginPath(); c.moveTo(0, y + 14); c.lineTo(x, y); c.stroke(); } for (const [x, y] of [[0, 24], [-13, 36], [14, 40], [20, 64], [19, 54], [-20, 70], [-14, 82], [22, 90], [6, 54], [-8, 56]]) petals(x, y, 5, 10, y % 4 ? '#ffd9e6' : '#ffffff', '#e8709a', 0.5); });
+  at(10, () => { stem(); leaf(108, 1.1); leaf(94, -1.1); petals(0, 28, 15, 25, '#f08a1c', '#c85a10', 0.3); petals(0, 28, 11, 16, '#ffb42e', '#8a3a10', 0.36); });
+  at(11, () => { stem('#4c7a34', 36, 4); for (const [y, s] of [[116, 1.2], [104, -1.2], [84, 1.2], [70, -1.1]]) leaf(y, s, '#3f7a3a'); petals(0, 30, 5, 29, '#f0486a', '#a01c48', 0.62); c.strokeStyle = '#ffe27a'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(0, 30); c.lineTo(9, 9); c.stroke(); dot(10, 8, 3.5, '#ffd23c'); });
+  at(12, () => { stem('#8aa05a', 34, 2.5); c.strokeStyle = '#5c8a34'; c.lineWidth = 5; for (const x of [-22, -12, 12, 22]) { c.beginPath(); c.moveTo(0, 126); c.quadraticCurveTo(x * 0.6, 104, x, 108); c.stroke(); } c.strokeStyle = 'rgba(250,250,240,.95)'; c.lineWidth = 2; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; c.beginPath(); c.moveTo(0, 26); c.lineTo(Math.cos(a) * 20, 26 + Math.sin(a) * 20); c.stroke(); dot(Math.cos(a) * 20, 26 + Math.sin(a) * 20, 2.6, '#ffffff'); } dot(0, 26, 5, '#a89a70'); });
+  at(13, () => { stem('#5c7a34', 60, 5); c.strokeStyle = '#6b8a3c'; c.lineWidth = 3; for (const x of [-24, -14, 14, 24]) { c.beginPath(); c.moveTo(0, 126); c.quadraticCurveTo(x * 0.7, 84, x, 78); c.stroke(); } for (let i = 0; i < 80; i++) { const y = r() * 58; dot((r() - 0.5) * (8 + Math.sin(y / 58 * 3.1) * 15), 5 + y, 3.2, y > 38 ? '#ffd23c' : y > 22 ? '#ff9a2a' : '#e8402a'); } });
+  at(14, () => { for (const [x, top] of [[-24, 44], [-12, 16], [3, 6], [15, 22], [25, 50]]) { c.strokeStyle = '#4f7a34'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 128); c.quadraticCurveTo(x * 0.3, 70, x, top); c.stroke(); for (let i = 1; i < 15; i++) { const t = i / 15, q = 1 - t, X = 2 * q * t * x * 0.3 + t * t * x, Y = q * q * 128 + 2 * q * t * 70 + t * t * top, l = 11 * q + 2; c.fillStyle = i % 2 ? '#5f9a3c' : '#77ae48'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(X + s * l * 0.5, Y - 2, l * 0.62, 2.3, -s * 0.5, 0, 7); c.fill(); } } } });
+  at(15, () => { for (const [x, y, q, col] of [[0, 24, 22, '#f08ac0'], [-19, 52, 13, '#ffffff'], [19, 60, 13, '#d84a94']]) { c.strokeStyle = '#6b9a44'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 128); c.quadraticCurveTo(x * 0.2, 90, x, y); c.stroke(); petals(x, y, 8, q, col, '#f4c83a', 0.42); } });
+  at(16, () => { for (let k = -3; k <= 3; k++) { c.strokeStyle = '#8aa078'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(k * 2, 128); c.quadraticCurveTo(k * 4, 80, k * 8.5, 44); c.stroke(); for (let i = 0; i < 15; i++) dot(k * (8.5 - i * 0.02) + (r() - 0.5) * 6, 10 + Math.abs(k) * 4 + i * 2.8, 3, ['#8d74d8', '#a890f0', '#7358c0'][i % 3]); } });
+  at(17, () => { stem('#6b9a54', 14, 3); c.strokeStyle = '#8ab070'; c.lineWidth = 2; for (const [x, y] of [[16, 70], [-15, 88]]) { c.beginPath(); c.moveTo(0, y + 12); c.bezierCurveTo(x, y + 8, x * 1.5, y - 8, x * 0.8, y - 10); c.stroke(); } leaf(110, 1); leaf(100, -1); [[-9, 18, '#f58ab4'], [11, 30, '#b088e0'], [-13, 44, '#ffffff'], [12, 56, '#f0608a'], [-11, 70, '#c0a0f0']].forEach(([x, y, col]) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, 13, 9, x > 0 ? 0.4 : -0.4, 0, 7); c.fill(); c.fillStyle = 'rgba(90,20,70,.28)'; c.beginPath(); c.ellipse(x, y + 4, 6, 5, 0, 0, 7); c.fill(); }); });
 }, { mip: false });
 
 function cardsMaterial(map, key, body, extra = {}) {
@@ -103,17 +113,17 @@ export function createMeadow(world, density) {
   });
   // Flowers: wild ones scattered in the weeds, and a border along the verge once the hole is finished.
   const FN = 210, fp = new Float32Array(FN * 4), fs = new Float32Array(FN * 4); for (let i = 0; i < FN; i++) { fp.set([rng() * TILE, rng() * TILE, rng() * 6.28, rng()], i * 4); fs.set([rng(), rng(), rng(), rng()], i * 4); }
-  const kindOf = Array.from({ length: 12 }, (_, i) => Math.max(0, FLOWERS.indexOf(world.course.areas.find((d) => d.id === i)?.flower ?? 'daisy')));
+  const kindOf = Array.from({ length: 20 }, (_, i) => Math.max(0, FLOWERS.indexOf(world.course.areas.find((d) => d.id === i)?.flower ?? 'daisy')));
   const bloomMat = cardsMaterial(flowerTexture(), 'flowers', /* glsl */`
     vec2 at = aP.xy + modelMatrix[3].xz; vec2 lie = landAt(at); Cell c = cellAt(at); int own = holeNear(at); float sd = fract(aS.x + hash12(modelMatrix[3].xz)), up = 0., lift = 0., size = .7 + .45 * sd;
-    int kinds[12] = int[12](${kindOf.join(', ')}); float talls[9] = float[9](${TALL.map((v) => v.toFixed(2)).join(', ')}); int kind = aS.y < .72 ? kinds[own] : int(aS.y * 97.) % 2; float tall = talls[kind];
+    int kinds[20] = int[20](${kindOf.join(', ')}); float talls[${FLOWERS.length}] = float[${FLOWERS.length}](${TALL.map((v) => v.toFixed(2)).join(', ')}); int kind = aS.y < .72 ? kinds[own] : int(aS.y * 97.) % 2; float tall = talls[kind];
     float patchy = vnoise(at * .28 + 3.);
-    if (c.surf < .5 && lie.y > -1.9 && lie.y < 0.) { float bed = smoothstep(.3, .5, vnoise(at * .16 + 40.)); up = uBloom[own] * step(aS.z, .35 + bed * .65) * size; if (uBloom[own] < .5 && aS.z < .12) up = max(up, .6 * size); kind = kinds[own]; }
+    if (c.surf < .5 && lie.y > 7.3 && lie.y < 9.3) { float bed = smoothstep(.3, .5, vnoise(at * .16 + 40.)); up = uBloom[own] * step(aS.z, .35 + bed * .65) * size; if (uBloom[own] < .5 && aS.z < .12) up = max(up, .6 * size); kind = kinds[own]; }
     else if (c.kind > .5 && c.kind < 2.5 && patchy > .5 + aS.z * .34) { up = smoothstep(.1, .45, c.h) * size; tall *= .85; lift = max(0., c.h * (.86 + aS.w * .2) - tall * up); }
     float near = smoothstep(.45, 1.1, distance(cameraPosition.xz, at)), ca = cos(aP.z), sa = sin(aP.z), hgt = tall * up * near, wdt = max(tall * .42, .2) * (kind == 7 ? .8 : 1.) * step(.05, up) * near;
     float gust = sin(uTime * 1.6 + at.x * .4 + at.y * .3) * .06 * position.y * hgt; vec2 pd = at - uPlayer.xz; float pl = length(pd); vec2 lean = pd / max(pl, .05) * smoothstep(1.2 + uGirth * .75, .1, pl) * position.y * hgt * .8;
     vec3 transformed = vec3(aP.x + (position.x * ca - position.z * sa) * wdt + gust + lean.x, lie.x + lift * near + position.y * hgt - (hgt < .06 ? 9. : 0.), aP.y + (position.x * sa + position.z * ca) * wdt + gust * .6 + lean.y);
-    vMapUv = vec2((uv.x * .96 + .02 + float(kind)) / 9., uv.y); vTint = vec3(1.12) * cloudAt(at) + waveAt(at) * vec3(.6, .5, .2);
+    vMapUv = vec2((uv.x * .96 + .02 + float(kind)) / ${FLOWERS.length}., uv.y); vTint = vec3(1.12) * cloudAt(at) + waveAt(at) * vec3(.6, .5, .2);
   `);
   const cross = crossed(), cards = [FN, Math.floor(FN * 0.45)].map((n) => make(cross, n, { aP: new THREE.InstancedBufferAttribute(fp, 4), aS: new THREE.InstancedBufferAttribute(fs, 4) }));
 
@@ -123,7 +133,7 @@ export function createMeadow(world, density) {
     if (best < -5.5) continue;
     const m = new THREE.Mesh(sets[0], mat), f = new THREE.Mesh(cards[0], bloomMat); for (const q of [m, f]) { q.position.set(x, 0, z); q.receiveShadow = true; q.visible = false; group.add(q); }
     // Which 2 m blocks of which holes lie here, to know when there is nothing tall left.
-    const blocks = []; for (const h of world.holes) for (let j = 0; j < h.bh; j++) { const bz = h.z0 + j * 2; if (bz + 2 <= z || bz >= z + TILE) continue; for (let i = 0; i < h.bw; i++) { const bx = h.x0 + i * 2; if (bx + 2 > x && bx < x + TILE && h.blockTotal[j * h.bw + i]) blocks.push([h, j * h.bw + i]); } }
+    const blocks = []; for (const h of world.holes) if (h.x0 < x + TILE && h.x0 + h.W / 4 > x && h.z0 < z + TILE && h.z0 + h.H / 4 > z) for (let j = 0; j < h.bh; j++) { const bz = h.z0 + j * 2; if (bz + 2 <= z || bz >= z + TILE) continue; for (let i = 0; i < h.bw; i++) { const bx = h.x0 + i * 2; if (bx + 2 > x && bx < x + TILE && h.blockTotal[j * h.bw + i]) blocks.push([h, j * h.bw + i]); } }
     const verge = best < 8 || blocks.length < 36; tiles.push({ m, f, x: x + TILE / 2, z: z + TILE / 2, blocks, verge, wild: true, look: Math.random() });
   }
   return {

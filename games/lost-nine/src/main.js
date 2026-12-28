@@ -12,7 +12,7 @@ import { KEVIN_NAMES } from './sim/helpers.js';
 import { clamp, lerp, smooth } from './sim/rng.js';
 import { MOWERS } from './data/tree.js';
 import { REPAIRS } from './data/club.js';
-import { FINDS, FINISHED, SMALL_TALK } from './data/letters.js';
+import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
@@ -25,7 +25,7 @@ const canvas = document.getElementById('view'), ui = document.getElementById('ui
 const store = (() => { try { const s = window.localStorage; s.getItem('x'); return s; } catch { return { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} }; } })();
 const settings = { fx: 0.8, music: 0.5, sensitivity: 1, fov: 72, invert: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(store.getItem(SETTINGS) ?? '{}')); } catch { /* defaults will do */ }
-// Growing nine holes takes a second or two, so let the page draw its loading line first.
+// Growing eighteen holes takes a second or two, so let the page draw its loading line first.
 await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); setTimeout(r, 400); });
 
 const loaded = loadFrom(store), pick = (l) => l[Math.floor(Math.random() * l.length)];
@@ -97,14 +97,15 @@ function drain() {
       case 'cash': if (e.why === 'bag') hud.float(`+${money(e.v)}`, 'big'); else if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
       case 'empty': if (e.lucky) hud.float('Double!', 'big'); game.seen.empty = 1; hud.hush('bag'); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
-      case 'tough': hud.say(`This grass is winning. It wants a ${MOWERS[e.need].toLowerCase()} or better.`, 3.4, 'tough'); break;
+      case 'tough': hud.say(`This grass is winning. It wants a ${MOWERS[e.need - 1].toLowerCase()} or better.`, 3.4, 'tough'); break;
       case 'whistle': hud.say(pick(SMALL_TALK.gerald), 2.4, 'gerald'); break;
       case 'letter': hud.post(`<b>From the Greens Committee</b>${e.text}<i>Enclosed: ${money(e.v)}</i>`, 'letter', 10); break;
       case 'find': hud.post(`<b>Lost thing found</b>${FINDS[e.hole][e.i]}`, 'find', 6.5); break;
       case 'news': hud.post(`<b>${e.title || 'News'}</b>${e.text}`, 'news', 5.5); break;
       case 'job': hud.post(`<b>${e.name}: done</b>${e.id === 'weeds' ? 'The last few tufts gave themselves up.' : 'Tick.'}`, 'news', 3.4); break;
       case 'enter': arrive(e.n); break;
-      case 'holedone': hud.banner(e.n === 10 ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === 10 ? '' : e.done < 9 ? `${e.done} of 9.` : 'That is all nine.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
+      case 'holedone': hud.banner(e.n === game.course.lawn ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : e.done < game.course.holes.length ? `${e.done} of ${game.course.holes.length}. The course is ${game.total()}% restored.` : 'That is all eighteen.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
+      case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>From the Greens Committee</b>${LEG_SAYS[(e.leg - 1) % LEG_SAYS.length]}`, 'letter', 8); save(); break; }
       case 'scaffold': hud.say('Now hold <kbd>E</kbd> and build', 4, 'build'); save(); break;
       case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'opentree': openTree(); break;
@@ -114,13 +115,13 @@ function drain() {
   }
 }
 /** The first time on a hole you get its name and its story; after that, just a nod on the card. */
-function arrive(n) { const s = (game.seen.enter ??= {}); if (s[n]) return; s[n] = 1; const d = game.holes[n - 1].def; hud.banner(d.grounds ? d.name : `${n}. ${d.name}`, d.note, 5.5); }
+function arrive(n) { const s = (game.seen.enter ??= {}), d = game.holes[n - 1].def; if (d.path) { if (!s.path) { s.path = 1; hud.say('An old cart path. Mow it clear, leg by leg from the buggy stand, and hire carts can use it.', 6, 'path'); } return; } if (s[n]) return; s[n] = 1; hud.banner(d.grounds ? d.name : `${n}. ${d.name}`, d.note, 5.5); }
 
 // ---- Opening day: a flight over the whole course, and everybody on the lawn
 function openingDay() {
   mode = 'show'; input.live = false; input.auto = false; input.release(); hud.show(false); game.ended = true; save();
   const pts = [new THREE.Vector3(2, 9, 22)]; for (const d of game.course.holes) { const m = d.spine[Math.floor(d.spine.length / 2)], g = d.spine[d.spine.length - 1]; for (const q of [m, g]) pts.push(new THREE.Vector3(q[0], game.world.y(q[0], q[1]) + 13, q[1])); } pts.push(new THREE.Vector3(-12, 13, 26), new THREE.Vector3(-3.4, 5.2, 7), new THREE.Vector3(-2.2, 3.5, 1));
-  show = { t: 0, T: 48, path: new THREE.CatmullRomCurve3(pts, false, 'centripetal') }; view.cast.party(game); audio.event({ type: 'holedone' }, 0);
+  show = { t: 0, T: 70, path: new THREE.CatmullRomCurve3(pts, false, 'centripetal') }; view.cast.party(game); audio.event({ type: 'holedone' }, 0);
 }
 function runShow(dt) {
   const f = show; f.t += dt; const k = clamp(f.t / f.T, 0, 1), s = smooth(0, 1, k) * 0.35 + k * 0.65; cam.free = cam.noHands = true; f.path.getPointAt(s, cam.pos); const ahead = f.path.getPointAt(Math.min(1, s + 0.035)), end = smooth(0.9, 0.99, k); cam.look.set(lerp(ahead.x, 1.5, end), lerp(ahead.y - 6, 2.6, end), lerp(ahead.z, -17, end)); if (s > 0.97) cam.look.set(1.5, 2.6, -17);
@@ -169,7 +170,7 @@ function hints(shop, ready) {
   else if (!s.tree && ready) hud.say(shop.d > 0 ? 'You can afford an upgrade. They grow on the old oak, by the clubhouse.' : 'You can afford an upgrade. Press <kbd>E</kbd> or <kbd>Tab</kbd> at the oak.', 0.4, 'tree');
   else if (!s.auto && T > 75) hud.say('Tired finger? <kbd>F</kbd> or a right click keeps the tool running.', 0.4, 'auto');
   else if (!s.rake && T > 130 && h.jobs.leaves && !h.jobs.leaves.done) hud.say('Press <kbd>2</kbd> to rake leaves. Pull them to your feet and they go in the bag.', 0.4, 'rake');
-  else if (!s.map && T > 200) { hud.say('Nine holes lead off this lawn. Press <kbd>M</kbd> for the map. Start anywhere.', 0.4, 'map'); if (T > 215) s.map = 1; }
+  else if (!s.map && T > 200) { hud.say('Eighteen holes lie round this lawn. Press <kbd>M</kbd> for the map. Start anywhere.', 0.4, 'map'); if (T > 215) s.map = 1; }
   if (input.auto) s.auto = 1; if (p.tool === 2) s.rake = 1; if (s.autoT === undefined && T > 95) { s.autoT = 1; s.auto = 1; }
 }
 /** One line on the card saying what is worth walking to next. */
@@ -207,6 +208,7 @@ function markers(dt, shop, ready) {
   // What people are saying
   const says = [], over = (o, h, text, cls, range) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > range || says.length > 3) return; const s = toScreen(o.x, y(o.x, o.z) + h, o.z); if (!s.off) says.push({ ...s, text, cls }); };
   for (const g of game.guests.list) if (g.sayFor > 0 && g.say) over(g, g.flop > 0 ? 0.9 : 2.05, g.say, '', 26);
+  for (const c of game.hire.list) if (c.sayFor > 0 && c.say) over(c, 2.2, c.say, '', 24);
   game.helpers.kevins.forEach((k, i) => { if (!k.wild) over(k, k.big ? 3 : 0.9, KEVIN_NAMES[i % KEVIN_NAMES.length], 'name', k.big ? 9 : 3.2); }); hud.speech(says);
 }
 

@@ -2,8 +2,8 @@ import { K, OBJECTS, JOBS, S } from './hole.js';
 import { clamp, lerp } from './rng.js';
 
 export const TOOLS = { mower: 1, leaves: 2, cutters: 3, sand: 4, net: 5, washer: 6, hammer: 7, dynamite: 8 };
-export const MOW = [K.WEED, K.TALL];
-const EVERYTHING = [1, 2, 3, 4, 5, 6], MOW_MORE = [K.WEED, K.TALL, K.BRAMBLE], COIN_PAY = 3.5;
+export const MOW = [K.WEED, K.TALL, K.MOSS];
+const EVERYTHING = [1, 2, 3, 4, 5, 6, 7], MOW_MORE = [...MOW, K.BRAMBLE], COIN_PAY = 3.5;
 /** Slow jobs also pay on the spot, or the income dries up the moment the grass is done. */
 const SKILLED = { bramble: 2, sand: 1.5, pond: 0.4 };
 
@@ -46,7 +46,7 @@ export function useTool(game, dt) {
     if (blunt && !r.cells) { game.blunt = blunt; if (now - (game.lastBlunt ?? -9) > 5) { game.lastBlunt = now; game.events.push({ type: 'tough', need: blunt }); } }
     if (s.swallow) swallow(game, x, z);
     if (!r.cells) return;
-    game.worked(); game.totals.cells += r.cells; game.toBag(r.units * s.mulch, r.value);
+    game.worked(); game.totals.cells += r.cells; game.toBag(r.units * s.mulch * (r.kind === K.MOSS ? 0.3 : 1), r.value); // Moss squashes flat, and there is no bin on a path
     game.events.push({ type: 'cut', x, z, n: r.cells, tall: r.tall, kind: r.kind, neat: neat > 1 });
     if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
   } else if (p.tool === 2) useLeaves(game, dt);
@@ -76,7 +76,7 @@ export function useTool(game, dt) {
     if (r.cells) { game.worked(); game.toBag(r.units, r.value); game.earnCash(r.value * SKILLED.pond, 'skill', x, z); }
     game.events.push({ type: 'scoop', x, z, n: r.cells, wet: game.surfaceAt(x, z) === S.WATER });
   } else if (p.tool === 6 && s.washer) {
-    const [x, z] = game.ahead(p.aim ? clamp(p.aim, 1, 4.8) : 1.9), r = clear(game, x, z, s.washWidth, (h) => h.clearRect([K.DIRT], x, z, p.yaw, s.washWidth, 0.7, s.washPower, now, 0.13));
+    const [x, z] = game.ahead(p.aim ? clamp(p.aim, 1, 4.8) : 1.9), r = clear(game, x, z, s.washWidth, (h) => h.clearRect([K.DIRT, K.MOSS], x, z, p.yaw, s.washWidth, 0.7, s.washPower, now, 0.13));
     if (r.cells) { game.worked(); game.earnCash(r.value, 'wash', x, z); }
     game.events.push({ type: 'spray', x, z, n: r.cells });
   } else if (p.tool === 7 && s.smasher) {
@@ -156,6 +156,11 @@ export function pickUp(game) {
   const p = game.player; if (p.tool !== 2 || game.bagFull()) return;
   const r = leafModes(game.stats)[p.leafMode] === 'vac' ? 1.1 : 0.85;
   for (const h of game.near(p.x, p.z, r)) takeLeaves(game, h, p.x, p.z, r);
+}
+
+/** The scrapyard magnet works by itself. Junk near you gives up. */
+export function pull(game) {
+  const s = game.stats, p = game.player; for (const [o] of objectsNear(game, p.x, p.z, s.magnet)) if (OBJECTS[o.type].tool === 'hammer' && o.type !== 'mole') { damage(game, o, s.hammer, 'smash'); game.worked(); }
 }
 
 /** Everything still standing within reach: [object, hole, distance to its edge]. */

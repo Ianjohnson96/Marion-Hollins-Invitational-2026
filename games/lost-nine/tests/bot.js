@@ -7,12 +7,13 @@ import { frontOf } from '../src/data/course.js';
 import { buy, cost, nodeState } from '../src/sim/upgrades.js';
 import { turn } from '../src/sim/rng.js';
 
-const MOW = [K.WEED, K.TALL];
-const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7 };
+const MOW = [K.WEED, K.TALL, K.MOSS];
+const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7, growth: 1, holes: 7 };
 
 /** A steady, slightly dim player. It walks between holes, goes to a tree to spend, and does the nearest mess. */
-export function makeBot(game, { pause = 0.12, order = [1, 10, 2, 3, 4, 5, 6, 7, 8, 9] } = {}) {
-  let yaw = 0, rest = 0, job = null, hold = 0, target = null, stuck = 0, best = 1e9, path = null, pathTo = null, errand = 0, lanes = [], lane = 0, laneHole = 0, here = 0;
+export function makeBot(game, { pause = 0.12, order = null } = {}) {
+  const LAWN = game.course.lawn, LEGS = game.course.legs, plan = order ?? [1, LAWN, ...game.course.holes.slice(1).map((d) => d.id)];
+  let yaw = 0, rest = 0, job = null, hold = 0, target = null, stuck = 0, best = 1e9, path = null, pathTo = null, errand = 0, lanes = [], lane = 0, laneHole = 0, here = 0, arrived = false;
   const buys = [], skip = new Map();
   const go = (tx, tz, dt, stop = 0.4) => {
     const p = game.player, d = Math.hypot(tx - p.x, tz - p.z), [ax, az] = game.world.around(p.x, p.z, tx, tz), want = Math.atan2(p.x - ax, p.z - az), diff = Math.abs(turn(0, want - yaw, 1));
@@ -32,33 +33,39 @@ export function makeBot(game, { pause = 0.12, order = [1, 10, 2, 3, 4, 5, 6, 7, 
   };
   // Mow in lanes up and down the hole, as people do.
   function planLanes() {
-    const g = game, sp = g.hole.def.spine, w = g.stats.cutWidth * 0.86, pts = [];
+    const g = game, H = g.holes[here - 1], sp = H.def.spine, w = g.stats.cutWidth * 0.86, pts = [];
     for (let i = 0; i + 1 < sp.length; i++) {
       const [ax, az, ar] = sp[i], [bx, bz, br] = sp[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 2.5);
       for (let k = 0; k < n; k++) { const t = k / n; pts.push([ax + (bx - ax) * t, az + (bz - az) * t, ar + (br - ar) * t, -(bz - az) / l, (bx - ax) / l]); }
     }
     const last = pts[pts.length - 1], R = sp[sp.length - 1][2], dx = last[4], dz = -last[3];
-    for (let q = g.hole.def.grounds ? -R : 2; q < R + 1; q += 2) pts.push([last[0] + dx * q, last[1] + dz * q, Math.sqrt(Math.max(1, (R + 1) ** 2 - q * q)), last[3], last[4]]);
-    lanes = []; lane = 0; laneHole = g.at; const max = Math.max(...sp.map((q) => q[2])) + 1.4; let flip = false;
+    for (let q = H.def.grounds ? -R : 2; q < R + 1; q += 2) pts.push([last[0] + dx * q, last[1] + dz * q, Math.sqrt(Math.max(1, (R + 1) ** 2 - q * q)), last[3], last[4]]);
+    lanes = []; lane = 0; laneHole = here; const max = Math.max(...sp.map((q) => q[2])) + 1.4; let flip = false;
     for (let o = -max; o <= max; o += w) {
-      const run = pts.filter((q) => Math.abs(o) <= q[2] + 1.2).map((q) => [q[0] + q[3] * o, q[1] + q[4] * o]).filter((q) => g.hole.inside(q[0], q[1]));
+      const run = pts.filter((q) => Math.abs(o) <= q[2] + 1.2).map((q) => [q[0] + q[3] * o, q[1] + q[4] * o]).filter((q) => H.inside(q[0], q[1]));
       if (flip) run.reverse(); flip = !flip; lanes.push(...run);
     }
   }
-  const messNear = (x, z) => { const h = game.hole; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = h.idx(x + a * 0.5, z + b * 0.5); if (c >= 0 && h.stage[c] && MOW.includes(h.kind[c])) return true; } return false; };
+  const messNear = (x, z) => { const h = game.holes[here - 1]; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = h.idx(x + a * 0.5, z + b * 0.5); if (c >= 0 && h.stage[c] && MOW.includes(h.kind[c])) return true; } return false; };
+  const near = (h) => { // The next bit of path still to do, not where it shares ground with the last leg
+    if (!h.def.path) return h.def.trailer; const p = game.player, o = h.objects.filter((q) => q.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    return h.nearestWork([K.MOSS], p.x, p.z) ?? (o ? [o.x, o.z] : h.def.trailer);
+  };
   const can = (h, id) => { const s = game.stats, t = toolsOwned(game); if (h.jobs[id].done) return false; return id === 'weeds' ? h.def.tough <= s.grade : id === 'leaves' ? true : t.includes(HAND[id]); };
   const todo = (h) => (game.logOf(h.def.id).finished ? [] : Object.keys(h.jobs).filter((id) => can(h, id)));
   function pick(h) {
     const list = todo(h); if (!list.length) return null;
     if (list.includes('weeds') && !(list.includes('leaves') && h.progress('leaves') + 0.15 < h.progress('weeds'))) return 'weeds';
-    if (list.includes('leaves')) return 'leaves';
-    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles'].find((id) => list.includes(id)) ?? null;
+    if (list.includes('growth')) return 'growth'; if (list.includes('leaves')) return 'leaves';
+    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes'].find((id) => list.includes(id)) ?? null;
   }
   const choose = () => {
-    if (buys.length < 6) return 10; // The first few upgrades are earned on the lawn, beside the oak
-    if (here === 10 && !game.done && buys.length < 60) here = 0;
+    if (buys.length < 6) return LAWN; // The first few upgrades are earned on the lawn, beside the oak
+    if (here === LAWN && !game.done && buys.length < 60) here = 0;
     if (todo(game.holes[here - 1] ?? game.hole).length && here) return here;
-    return order.find((n) => todo(game.holes[n - 1]).length) ?? 0;
+    // After each hole it clears the next stretch of path or two, once cart hire is open
+    const leg = LEGS.find((d) => todo(game.holes[d.id - 1]).length); if (leg && game.built.hire && game.paths < game.done + (game.done > 2 ? 2 : 1)) return leg.id;
+    return plan.find((n) => todo(game.holes[n - 1]).length) ?? leg?.id ?? 0;
   };
   const shopping = () => {
     const g = game, price = (n) => cost(n, g.owned[n.id] ?? 0) * (n.big ? 0.4 : 1);
@@ -86,11 +93,13 @@ export function makeBot(game, { pause = 0.12, order = [1, 10, 2, 3, 4, 5, 6, 7, 
       if (g.bagFull() || g.bagWorth) { // It does what the prompt says
         const [i, d] = travel(g.bin.x, g.bin.z, dt, 0.4); g.step(dt, { ...i, whistle: s.gerald === 1 && !g.trailer.moving && d > 7, interact: d < s.throwRange }); return;
       }
-      const was = here; here = choose(); if (was !== here) { job = null; hold = 0; lanes = []; }
+      const was = here; here = choose(); if (was !== here) { job = null; hold = 0; lanes = []; arrived = false; }
       if (!here) { // Waiting for money: help the staff by standing about on the lawn
         g.step(dt, travel(g.course.oak[0] + 3, g.course.oak[1] + 3, dt, 1)[0]); return; }
       const h = g.holes[here - 1];
-      if (g.at !== here) { g.step(dt, travel(h.def.trailer[0], h.def.trailer[1], dt, 1)[0]); return; }
+      if (g.at === here) arrived = true;
+      if (h.edge(p.x, p.z) < -10) arrived = false;
+      if (g.at !== here && !arrived) { const q = near(h); if (h.def.path && Math.hypot(q[0] - p.x, q[1] - p.z) <= 4) arrived = true; else { g.step(dt, travel(...q, dt, 1)[0]); return; } }
       if (hold <= 0 || !job || !can(h, job)) { job = pick(h); hold = 14; target = null; }
       if (!job) { here = 0; g.step(dt, { yaw }); return; }
       let input = { x: 0, z: 0, yaw, using: false, tool: p.tool };
@@ -105,10 +114,11 @@ export function makeBot(game, { pause = 0.12, order = [1, 10, 2, 3, 4, 5, 6, 7, 
         if (stuck > 5) { input.x = Math.sin(stuck * 2); input.z = stuck % 3 < 1.5 ? 1 : -1; }
         if (stuck > 14) { skip.set(`${Math.floor((target[0] - h.x0) / 2)},${Math.floor((target[1] - h.z0) / 2)}`, g.time + 60); target = null; }
       };
-      if (job === 'weeds') {
-        if (laneHole !== g.at || !lanes.length) planLanes();
+      if (job === 'weeds' || job === 'growth') {
+        if (laneHole !== here || !lanes.length) planLanes();
         const d = g.deck(); while (lane < lanes.length && (Math.hypot(lanes[lane][0] - d[0], lanes[lane][1] - d[1]) < 0.9 || !messNear(...lanes[lane]))) { lane++; stuck = 0; }
-        if (lane >= lanes.length) { if (h.progress('weeds') < 0.86) { planLanes(); stuck = 0; } reach(MOW, 1, 0.3); } else {
+        if (lane >= lanes.length) { if (h.progress(job) < 0.86) { planLanes(); stuck = 0; } reach(MOW, 1, 0.3); } else {
+          if (Math.hypot(lanes[lane][0] - p.x, lanes[lane][1] - p.z) > (h.def.path ? 14 : 45)) { g.step(dt, travel(...lanes[lane], dt, 1)[0]); return; }
           stuck += dt; const m = go(lanes[lane][0], lanes[lane][1], dt, 0.2); input = { ...input, tool: 1, z: m.z, yaw, using: true }; if (stuck > 6) { lane++; stuck = 0; }
         }
       } else if (job === 'leaves') {

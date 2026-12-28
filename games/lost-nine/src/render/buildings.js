@@ -100,7 +100,17 @@ function fountain(has) {
   return g;
 }
 
-const DRAW = { club, barn, workshop, shop, fountain };
+/** Where the hire carts leave from. */
+function stand(has) {
+  const open = has('hire'), wood = open ? '#c79a5a' : '#8f8066', f = 1.5, ps = [part(box(5.0, 0.12, 2.8), open ? '#b9b2a2' : '#8f8a78', { p: [0, 0.06, 0] }), ...[[-2.3, -1.2], [2.3, -1.2], [-2.3, 1.2], [2.3, 1.2]].map(([x, z]) => part(cyl(0.07, 0.09, 2.5, 8), open ? WHITE : '#a59c84', { p: [x, 1.25, z] })), part(box(5.0, 2.2, 0.1), wood, { p: [0, 1.2, -1.25] }), ...Array.from({ length: 6 }, (_, i) => part(box(5.02, 0.03, 0.12, 0.005), open ? '#a67c42' : '#77694f', { p: [0, 0.4 + i * 0.34, -1.25] }))];
+  ps.push(...pitched(5.0, 2.8, 2.5, 0.85, open ? '#2f6b52' : '#6b5d4c', { over: 0.25, holes: false, wall: open ? WHITE : OLD }), part(box(1.5, 1.0, 0.5), wood, { p: [-1.5, 0.6, 0.7] }), part(box(1.7, 0.08, 0.7), WOOD, { p: [-1.5, 1.12, 0.7] }));
+  if (open) ps.push(part(box(0.3, 0.2, 0.22), '#c8402f', { p: [-1.9, 1.26, 0.7] }), part(cyl(0.05, 0.04, 0.1, 10), WHITE, { p: [-1.2, 1.21, 0.75] }), part(ball(0.17, 14, 8), WHITE, { p: [-0.95, 1.3, 0.6], s: [1, 0.85, 1.1] })); else ps.push(rod([1.6, 0.1, 1.2], [0.4, 0.5, 0.2], 0.06, WOOD), part(box(1.6, 0.5, 1.1, 0.2), '#5f7f6b', { p: [1.0, 0.35, 0] }), part(box(1.2, 0.5, 1.0, 0.2), '#5f7f6b', { p: [1.0, 0.75, 0.05] }));
+  if (has('chargers')) for (const x of [0.5, 1.7]) ps.push(part(box(0.42, 0.9, 0.3), '#e8ece6', { p: [x, 0.95, -1.05] }), part(box(0.2, 0.14, 0.05), '#6fd08a', { p: [x, 1.18, -0.89] }), rod([x + 0.1, 0.8, -0.9], [x + 0.35, 0.25, -0.4], 0.022, '#2c2a2a', 5), rod([x + 0.35, 0.25, -0.4], [x + 0.2, 0.55, 0.2], 0.022, '#2c2a2a', 5));
+  if (has('awning')) for (let i = 0; i < 12; i++) ps.push(part(box(0.42, 0.06, 1.25), i % 2 ? '#2f6b52' : WHITE, { p: [-2.3 + i * 0.42, 2.3, f + 0.45], r: [0.35, 0, 0] })); const g = group(mesh(ps)); if (open) { const c = cart('#7fb0c8'); c.position.set(1.1, 0.1, 0.1); g.add(c); }
+  const s = sign([['Cart hire', 1.2], [open ? 'Two seats, one opinion each' : 'Gone for petrol. They are electric', 0.62]], { w: 2.4, h: 0.62, post: 0, tilt: open ? 0 : 0.08, size: 52 }); s.children[0].visible = false; s.position.set(0, 2.72, f + 0.3); g.add(s); return g;
+}
+
+const DRAW = { stand, club, barn, workshop, shop, fountain };
 export const building = (id, built) => DRAW[id]((j) => !!built[j]);
 
 /** Poles and planks along the front of a building with work going on. */

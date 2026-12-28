@@ -4,31 +4,34 @@ import { clamp, lerp, makeRng, noise2, smooth } from './rng.js';
 
 /** How far into the woods you may wander, in metres. */
 export const WOODS = 11;
-const BORDER = 72, FAR = -60;
+/** Everything within this many metres of a hole is open rough, so neighbours share one piece of ground. */
+export const PARK = 9;
+const BORDER = 64, FAR = -60;
 /** Which trees grow round each hole: share of round, slim, spreading and pine, and how thickly. */
-const WOOD_MIX = { 1: [6, 2, 3, 0, 1], 2: [0, 1, 1, 8, 0.75], 3: [2, 7, 2, 0, 0.9], 4: [3, 4, 2, 2, 0.8], 5: [1, 1, 2, 2, 0.3], 6: [4, 1, 6, 0, 1.05], 7: [3, 0, 8, 0, 1.15], 8: [1, 8, 0, 0, 0.6], 9: [5, 3, 4, 0, 1], 10: [5, 1, 3, 1, 0.75] };
+const WOOD_MIX = {
+  1: [6, 2, 3, 0, 1], 2: [0, 1, 1, 8, 0.75], 3: [2, 7, 2, 0, 0.9], 4: [3, 4, 2, 2, 0.8], 5: [1, 1, 2, 2, 0.5], 6: [4, 1, 6, 0, 1.05], 7: [3, 0, 8, 0, 1.15], 8: [1, 8, 0, 0, 0.6], 9: [5, 3, 4, 0, 1],
+  10: [2, 0, 9, 0, 0.9], 11: [3, 3, 2, 0, 0.7], 12: [1, 6, 1, 2, 0.8], 13: [3, 3, 3, 2, 0.8], 14: [0, 1, 1, 9, 0.7], 15: [3, 1, 3, 6, 1.15], 16: [2, 7, 2, 0, 0.6], 17: [6, 1, 4, 0, 0.9], 18: [5, 3, 4, 1, 1], 19: [5, 1, 3, 1, 0.75],
+};
 
 const lands = new WeakMap();
 /** The land under a whole course: heights, distance to the nearest open ground, trees. Shared by every game on it. */
 function landOf(course) {
   const had = lands.get(course); if (had) return had;
-  const { areas: holes, hub, trails, trailWidth } = course, seed = course.seed;
+  const { hub, legs } = course, holes = course.areas.filter((d) => !d.path), seed = course.seed;
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   const box = holes.map((h) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z, r] of h.spine) { a = Math.min(a, x - r); b = Math.min(b, z - r); c = Math.max(c, x + r); d = Math.max(d, z + r); } x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); return [a, b, c, d]; });
   x0 = Math.floor(x0 - BORDER); z0 = Math.floor(z0 - BORDER); const w = Math.ceil(x1 + BORDER - x0) + 1, h = Math.ceil(z1 + BORDER - z0) + 1;
-  const ground = new Float32Array(w * h), open = new Float32Array(w * h), nearest = new Uint8Array(w * h), between = new Uint8Array(w * h);
-  const legs = trails.flatMap((t) => t.slice(1).map((q, i) => [t[i], q])), bends = legs.map(([a, b]) => [Math.min(a[0], b[0]) - 40, Math.min(a[1], b[1]) - 40, Math.max(a[0], b[0]) + 40, Math.max(a[1], b[1]) + 40]);
-
+  const ground = new Float32Array(w * h), open = new Float32Array(w * h), nearest = new Uint8Array(w * h), way = new Float32Array(w * h).fill(99);
+  for (const { line } of legs) for (let k = 1; k < line.length; k++) { const [a, b] = [line[k - 1], line[k]]; for (let j = Math.floor(Math.min(a[1], b[1]) - z0) - 6; j <= Math.max(a[1], b[1]) - z0 + 7; j++) for (let i = Math.floor(Math.min(a[0], b[0]) - x0) - 6; i <= Math.max(a[0], b[0]) - x0 + 7; i++) { const c = j * w + i, d = segDist(x0 + i, z0 + j, ...a, ...b)[0]; if (d < way[c]) way[c] = d; } }
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = x0 + i, z = z0 + j, c = j * w + i; let e = FAR, own = 0, mine = -1e9, second = -1e9;
+    const x = x0 + i, z = z0 + j, c = j * w + i; let e = FAR, own = 0, mine = -1e9;
     holes.forEach((d, k) => {
       const b = box[k], gap = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3]);
       if (gap > 46) { if (-gap > mine) { mine = -gap; own = k; } return; }
-      const v = edgeDistance(d, x, z); if (v > mine) { second = mine; mine = v; own = k; } else second = Math.max(second, v); e = Math.max(e, v);
+      const v = edgeDistance(d, x, z); if (v > mine) { mine = v; own = k; } e = Math.max(e, v);
     });
     const dh = Math.hypot(x - hub.x, z - hub.z);
-    for (let k = 0; k < legs.length; k++) { const b = bends[k]; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; e = Math.max(e, trailWidth - segDist(x, z, ...legs[k][0], ...legs[k][1])[0]); }
-    open[c] = e; nearest[c] = own + 1; between[c] = second > -13 ? 1 : 0;
+    e = Math.max(e + PARK, 4 - way[c]); open[c] = e; nearest[c] = own + 1;
 
     let y = 0.45 + (noise2(x * 0.035, z * 0.035, seed) - 0.5) * 2.6 + (noise2(x * 0.11, z * 0.11, seed + 7) - 0.5) * 0.5;
     // The woods rise gently, so every hole sits in its own shallow valley.
@@ -51,28 +54,27 @@ function landOf(course) {
     const p = a[j * w + i], q = a[j * w + i + 1], r = a[(j + 1) * w + i], s = a[(j + 1) * w + i + 1];
     return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v;
   };
-  const y = read(ground), edge = read(open), at = (a, x, z) => a[clamp(Math.round(z - z0), 0, h - 1) * w + clamp(Math.round(x - x0), 0, w - 1)], near = (x, z) => at(nearest, x, z);
+  const y = read(ground), edge = read(open), at = (a, x, z) => a[clamp(Math.round(z - z0), 0, h - 1) * w + clamp(Math.round(x - x0), 0, w - 1)], near = (x, z) => at(nearest, x, z), pathway = (x, z) => at(way, x, z);
 
-  // Trees thin out with distance, because nobody walks back there.
-  const rng = makeRng(seed + 23), trees = [], GAP = 3.5, hash = new Map();
+  // Thick round the outside, thinning with distance because nobody walks back there. Between the holes, only a tree here and there.
+  const rng = makeRng(seed + 23), trees = [], GAP = 3.5, hash = new Map(), gap = (x, z) => { let m = -99; for (let k = 0; k < holes.length; k++) { const b = box[k]; if (x < b[0] - 12 || x > b[2] + 12 || z < b[1] - 12 || z > b[3] + 12) continue; m = Math.max(m, edgeDistance(holes[k], x, z)); } return -m; };
   for (let z = z0 + 6; z < z0 + h - 6; z += GAP) for (let x = x0 + 6; x < x0 + w - 6; x += GAP) {
     const px = x + rng() * GAP * 0.8, pz = z + rng() * GAP * 0.8, e = -edge(px, pz), luck = rng(), size = rng(), turn = rng() * 6.28; let pick = rng();
-    if (e < 2.3 || e > 56) continue;
-    const id = near(px, pz), mix = WOOD_MIX[id] ?? WOOD_MIX[1];
-    if (luck > (e < 9 ? 0.8 : e < 20 ? 0.36 : e < 38 ? 0.17 : 0.1) * (e < 20 ? mix[4] : 1) * (at(between, px, pz) ? 0.5 : 1)) continue;
-    if (holes.some((d) => Math.hypot(px - d.mark[0], pz - d.mark[1]) < 7.5 || (!d.grounds && Math.hypot(px - d.tee[0], pz - d.tee[1]) < 7))) continue;
+    if (e > 56 || pathway(px, pz) < 3) continue; const id = near(px, pz), mix = WOOD_MIX[id] ?? WOOD_MIX[1];
+    if (e < 0.6) { if (luck > 0.15 * mix[4] || gap(px, pz) < 2.6) continue; } else if (luck > (e < 9 ? 0.8 : e < 20 ? 0.36 : e < 38 ? 0.17 : 0.1) * (e < 20 ? mix[4] : 1)) continue;
+    if (Math.hypot(px - hub.x, pz - hub.z) < hub.r + 4 || holes.some((d) => Math.hypot(px - d.mark[0], pz - d.mark[1]) < (d.foot || 4) + 2.6 || (!d.grounds && Math.hypot(px - d.tee[0], pz - d.tee[1]) < 7))) continue;
     pick *= mix[0] + mix[1] + mix[2] + mix[3]; let kind = 0; while (kind < 3 && (pick -= mix[kind]) > 0) kind++;
     trees.push({ x: px, z: pz, y: y(px, pz) - 0.1, s: 0.8 + size * 0.55, turn, kind, hole: id, e });
   }
   for (const t of trees) { const k = `${Math.floor(t.x / 4)},${Math.floor(t.z / 4)}`; if (!hash.has(k)) hash.set(k, []); hash.get(k).push(t); }
   const treesNear = (x, z, f) => { const i = Math.floor(x / 4), j = Math.floor(z / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get(`${i + a},${j + b}`); if (l) for (const t of l) f(t); } };
-  // Ways to walk: points along holes and trails, joined where they pass close by.
+  // Ways to walk: points along holes and cart paths, joined where they pass close by.
   const pts = [[hub.x, hub.z]], links = [[]], join = (a, b) => { const d = Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]); links[a].push([b, d]); links[b].push([a, d]); };
-  for (const line of [...course.holes.map((d) => d.spine), ...trails]) {
+  for (const line of [...course.holes.map((d) => d.spine), ...legs.map((l) => l.line)]) {
     let last = -1;
     line.forEach((q, i) => { const n = i ? Math.max(1, Math.round(Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]) / 7)) : 1; for (let k = 1; k <= n; k++) { const t = k / n, a = line[i - 1] ?? q; pts.push([a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t]); links.push([]); if (last >= 0) join(last, pts.length - 1); last = pts.length - 1; } });
   }
-  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < (a ? 6.5 : 30)) join(a, b);
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < (a ? 12 : 34)) join(a, b);
   /** A path on open ground from one place to another, as points. */
   const route = (ax, az, bx, bz) => {
     const close = (x, z) => { let k = 0, bd = 1e9; pts.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; k = i; } }); return k; };
@@ -80,7 +82,7 @@ function landOf(course) {
     while (open.size) { let c = -1; for (const i of open) if (c < 0 || far[i] < far[c]) c = i; open.delete(c); if (c === to) break; for (const [n, d] of links[c]) if (far[c] + d < far[n]) { far[n] = far[c] + d; back[n] = c; open.add(n); } }
     const out = [[bx, bz]]; for (let c = to; c >= 0 && c !== from; c = back[c]) out.unshift(pts[c]); return out;
   };
-  const L = { x0, z0, w, h, y, edge, near, trees, treesNear, route };
+  const L = { x0, z0, w, h, y, edge, near, pathway, trees, treesNear, route };
   lands.set(course, L); return L;
 }
 
@@ -94,13 +96,16 @@ function crosses(b, r, ax, az, bx, bz) {
   return t0 < t1;
 }
 
-/** One course with nine holes on it, in whatever state the save says. */
+/** Landmarks you cannot walk through, and how big round they are. */
+const SOLID = { boat: 2, boathouse: 2, junktower: 2, chapel: 2, treehouse: 1.3, windmill: 2.6, cider: 2.2, greenhouse: 2.4, flamingo: 0.6, bus: 1.9, volcano: 3.6, dinosaur: 1.5, saucer: 1.2, bigball: 1.4 };
+
+/** One course with its holes, its lawn and its cart paths, in whatever state the save says. */
 export function createWorld(course, saved = {}) {
   const land = landOf(course), [ox, oz] = course.oak, B = Object.values(course.buildings);
   const holes = course.areas.map((d) => createHole(d, saved[d.id]?.grid ?? null));
   for (const h of holes) { h.y = land.y; h.leaves = createLeaves(h, saved[h.def.id]?.leaves ?? null); }
   // Things too big to walk through. Buildings are boxes; the rest are round.
-  const round = [[ox, oz, 1.05], ...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => !['arch', 'stones', 'gatehouse'].includes(d.landmark)).map((d) => [d.mark[0], d.mark[1], d.landmark === 'windmill' ? 2.6 : 2])];
+  const round = [[ox, oz, 1.05], ...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => SOLID[d.landmark]).map((d) => [d.mark[0], d.mark[1], SOLID[d.landmark]])];
   const boxes = B.filter((b) => !b.round);
   return {
     ...land, course, holes, round, boxes,

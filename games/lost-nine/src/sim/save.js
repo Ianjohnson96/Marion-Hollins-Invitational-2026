@@ -1,5 +1,5 @@
 /** Saves are JSON. Grids are run-length packed so a whole course stays small. */
-export const VERSION = 2;
+export const VERSION = 3;
 export const KEY = 'lost-nine.save', BROKEN = 'lost-nine.save.broken';
 
 const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
@@ -44,7 +44,7 @@ export function serialize(game) {
 export function restore(text) {
   const d = JSON.parse(text);
   if (!d || typeof d !== 'object' || !(d.v >= 1)) throw new Error('not a save');
-  if (d.v < 2) throw new Error('old');
+  if (d.v < 3) throw new Error('old');
   if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
   for (const n in d.log) {
     const r = d.log[n]; if (!r.grid) continue;
@@ -62,7 +62,7 @@ export function loadFrom(storage) {
   if (!text) return { data: null, notice: null };
   try { return { data: restore(text), notice: null }; } catch (e) {
     try { storage.setItem(BROKEN, text); storage.removeItem(KEY); } catch { /* nothing more to try */ }
-    if (/** @type {Error} */ (e).message === 'old') return { data: null, notice: 'The whole course has been rebuilt since you last played, so this is a fresh start. Your old game has been kept aside.' };
+    if (/** @type {Error} */ (e).message === 'old') return { data: null, notice: 'There are eighteen holes now, laid out afresh, so this is a new start. Your old game has been kept aside.' };
     return { data: null, notice: 'Your saved game could not be read, so this is a new one. The old file has been kept aside.' };
   }
 }

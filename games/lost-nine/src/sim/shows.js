@@ -38,7 +38,7 @@ export function createShows(game) {
           this.hits += Math.min(n, boss ? 2 : 1); this.shake = 1; this.up = 0.3; game.totals.bonks++; game.events.push({ type: 'bonk', x: this.x, z: this.z, boss }); pay(h, boss ? 9 : 3, 'bonk', this.x, this.z);
           if (this.hits < this.goal) { this.t = Math.min(this.t, 0.25); return true; }
           this.over = true; this.left = 0; this.t = -1; pay(h, boss ? 150 : 12, 'bonk', this.x, this.z);
-          if (boss) { game.seen.boss = true; news('The gopher has surrendered the Moor. He has kept the hat, and voting rights.', 'Peace'); } else news('He is seeing stars. He has asked them to leave.');
+          if (boss) { game.seen.boss = true; news(`The gopher has surrendered ${h.def.name}. He has kept the hat, and voting rights.`, 'Peace'); } else news('He is seeing stars. He has asked them to leave.');
           return true;
         },
       };
@@ -133,7 +133,7 @@ export function createShows(game) {
       }
       if (h.def.moles > 20 && h.jobs.moles?.done && !game.seen.boss && h.inside(p.x, p.z)) { news('The last molehill is moving. It is wearing a helmet.', 'Oh no'); this.start('gopher', h, true); return; }
       if ((this.next -= dt) > 0) return;
-      if (!h.inside(p.x, p.z) || game.hammering || game.totals.time < 240) { this.next = 5; return; }
+      if (h.def.path || !h.inside(p.x, p.z) || game.hammering || game.totals.time < 240) { this.next = 5; return; }
       const can = [!s.gopher && 'gopher', game.done > 0 && 'geese', s.kevins > 1 && 'runaway', s.kevins > 0 && 'cones', game.guests.list.length > 1 && 'dunk', s.kevins > 0 && 'sign'].filter((k) => k && k !== this.last);
       const kind = can[Math.floor(R() * can.length)]; this.next = 20;
       if (kind === 'sign') { if (sign()) this.next = 70; } else if (kind) this.start(kind);

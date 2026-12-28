@@ -17,6 +17,7 @@ export const ICONS = {
   ticket: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10', gift: 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9C7 9 7 4 9 4s3 3 3 5c0-2 1-5 3-5s2 5-3 5', trophy: 'M7 3h10v7a5 5 0 0 1-10 0zM7 5H3c0 4 2 6 4 6M17 5h4c0 4-2 6-4 6M12 15v4M8 21h8M9 19h6',
   tornado: 'M3 4h18M5 8h13M8 12h9M9 16h6M12 20h2', wave: 'M2 12c2-5 4-5 6 0s4 5 6 0s4-5 6 0M4 19c2-3 4-3 6 0s4 3 6 0', hat: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 8V5h4v3', signpost: 'M12 22V3M12 5h7l2 2.500l-2 2.500h-7M12 12H5l-2 2.500L5 17h7',
   gopher: 'M6 21v-9a6 6 0 0 1 12 0v9M6 8a2 2 0 1 1 3-2M18 8a2 2 0 1 0-3-2M9.500 11v1M14.500 11v1M11 14h2v3h-2zM3 21h18', factory: 'M3 21V9l6 4V9l6 4V4h4l1 17zM7 17h2M12 17h2', ball: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 9v.6M14 9v.6M12 12v.6M9 14v.6M15 14v.6',
+  cart: 'M3 16h17M4 16V9h7l3 4h6v3M5 4h12M6 4v5M15 4v9M5 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0', seat: 'M6 4v11h12M6 15l-1 5M18 15l1 5M10 11h7a1.500 1.500 0 0 1 1 1.500V15M9 4H4', broom: 'M20 3l-9 9M8 10l6 6l-3 5c-4 0-7-3-8-7zM6 15l3 3', magnet: 'M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', flag: 'M6 22V3l12 4l-12 5',
 };
 export const svg = (id, size = 24) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[id] ?? ICONS.flag}"/></svg>`;
