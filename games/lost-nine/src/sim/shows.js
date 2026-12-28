@@ -7,6 +7,7 @@ const R = Math.random, FONT = { K: '10001100101010011000101001001010001', E: '11
 /**
  * Things that happen: the gopher, geese, Kevin discovering speed, traffic cones, a cart in the pond.
  * One at a time, never while you are building, and nothing you have finished is ever undone.
+ * Nothing here needs you: every one sorts itself out and pays up anyway, a little more if you join in.
  */
 export function createShows(game) {
   const spot = (h, near = 8, far = 15) => {
@@ -23,13 +24,13 @@ export function createShows(game) {
       const at = boss ? h.moleSpot() : spot(h); if (!at) return null;
       const n = Math.floor(game.seen.gopher ?? 0); if (!boss) { game.seen.gopher = n + 1; news(GOPHER_SAYS[n % GOPHER_SAYS.length], 'He is back'); }
       return {
-        kind: 'gopher', boss, look: n % GOPHER_SAYS.length, hole: h, x: at[0], z: at[1], up: 0, t: boss ? 5 : 4.5, hits: 0, goal: boss ? 8 : 3, left: boss ? 1e9 : 9, shake: 0,
+        kind: 'gopher', boss, look: n % GOPHER_SAYS.length, hole: h, x: at[0], z: at[1], up: 0, t: boss ? 5 : 4.5, hits: 0, goal: boss ? 8 : 3, left: boss ? 12 : 9, shake: 0,
         step(dt) {
           this.t -= dt; this.shake = Math.max(0, this.shake - dt * 3); const want = this.t > 0.35 ? 1 : 0; this.up += (want - this.up) * (1 - Math.exp(-12 * dt));
           if (boss && away(this) > 70) { this.t = 3; this.x = h.def.spine[2][0]; this.z = h.def.spine[2][1]; }
           if (!game.stats.smasher && this.up > 0.6 && away(this) < 1.7 && game.player.speed > 0.5) this.bonk(1);
           if (this.t > 0) return true;
-          if (--this.left <= 0) { news('He has gone. He took the moral high ground, and a teaspoon.'); return false; }
+          if (--this.left <= 0) { if (boss) { this.win(); return false; } news('He has gone. He took the moral high ground, and a teaspoon.'); return false; }
           return this.hop();
         },
         hop() { const q = spot(h, 5, boss ? 13 : 10) ?? h.moleSpot(); this.x = q[0]; this.z = q[1]; this.t = boss ? 2.6 - this.hits * 0.12 : 3.4; this.up = 0; game.events.push({ type: 'mole', x: this.x, z: this.z }); return true; },
@@ -37,9 +38,11 @@ export function createShows(game) {
           if (this.up < 0.4 || this.over) return false;
           this.hits += Math.min(n, boss ? 2 : 1); this.shake = 1; this.up = 0.3; game.totals.bonks++; game.events.push({ type: 'bonk', x: this.x, z: this.z, boss }); pay(h, boss ? 9 : 3, 'bonk', this.x, this.z);
           if (this.hits < this.goal) { this.t = Math.min(this.t, 0.25); return true; }
+          this.win(); return true;
+        },
+        win() {
           this.over = true; this.left = 0; this.t = -1; pay(h, boss ? 150 : 12, 'bonk', this.x, this.z);
           if (boss) { game.seen.boss = true; news(`The gopher has surrendered ${h.def.name}. He has kept the hat, and voting rights.`, 'Peace'); } else news('He is seeing stars. He has asked them to leave.');
-          return true;
         },
       };
     },
@@ -64,20 +67,20 @@ export function createShows(game) {
         },
       };
     },
-    /** Goes like a rocket. Get in front of him. */
+    /** Goes like a rocket, and mows everything he passes. No need to catch him. */
     runaway(h) {
-      const k = game.helpers.kevins.find((q) => !q.big && !q.away), at = spot(h, 9, 15); if (!at || !k) return null; k.away = true; k.x = at[0]; k.z = at[1]; news(KEVIN_DID[2], 'Uh oh'); k.yaw = R() * 6.28;
+      const k = game.helpers.kevins.find((q) => !q.big && !q.away), at = spot(h, 9, 15); if (!at || !k) return null; k.away = true; k.x = at[0]; k.z = at[1]; news(KEVIN_DID[2], 'Zoom'); k.yaw = R() * 6.28;
       const end = () => { k.away = false; k.wild = false; k.busy = false; k.think = 0; };
       return {
-        kind: 'runaway', hole: h, k, x: at[0], z: at[1], left: 40, bend: 0,
+        kind: 'runaway', hole: h, k, x: at[0], z: at[1], left: 14, bend: 0,
         step(dt) {
           this.left -= dt; k.wild = true; this.bend += (R() - 0.5) * 9 * dt; this.bend *= 1 - 0.6 * dt; k.yaw += this.bend * dt * 1.6;
           const e = h.edge(k.x - Math.sin(k.yaw) * 2.5, k.z - Math.cos(k.yaw) * 2.5); if (e < 1.6) { const c = h.def.spine.reduce((m, q) => (Math.hypot(q[0] - k.x, q[1] - k.z) < Math.hypot(m[0] - k.x, m[1] - k.z) ? q : m)); k.yaw = turn(k.yaw, Math.atan2(k.x - c[0], k.z - c[1]), 1 - Math.exp(-7 * dt)); }
           k.x -= Math.sin(k.yaw) * 6.2 * dt; k.z -= Math.cos(k.yaw) * 6.2 * dt; this.x = k.x; this.z = k.z;
-          if (h.def.tough <= game.stats.grade) { const r = h.clearRect([K.WEED, K.TALL], k.x, k.z, k.yaw, 1.2, 0.8, 2, game.time, 0.4); if (r.cells) game.earn(r.units, h, 'staff', k.x, k.z); }
+          if (h.def.tough <= game.stats.grade) { const r = h.clearRect([K.WEED, K.TALL], k.x, k.z, k.yaw, 1.9, 1.1, 2, game.time, 0.4); if (r.cells) game.earn(r.units, h, 'staff', k.x, k.z); }
           if (away(k) < 1.6) { end(); game.events.push({ type: 'caught', x: k.x, z: k.z }); pay(h, 22, 'caught', k.x, k.z); news('You have caught Kevin. He says it was the best day of his life.'); return false; }
           if (this.left > 0) return true;
-          end(); game.events.push({ type: 'thunk', x: k.x, z: k.z }); news('Kevin has stopped. A tree helped.'); return false;
+          end(); game.events.push({ type: 'thunk', x: k.x, z: k.z }); pay(h, 12, 'caught', k.x, k.z); news('Kevin has stopped. A tree helped. He got a lot done.'); return false;
         },
         cancel: end,
       };
@@ -102,7 +105,7 @@ export function createShows(game) {
     dunk() {
       const h = game.holes.filter((q) => q.def.pond && game.logOf(q.def.id).finished).sort((a, b) => Math.hypot(a.def.pond[0] - game.player.x, a.def.pond[1] - game.player.z) - Math.hypot(b.def.pond[0] - game.player.x, b.def.pond[1] - game.player.z))[0]; if (!h) return null;
       const [px, pz, pr] = h.def.pond, a = R() * 6.28, x = px + Math.cos(a) * pr * 0.62, z = pz + Math.sin(a) * pr * 0.62; news(`Two golfers have parked in the pond on ${h.def.name}. They say the sign was unclear.`, 'Ah');
-      return { kind: 'dunk', hole: h, x, z, yaw: a + 1, left: 150, pulled: 0, step(dt) { this.left -= dt; return this.left > 0; }, pull(dt) { this.pulled += dt / 2.6; if (this.pulled < 1) return; this.left = 0; game.events.push({ type: 'pulled', x, z }); pay(h, 45, 'thanks', x, z); news('They are out. They have asked for a towel, and a different pond.'); } };
+      return { kind: 'dunk', hole: h, x, z, yaw: a + 1, left: 35, pulled: 0, step(dt) { this.left -= dt; if (this.left < 3) this.pulled = Math.max(this.pulled, 1 - this.left / 3); if (this.left > 0) return true; if (!this.helped) { game.events.push({ type: 'pulled', x, z }); pay(h, 25, 'thanks', x, z); news('They have paddled it out with a putter. They would like it to count as a birdie.'); } return false; }, pull(dt) { this.pulled += dt / 1.6; if (this.pulled < 1) return; this.helped = true; this.left = 0; game.events.push({ type: 'pulled', x, z }); pay(h, 45, 'thanks', x, z); news('They are out. They have asked for a towel, and a different pond.'); } };
     },
   };
 

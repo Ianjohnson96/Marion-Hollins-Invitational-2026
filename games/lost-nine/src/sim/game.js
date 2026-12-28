@@ -7,6 +7,7 @@ import { createWorld, WOODS } from './world.js';
 import { stepLeaves } from './leaves.js';
 import { createHelpers, stepHelpers } from './helpers.js';
 import { createShows } from './shows.js';
+import { createGags } from './gags.js';
 import { createGuests } from './guests.js';
 import { createHire } from './carts.js';
 import { createMechanic } from './mechanic.js';
@@ -157,7 +158,7 @@ export function createGame(data = null) {
         this.earnCash(this.leafValue(h) * this.comboNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
       this.siteTick(dt, input); stepMends(this, dt, input); swingPlanks(this, dt, p.yaw);
-      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input);
+      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
       pickUp(this); this.lookAround(); this.act(input);
       if ((this.jobLook -= dt) <= 0) { this.jobLook = 0.2; this.checkJobs(); if ((this.bagTick = (this.bagTick ?? 0) + 1) % 5 === 0) this.watchBag(); }
     },
@@ -307,7 +308,7 @@ export function createGame(data = null) {
     ready() { return this.done === this.course.holes.length && !!this.built.door; },
   };
   for (const h of game.holes) for (const id of game.logOf(h.def.id).jobsDone ?? []) if (h.jobs[id]) h.jobs[id].done = true;
-  game.shows = createShows(game); game.guests = createGuests(game); game.hire = createHire(game); game.grubb = createMechanic(game);
+  game.shows = createShows(game); game.gags = createGags(game); game.guests = createGuests(game); game.hire = createHire(game); game.grubb = createMechanic(game);
   game.refresh(); game.bin = game.bins()[0]; game.act({});
   return game;
 }

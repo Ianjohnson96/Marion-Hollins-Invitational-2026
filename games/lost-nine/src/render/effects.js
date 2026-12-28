@@ -31,6 +31,8 @@ export function createEffects(view) {
     burst(e) { view.mends.burst(e.x, e.z); }, twist(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 5, ['#6b4a2c', '#7ea33c', '#4b341f'], 1.4, 0.06); },
     mended(e) { const g = y(e.x, e.z); fx.stars(e.x, g + 0.6, e.z, 10); fx.puff(e.x, g + 0.3, e.z, 3, '#e8dcbc', 0.8); },
     turf(e) { for (let i = 0; i < 2; i++) P.add(e.x + rand(0.5), y(e.x, e.z) + 0.1, e.z + rand(0.5), rand(0.8), 1.2, rand(0.8), { color: any(['#6b4a2c', '#7ea33c', '#4b341f']), size: 0.05, life: 0.5, gravity: 7 }); },
+    gagdrop(e) { for (let i = 0; i < 10; i++) P.add(e.x + rand(0.5), y(e.x, e.z) + e.up, e.z + rand(0.5), rand(0.8), 0.4, rand(0.8), { color: any(['#fffdf0', '#fff3c4', '#ffd23c']), size: 0.12, life: 3.4, gravity: 1.6, drag: 0.9 }); },
+    gagend(e) { fx.puff(e.x, y(e.x, e.z) + 0.3, e.z, 8, '#e8dcbc', 1.4); fx.stars(e.x, y(e.x, e.z) + 0.4, e.z, 6); },
     thwack(e) { fx.stars(e.x, y(e.x, e.z) + 1.7, e.z, 7, 2, '#ffe07a', 0.18); view.shake = Math.max(view.shake, 0.2); },
     leafbag(e) { for (let i = 0; i < Math.min(8, e.n); i++) P.add(e.x + rand(0.5), y(e.x, e.z) + 0.2, e.z + rand(0.5), rand(0.8), 1.8, rand(0.8), { color: any(['#d8571f', '#e8952a', '#b83a22', '#c9862f']), size: 0.12, life: 0.45, gravity: 1 }); },
     snip(e) { view.swing = 1; if (e.hit) fx.burst(e.x, y(e.x, e.z) + 0.6, e.z, 5, ['#6b4d36', '#d9b482'], 2.2); },
@@ -62,7 +64,7 @@ export function createEffects(view) {
     bonk(e) { fx.stars(e.x, y(e.x, e.z) + (e.boss ? 1.4 : 0.6), e.z, 12, 3, '#ffe27a', 0.22); view.shake = Math.max(view.shake, 0.2); },
     honk(e) { for (let i = 0; i < 9; i++) P.add(e.x + rand(0.3), y(e.x, e.z) + 0.6, e.z + rand(0.3), rand(1), 1 + Math.random(), rand(1), { color: '#f7f4ea', size: 0.11, life: 1.6, gravity: 1, drag: 2.5 }); },
     caught(e) { fx.stars(e.x, y(e.x, e.z) + 0.5, e.z, 20, 3.2); }, thunk(e) { fx.burst(e.x, y(e.x, e.z) + 1.5, e.z, 30, ['#6f9f4a', '#8bb154', '#5b8c4c'], 3, 0.14); fx.puff(e.x, y(e.x, e.z) + 0.3, e.z, 8, '#cdbd9a'); },
-    pulled(e) { fx.splash(e.x, e.z, 50, 4); }, bonked() { view.shake = Math.max(view.shake, 0.5); }, whiff(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 9, ['#7ea33c', '#5b4026'], 3); },
+    pulled(e) { fx.splash(e.x, e.z, 50, 4); }, bonked() { view.shake = Math.max(view.shake, 0.12); }, whiff(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 9, ['#7ea33c', '#5b4026'], 3); },
     thud(e) { fx.puff(e.x, y(e.x, e.z) + 0.2, e.z, 5, '#cdbd9a'); }, ball(e) { fx.stars(e.x, y(e.x, e.z) + 0.3, e.z, 5, 2, '#ffffff', 0.12); },
   };
   return { ...fx, react(e, game) { on[e.type]?.(e, game); } };

@@ -211,10 +211,9 @@ function toScreen(x, y, z) {
 }
 let mendT = 0, toMend = /** @type {any} */ (null), messT = 0, mess = null, offers = {};
 function markers(dt, shop, ready) {
-  const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3, q = game.shows.now;
+  const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
   hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? (shop.d > 24 ? "The yard" : STALLS[shop.limb].name) : "Locker"}, ${Math.round(shop.d)} m`);
-  const ev = q && (q.kind === 'dunk' || q.kind === 'runaway' || q.boss) ? q : null, ed = ev ? Math.hypot(ev.x - p.x, ev.z - p.z) : 0; hud.mark('event', ev && ed > 4 && ed < 140 ? toScreen(ev.x, y(ev.x, ev.z) + 2.4, ev.z) : null, ev ? { dunk: 'Golfers in the pond', runaway: 'Kevin', gopher: 'The gopher' }[ev.kind] : '');
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);
     if (id) {
@@ -235,6 +234,7 @@ function markers(dt, shop, ready) {
   const says = [], over = (o, h, text, cls, range) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > range || says.length > 3) return; const s = toScreen(o.x, y(o.x, o.z) + h, o.z); if (!s.off) says.push({ ...s, text, cls }); };
   for (const g of game.guests.list) if (g.sayFor > 0 && g.say) over(g, g.flop > 0 ? 0.9 : 2.05, g.say, '', 26);
   for (const c of game.hire.list) if (c.sayFor > 0 && c.say) over(c, 2.2, c.say, '', 24);
+  const gag = game.gags.now; if (gag?.sayFor > 0) over({ x: gag.x, z: gag.z }, gag.size + gag.up, gag.say, gag.up ? 'wide' : '', 40);
   const gb = game.grubb; if (gb.sayFor > 0 && gb.say) over(gb, 2.15, gb.say, 'wide', 13);
   for (const n of game.helpers.menders) over(n, 2, 'Nigel', 'name', 7);
   game.helpers.kevins.forEach((k, i) => { if (!k.wild) over(k, k.big ? 3 : 0.9, KEVIN_NAMES[i % KEVIN_NAMES.length], 'name', k.big ? 9 : 3.2); }); hud.speech(says);

@@ -14,6 +14,7 @@ import { machine, cartView, RIDES } from './machines.js';
 import { bin } from './folk.js';
 import { createYard } from './yard.js';
 import { createCast } from './cast.js';
+import { createGagView } from './gags.js';
 import { createMends, shoulderPlanks } from './mends.js';
 import { createEffects } from './effects.js';
 import { createFinish } from './finish.js';
@@ -93,7 +94,7 @@ export class View {
     // One beech big enough to live in
     const giant = (list, geo, col) => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
     { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) giant([[...d.mark, 1]], beechCrown(), '#dd8a30'); }
-    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.fx = createEffects(this); this.bombs = [];
+    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
     this.cart = cartView(); this.cart.visible = false; scene.add(this.cart);
@@ -184,7 +185,7 @@ export class View {
     if (using && p.tool === 2 && !cam.free) { const mode = this.toolKey; if (mode !== 'rake') { const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), n = mode === 'jet' ? 5 : 2; for (let i = 0; i < n; i++) { const suck = mode === 'vac', r = suck ? s.vacReach * Math.random() : 0.9, v = suck ? -7 : mode === 'jet' ? 22 : 12, o = rand(suck ? 0.4 * r : 0.12); particles.add(p.x + fx * r - fz * o, g0 + 0.5 + rand(0.2), p.z + fz * r + fx * o, fx * v + rand(1.3), rand(0.7) - 0.4, fz * v + rand(1.3), { color: mode === 'jet' ? '#ffd9a0' : '#f3efe0', size: 0.18, kind: 1, life: 0.38, gravity: 0, grow: 1.4, alpha: 0.16, drag: 1 }); } if (mode === 'jet') this.shake = Math.max(this.shake, 0.42); } }
     if (this.later && (this.later.t -= dt) <= 0) { this.fx.burst(this.later.x, y(this.later.x, this.later.z) + 0.5, this.later.z, 8, ['#e8dcbc', '#8c9690'], 3); this.later = null; }
 
-    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t);
+    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t);
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;
