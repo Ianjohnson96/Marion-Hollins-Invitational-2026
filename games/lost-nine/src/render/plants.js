@@ -134,15 +134,16 @@ export function createMeadow(world, density) {
     const m = new THREE.Mesh(sets[0], mat), f = new THREE.Mesh(cards[0], bloomMat); for (const q of [m, f]) { q.position.set(x, 0, z); q.receiveShadow = true; q.visible = false; group.add(q); }
     // Which 2 m blocks of which holes lie here, to know when there is nothing tall left.
     const blocks = []; for (const h of world.holes) if (h.x0 < x + TILE && h.x0 + h.W / 4 > x && h.z0 < z + TILE && h.z0 + h.H / 4 > z) for (let j = 0; j < h.bh; j++) { const bz = h.z0 + j * 2; if (bz + 2 <= z || bz >= z + TILE) continue; for (let i = 0; i < h.bw; i++) { const bx = h.x0 + i * 2; if (bx + 2 > x && bx < x + TILE && h.blockTotal[j * h.bw + i]) blocks.push([h, j * h.bw + i]); } }
-    const verge = best < 8 || blocks.length < 36; tiles.push({ m, f, x: x + TILE / 2, z: z + TILE / 2, blocks, verge, wild: true, look: Math.random() });
+    const open = blocks.length < 9, verge = best < 8 || blocks.length < 36; tiles.push({ m, f, x: x + TILE / 2, z: z + TILE / 2, blocks, open, verge, wild: true, look: Math.random() });
   }
   return {
     group, tiles,
     lod(cam, reach, dt, thin = 1) {
       for (const t of tiles) {
         const d = Math.max(0, Math.hypot(cam.x - t.x, cam.z - t.z) - 7); if ((t.look -= dt) < 0) { t.look = 0.8 + Math.random() * 0.4; t.wild = t.blocks.some(([h, b]) => h.blocks[b] > 0); }
-        const k = d < 7 * thin ? 0 : d < 24 * thin ? 1 : d < 48 * thin ? 2 : 3; t.m.visible = d < reach && (d < 14 || t.wild || t.verge); if (t.m.visible && t.m.geometry !== sets[k]) t.m.geometry = sets[k];
-        t.f.visible = d < Math.min(70, reach) && (t.wild || t.verge); if (t.f.visible) t.f.geometry = cards[d < 30 ? 0 : 1];
+        // Open rough is short, so from a little way off the ground's own colour does the work.
+        const k = Math.min(3, (d < 6 * thin ? 0 : d < 17 * thin ? 1 : d < 31 * thin ? 2 : 3) + (t.open ? 1 : 0)); t.m.visible = d < (t.open ? 30 : t.wild ? reach : Math.min(44, reach)) && (d < 14 || t.wild || t.verge); if (t.m.visible && t.m.geometry !== sets[k]) t.m.geometry = sets[k];
+        t.f.visible = d < Math.min(t.open ? 40 : 60, reach) && (t.wild || t.verge); if (t.f.visible) t.f.geometry = cards[d < 30 ? 0 : 1];
       }
     },
   };
@@ -230,7 +231,7 @@ function whole(trunk, leaf) {
   const t = trunk.clone(), n = t.attributes.position.count, w = (g, v) => { g.setAttribute('aWood', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1)); return g.index ? g.toNonIndexed() : g; };
   t.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2)); return mergeGeometries([w(t, 1), w(leaf, 0)]);
 }
-const FOREST = 50, WOODY = 'attribute float aWood;';
+const FOREST = 62, WOODY = 'attribute float aWood;';
 export function createTrees(world) {
   const map = leafTexture(), group = new THREE.Group(), rng = makeRng(31);
   const mat = patch(new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true }), {
@@ -276,7 +277,7 @@ export function createTrees(world) {
     list.forEach((t, n) => { m.setMatrixAt(n, M.compose(V.set(t.x, t.y, t.z), Q.setFromAxisAngle(up, t.turn), T.set(t.s, t.s * (0.9 + (t.turn % 1) * 0.25), t.s))); const set = t.hole === 7 && kind !== 3 ? BEECH : SHADES[kind]; m.setColorAt(n, C.set(set[(n * 7 + i) % set.length]).multiplyScalar(0.92 + ((n * 37) % 10) * 0.025)); });
     m.computeBoundingSphere(); m.boundingSphere.radius += 2; group.add(m); tiles.push({ m, kind, x: (i + 0.5) * FOREST, z: (j + 0.5) * FOREST });
   }
-  return { group, lod(cam, reach) { for (const t of tiles) { const d = Math.hypot(Math.max(0, Math.abs(cam.x - t.x) - FOREST / 2), Math.max(0, Math.abs(cam.z - t.z) - FOREST / 2)), g = (d < 16 ? near : d < 70 ? mid : far)[t.kind]; t.m.visible = t.kind === 4 ? d < 70 : d < reach; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 42 && t.kind !== 4; } }, foliage: mat, kinds: near };
+  return { group, lod(cam, reach) { for (const t of tiles) { const d = Math.hypot(Math.max(0, Math.abs(cam.x - t.x) - FOREST / 2), Math.max(0, Math.abs(cam.z - t.z) - FOREST / 2)), g = (d < 14 ? near : d < 58 ? mid : far)[t.kind]; t.m.visible = t.kind === 4 ? d < 42 : d < reach; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 42 && t.kind !== 4; } }, foliage: mat, kinds: near };
 }
 /** The old oak on the lawn: one of a kind, broad enough to hang fifty lanterns in. */
 export const greatOak = () => whole(trunkOf(4.4, 0.62, [[0.3, 2.3, 4.6], [1.5, 2.6, 4.2], [2.6, 2.2, 4.8], [3.8, 2.7, 4.3], [4.9, 2.3, 4.6], [5.8, 3, 3.6]]), foliage([[3.4, 5.2, 0.9, 2.2, 0.7], [1.1, 5.4, 3.3, 2.2, 0.7], [-2.5, 5.1, 2.5, 2.3, 0.7], [-3.5, 5.4, -0.9, 2.1, 0.7], [-0.9, 5.2, -3.4, 2.3, 0.7], [2.4, 5.5, -2.5, 2.2, 0.7], [0, 6.9, 0, 3, 0.75], [1.6, 7.9, 0.9, 1.9, 0.75], [-1.6, 7.8, -0.7, 2, 0.75]], 30, 0.8, 5));

@@ -24,7 +24,7 @@ import { money } from '../ui/format.js';
 
 const rand = (a = 1) => (Math.random() - 0.5) * 2 * a;
 export const QUALITY = {
-  low: { samples: 2, glow: false, density: 8, scale: 0.85, shadow: 1024, reach: 46, woods: 150, leaf: 6 }, medium: { samples: 4, glow: true, density: 14, scale: 1, shadow: 1536, reach: 72, woods: 230, leaf: 10 }, high: { samples: 4, glow: true, density: 20, scale: 1.5, shadow: 2048, reach: 95, woods: 320, leaf: 15 },
+  low: { samples: 2, glow: false, density: 8, scale: 0.85, shadow: 1024, reach: 42, woods: 130, leaf: 6 }, medium: { samples: 4, glow: true, density: 14, scale: 1, shadow: 1536, reach: 66, woods: 190, leaf: 10 }, high: { samples: 4, glow: true, density: 20, scale: 1.5, shadow: 2048, reach: 95, woods: 320, leaf: 15 },
 };
 /** How far the front of each model stands behind the edge of its footprint. */
 const BACK = { club: -1.3 };
@@ -179,11 +179,11 @@ export class View {
     const C = camera.position;
     if (this.wave) { const w = this.wave; w.r += dt * (10 + w.r * 0.35); u.uWave.value.set(w.x, w.z, w.r); if (w.r > w.far) { this.wave = null; u.uWave.value.z = -99; } }
     for (const a of this.areas) {
-      const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < (d.path ? 60 : 130); if (a.board && a.g.visible && near < 50) a.board.userData.show(game.percent(d.id));
-      if (a.mark) { const far = Math.hypot(a.mark.position.x - C.x, a.mark.position.z - C.z); a.mark.visible = far < 330; if (far < 160) a.mark.userData.live(t, a.k, dt, WATER_Y - a.mark.position.y); const sm = a.mark.userData.smoke; if (sm && a.k > 0.5 && far < 90 && Math.random() < dt * 3) this.smoke(a.mark, sm); }
+      const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < (d.path ? 45 : 130); if (a.g.visible && a.detail !== near < 48) { a.detail = near < 48; for (const c of a.g.children) if (c !== a.flag) c.visible = a.detail; } if (a.board && a.g.visible && near < 50) a.board.userData.show(game.percent(d.id));
+      if (a.mark) { const far = Math.hypot(a.mark.position.x - C.x, a.mark.position.z - C.z); a.mark.visible = far < (cam.free ? 330 : 185); if (far < 160) a.mark.userData.live(t, a.k, dt, WATER_Y - a.mark.position.y); if (a.lit !== far < 65) { a.lit = far < 65; for (const l of a.mark.userData.lamps ?? []) l.visible = a.lit; } const sm = a.mark.userData.smoke; if (sm && a.k > 0.5 && far < 90 && Math.random() < dt * 3) this.smoke(a.mark, sm); }
       if (a.flag && a.g.visible) { const f = a.flag.userData; f.mat.userData.t.value = t; f.f.position.y = 1.05 + a.k * 1.02; f.mat.userData.limp.value = 1 - a.k; }
       h.objects.forEach((o, i) => {
-        let m = a.objects[i]; const vis = o.hp > 0 && (o.x - C.x) ** 2 + (o.z - C.z) ** 2 < 8100; if (vis && !m) { m = a.objects[i] = M.object(o.type); m.position.set(o.x, y(o.x, o.z), o.z); m.rotation.y = o.rot; m.userData.s = o.type === 'mole' ? 0.85 + o.v * 0.4 : 1; m.userData.g = o.fresh ? 0 : 1; scene.add(m); } if (!m) return; m.visible = vis; if (!vis) return;
+        let m = a.objects[i]; const vis = o.hp > 0 && (o.x - C.x) ** 2 + (o.z - C.z) ** 2 < 4900; if (vis && !m) { m = a.objects[i] = M.object(o.type); m.position.set(o.x, y(o.x, o.z), o.z); m.rotation.y = o.rot; m.userData.s = o.type === 'mole' ? 0.85 + o.v * 0.4 : 1; m.userData.g = o.fresh ? 0 : 1; scene.add(m); } if (!m) return; m.visible = vis; if (!vis) return;
         o.shake = Math.max(0, (o.shake ?? 0) - dt * 4); m.userData.g = Math.min(1, m.userData.g + dt * 2); const k = m.userData.s * m.userData.g; m.scale.set(k * (1 + o.shake * 0.08), k * (1 - o.shake * 0.14), k * (1 + o.shake * 0.08)); m.position.x = o.x + rand(o.shake * 0.03);
       });
       if (near < 20 && Math.random() < dt * 5) d.finds.forEach(([x, z], i) => { if (rec.finds.includes(i) || Math.hypot(x - p.x, z - p.z) > s.findRange) return; particles.add(x + rand(0.25), y(x, z) + 0.5 + Math.random() * 1.3, z + rand(0.25), 0, 0.35, 0, { color: '#ffeea0', size: 0.3, kind: 2, life: 0.9, gravity: 0, spin: 3 }); });

@@ -65,3 +65,5 @@ button { font: 700 17px/1.2 var(--body); color: inherit; cursor: pointer; } butt
 .mapscreen li { min-height: 27px; } .mapscreen li > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .mapscreen li small { display: inline; } .mapscreen li button { line-height: 1.2; }
 .banner p { width: min(34em, calc(100vw - 560px)); }
 @media (max-width: 900px) { .banner p { width: auto; padding: 0 12px; } }
+.mapscreen li > span { white-space: nowrap; overflow: hidden; } .mapscreen li { grid-template-columns: 22px 1fr 56px 42px 54px; column-gap: 8px; }
+@media (max-width: 900px) { .mapscreen li { grid-template-columns: 22px 1fr 42px 54px; } }

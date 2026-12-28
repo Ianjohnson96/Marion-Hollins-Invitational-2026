@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALE, STONE, ball, box, cap, cyl, mesh, part, rod, torus } from './shared.js';
 import { group, object } from './models.js';
 import { bunting } from './buildings.js';
@@ -9,7 +10,7 @@ const PI = Math.PI, WOOD = '#8a6242', LIT = '#ffdf9a';
  * One big thing beside each hole, so you always know where you are. Each faces +z, and has a `live(t, k, dt)`
  * that shows it coming back to life as k goes from 0 (lost) to 1 (restored).
  */
-const lamp = (x, y, z, r = 0.1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: LIT })); m.position.set(x, y, z); return m; };
+const lamp = (x, y, z, r = 0.1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: LIT })); m.position.set(x, y, z); m.userData.lamp = true; return m; };
 const shingle = (w, d, y, h, col, ry = 0) => part(new THREE.CylinderGeometry(0.02, Math.SQRT1_2, 1, 4, 1).rotateY(PI / 4), col, { p: [0, y + h / 2, 0], s: [w, h, d], r: [0, ry, 0] });
 
 const MAKE = {
@@ -106,8 +107,8 @@ const MAKE = {
   },
   volcano() {
     const r = makeRng(14), prof = [[3.7, 0], [3.1, 0.8], [2.4, 2.0], [1.75, 3.3], [1.3, 4.3], [1.02, 4.7], [0.8, 4.55], [0.7, 4.1]].map(([a, b]) => new THREE.Vector2(a, b)), cone = part(new THREE.LatheGeometry(prof, 26), '#7a6252'), P = cone.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), q = 1 + Math.sin(a * 7 + y) * 0.05 + Math.sin(a * 3 - y * 1.7) * 0.05; P.setX(i, x * q); P.setZ(i, z * q); } cone.computeVertexNormals();
-    const ps = [cone, ...Array.from({ length: 26 }, (_, i) => { const a = r() * 6.28, h = r() * 0.5; return part(new THREE.DodecahedronGeometry(0.22 + r() * 0.3, 0), ['#6b5446', '#8a7260', '#5c4a40'][i % 3], { p: [Math.cos(a) * (3.4 - h * 1.8), h * 1.6, Math.sin(a) * (3.4 - h * 1.8)], r: [r() * 3, r() * 3, 0] }); }), part(cyl(0.42, 0.42, 0.5, 16), '#26201e', { p: [0, 0.3, 3.2], r: [PI / 2, 0, 0] }), part(torus(0.44, 0.07, PI * 2, 18), '#e8dcbc', { p: [0, 0.3, 3.46] })], M = new THREE.MeshBasicMaterial({ color: '#3a2f2c' }), lava = new THREE.Group();
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.85, 18).rotateX(-PI / 2), M); pool.position.y = 4.35; lava.add(pool); for (const a of [0.5, 2.2, 4.1]) for (let i = 0; i < 9; i++) { const y = 4.7 - i * 0.5, R = y > 3.3 ? 1.3 + (4.3 - y) * 0.45 : 1.75 + (3.3 - y) * 0.55, A = a + Math.sin(i * 1.3) * 0.12, m = new THREE.Mesh(new THREE.SphereGeometry(0.3 - i * 0.014, 8, 6), M); m.position.set(Math.cos(A) * R, y, Math.sin(A) * R); m.scale.set(1, 1.3, 1); lava.add(m); }
+    const ps = [cone, ...Array.from({ length: 26 }, (_, i) => { const a = r() * 6.28, h = r() * 0.5; return part(new THREE.DodecahedronGeometry(0.22 + r() * 0.3, 0), ['#6b5446', '#8a7260', '#5c4a40'][i % 3], { p: [Math.cos(a) * (3.4 - h * 1.8), h * 1.6, Math.sin(a) * (3.4 - h * 1.8)], r: [r() * 3, r() * 3, 0] }); }), part(cyl(0.42, 0.42, 0.5, 16), '#26201e', { p: [0, 0.3, 3.2], r: [PI / 2, 0, 0] }), part(torus(0.44, 0.07, PI * 2, 18), '#e8dcbc', { p: [0, 0.3, 3.46] })], runs = [], M = new THREE.MeshBasicMaterial({ color: '#3a2f2c' }), lava = new THREE.Group();
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.85, 18).rotateX(-PI / 2), M); pool.position.y = 4.35; lava.add(pool); for (const a of [0.5, 2.2, 4.1]) for (let i = 0; i < 9; i++) { const y = 4.7 - i * 0.5, R = y > 3.3 ? 1.3 + (4.3 - y) * 0.45 : 1.75 + (3.3 - y) * 0.55, A = a + Math.sin(i * 1.3) * 0.12, m = new THREE.SphereGeometry(0.3 - i * 0.014, 8, 6); m.scale(1, 1.3, 1); m.translate(Math.cos(A) * R, y, Math.sin(A) * R); runs.push(m); } lava.add(new THREE.Mesh(mergeGeometries(runs), M));
     const g = group(mesh(ps), lava), hot = new THREE.Color(); g.userData = { smoke: [0, 5.0, 0], live: (t, k) => { hot.setHSL(0.045 + Math.sin(t * 1.7) * 0.02, 1, 0.52 + Math.sin(t * 3.1) * 0.05); M.color.set('#3a2f2c').lerp(hot, Math.min(1, k * 1.2)); pool.position.y = 4.3 + Math.sin(t * 2) * 0.05 * k; } }; return g;
   },
   dinosaur() {
@@ -143,6 +144,8 @@ export function landmark(def, world) {
   const g = MAKE[def.landmark](), [x, z] = def.mark; let near = def.spine[0], bd = 1e9;
   for (let i = 1; i < def.spine.length; i++) for (let t = 0; t <= 1; t += 0.1) { const a = def.spine[i - 1], b = def.spine[i], q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; near = q; } }
   if (def.landmark === 'boathouse' && def.pond) near = def.pond; let low = 99; for (let a = 0; a < 6.3; a += 0.8) low = Math.min(low, world.y(x + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4));
-  g.position.set(x, low, z); g.rotation.y = def.landmark === 'arch' ? def.turn : Math.atan2(near[0] - x, near[1] - z); return g;
+  g.position.set(x, low, z); g.rotation.y = def.landmark === 'arch' ? def.turn : Math.atan2(near[0] - x, near[1] - z);
+  // Small lights are only worth drawing close to.
+  const lamps = []; g.traverse((o) => { if (o.userData.lamp) lamps.push(o); }); g.userData.lamps = lamps; return g;
 }
 export { cap };

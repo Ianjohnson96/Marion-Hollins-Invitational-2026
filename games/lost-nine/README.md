@@ -1,13 +1,13 @@
 # The Lost Nine
 
-A first-person chore game about bringing a lost golf course back to life. One connected course: nine holes, a lawn
-with an old oak where upgrades grow, and five club buildings to repair. It runs in a browser and is separate from the
+A first-person chore game about bringing a lost golf course back to life. One connected course: eighteen holes, a lawn
+with an old oak where upgrades grow, six club buildings to repair, and cart paths that earn money from hire carts once cleared. It runs in a browser and is separate from the
 website in this repo. The design is in [the connected course design](../../docs/superpowers/specs/2026-12-28-lost-nine-connected-course-design.md).
 
 ```bash
 npm install
 npm run dev       # play while changing it
-npm test          # rules, saves, putting, and a simulated round of all nine
+npm test          # rules, saves, putting, and a simulated round of all eighteen
 npm run build     # finished game in dist/
 ```
 
@@ -19,8 +19,8 @@ npm run build     # finished game in dist/
 | `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, tree, menus, sound, controls |
 | `tests/bot.js` | The simulated player that checks pacing |
 
-**Adding a hole or a course:** a hole is an entry in `src/data/holes.js`, placed on the land with its trail in
-`src/data/course.js`, plus its letters, finishing note and five lost things in `src/data/letters.js`. A course is an entry in
+**Adding a hole or a course:** a hole is an entry in `src/data/holes.js`, placed on the land in
+`src/data/course.js` with the side its cart path runs down (the route finds its own way), plus its letters, finishing note and five lost things in `src/data/letters.js`. A course is an entry in
 `COURSES` in `src/data/course.js`. Starting the next course carries over a small, permanent bump to speed and cash. The tests check that everything
 on a hole can be reached and finished.
 
