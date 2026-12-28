@@ -1,28 +1,33 @@
 import { expect, it } from 'vitest';
 import { LIMBS, NODES } from '../src/data/tree.js';
-import { HOLES } from '../src/data/holes.js';
+import { ALL_REPAIRS, REPAIRS } from '../src/data/club.js';
+import { FINDS, FINISHED, LETTERS } from '../src/data/letters.js';
+import { COURSES, BUILDINGS } from '../src/data/course.js';
 import { buy, byId, cost, deriveStats, nodeState } from '../src/sim/upgrades.js';
 import { createGame } from '../src/sim/game.js';
 import { ICONS } from '../src/ui/icons.js';
 
+const free = () => { const g = createGame(); for (const d of g.course.holes) g.logOf(d.id).finished = true; for (const r of ALL_REPAIRS) g.built[r.id] = true; g.refresh(); g.cash = 1e15; return g; };
 it('is well formed', () => {
-  expect(new Set(NODES.map((n) => n.id)).size).toBe(NODES.length);
+  expect(new Set(NODES.map((n) => n.id)).size).toBe(NODES.length); const repairs = new Set(ALL_REPAIRS.map((r) => r.id));
   for (const n of NODES) {
-    if (n.id !== 'root') { expect(byId.get(n.req), n.id).toBeTruthy(); expect((byId.get(n.req).hole ?? 1) <= (n.hole ?? 1), `${n.id} opens before its parent`).toBe(true); expect(LIMBS[n.limb]).toBeTruthy(); expect(cost(n, 0)).toBeGreaterThan(0); }
-    expect(n.joke.length).toBeGreaterThan(5); expect(ICONS[n.icon], n.icon).toBeTruthy(); expect(n.hole ?? 1).toBeLessThanOrEqual(HOLES.length);
+    if (n.id !== 'root') { expect(byId.get(n.req), n.id).toBeTruthy(); expect((byId.get(n.req).needs ?? 0) <= (n.needs ?? 0), `${n.id} opens before its parent`).toBe(true); expect(LIMBS[n.limb]).toBeTruthy(); expect(cost(n, 0)).toBeGreaterThan(0); }
+    expect(n.joke.length).toBeGreaterThan(5); expect(ICONS[n.icon], n.icon).toBeTruthy(); expect(n.needs ?? 0).toBeLessThanOrEqual(9); if (n.repair) expect(repairs.has(n.repair)).toBe(true);
     for (let r = 0; r <= n.ranks; r++) expect(String(n.show(r)), n.id).not.toMatch(/undefined|NaN|null/);
   }
 });
 it('can be bought in full, and every rank changes something unless it is only for show', () => {
-  const g = createGame(); g.open = 9; g.cash = 1e15; let ranks = 0;
-  for (let pass = 0; pass < 12; pass++) for (const n of NODES) while (nodeState(g.owned, n, 9, g.cash) === 'ready') {
-    const before = JSON.stringify(deriveStats(g.owned)); expect(buy(g, n.id)).toBe(true); ranks++;
-    if (!n.cosmetic) expect(JSON.stringify(g.stats), `${n.id} did nothing`).not.toBe(before);
-  }
-  expect(ranks).toBeGreaterThan(140); for (const n of NODES) expect(nodeState(g.owned, n, 9, g.cash), n.id).toBe('full');
+  const g = free(); let ranks = 0; const stat = () => JSON.stringify(deriveStats(g.owned, g.built));
+  for (let pass = 0; pass < 14; pass++) for (const n of NODES) while (nodeState(g, n) === 'ready') { const before = stat(); expect(buy(g, n.id)).toBe(true); ranks++; if (!n.cosmetic) expect(stat(), `${n.id} did nothing`).not.toBe(before); }
+  expect(ranks).toBeGreaterThan(180); for (const n of NODES) expect(nodeState(g, n), n.id).toBe('full');
 });
 it('refuses what you cannot afford, cannot reach or already have', () => {
-  const g = createGame(); g.cash = 0; expect(buy(g, 'blade')).toBe(false); g.cash = 1e9; expect(buy(g, 'nothing')).toBe(false);
-  const far = NODES.find((n) => n.req && n.req !== 'root'); expect(buy(g, far.id)).toBe(false); const late = NODES.find((n) => n.req === 'root' && n.hole > 1); expect(buy(g, late.id)).toBe(false);
+  const g = createGame(); g.cash = 0; expect(buy(g, 'blade')).toBe(false); g.cash = 1e9; expect(buy(g, 'nothing')).toBe(false); expect(buy(g, 'deck')).toBe(false);
   while (buy(g, 'blade')); expect(g.owned.blade).toBe(byId.get('blade').ranks); const c = g.cash; expect(buy(g, 'blade')).toBe(false); expect(g.cash).toBe(c);
+  Object.assign(g.owned, { grease: 1, engine: 1, throttle: 1 }); g.refresh(); expect(nodeState(g, byId.get('ride'))).toBe('gated'); g.logOf(1).finished = g.logOf(2).finished = true; g.refresh(); expect(buy(g, 'ride')).toBe(true); expect(g.stats.grade).toBe(3);
+});
+it('has a mower for every kind of growth and a tool for every job', () => { const s = deriveStats(Object.fromEntries(NODES.map((n) => [n.id, n.ranks]))); expect(s.grade).toBeGreaterThanOrEqual(Math.max(...COURSES[0].holes.map((h) => h.tough))); for (const t of [3, 4, 5, 6, 7, 8]) expect(NODES.some((n) => n.tool === t), `tool ${t}`).toBe(true); });
+it('has words for every hole and a place for every building', () => {
+  for (const d of COURSES[0].areas) { expect(FINDS[d.id], d.name).toHaveLength(5); expect(FINISHED[d.id]).toBeTruthy(); expect(LETTERS[d.id].length).toBeGreaterThan(3); }
+  for (const id in REPAIRS) { expect(BUILDINGS[id]).toBeTruthy(); const c = REPAIRS[id].jobs.map((j) => j.cost); expect([...c].sort((a, b) => a - b)).toEqual(c); }
 });

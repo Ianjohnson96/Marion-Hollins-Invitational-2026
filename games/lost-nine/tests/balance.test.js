@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { play } from './bot.js';
 
-// A simulated player goes round all nine. Slow, so it runs once and everything is read off it.
-it('all nine holes can be finished at a good pace', () => {
-  const { game, out } = play({ holes: 9, limit: 45 * 60 }), mins = out.reduce((a, o) => a + o.minutes, 0);
-  for (const o of out) { expect(o.done, `hole ${o.hole}`).toBe(true); expect(o.minutes, `hole ${o.hole}`).toBeGreaterThan(2.5); expect(o.minutes, `hole ${o.hole}`).toBeLessThan(26); expect(o.staff, `hole ${o.hole} plays itself`).toBeLessThan(0.45); }
-  expect(out[0].first).toBeLessThan(45); expect(out[0].gap).toBeLessThan(170); for (const o of out) expect(o.gap, `longest wait for an upgrade on hole ${o.hole}`).toBeLessThan(240);
-  expect(mins).toBeGreaterThan(55); expect(mins).toBeLessThan(150); expect(Object.values(game.owned).reduce((a, b) => a + b, 0)).toBeGreaterThan(130);
-});
+// A simulated player restores the whole course. Slow, so it runs once and everything is read off it.
+it('the whole course takes a couple of hours, with something to buy all the way', () => {
+  const { game, done, why, gaps, buys, minutes } = play({ limit: 4 * 3600 }), at = Object.fromEntries(done.map((d) => [d.hole, d.at])), total = Object.values(why).reduce((a, b) => a + b, 0);
+  expect(game.ready()).toBe(true); expect(minutes).toBeGreaterThan(95); expect(minutes).toBeLessThan(175);
+  expect(Object.keys(at)).toHaveLength(10); expect(at[1]).toBeGreaterThan(10); expect(at[1]).toBeLessThan(35);
+  expect(buys[0].t).toBeLessThan(75); for (const [gap, t] of gaps) expect(gap, `longest wait for an upgrade, ${Math.round(t / 60)} minutes in`).toBeLessThan(t < at[9] * 60 ? 330 : 720);
+  expect(why.staff / total, 'plays itself').toBeLessThan(0.45); expect(buys.length).toBeGreaterThan(150);
+}, 120000);

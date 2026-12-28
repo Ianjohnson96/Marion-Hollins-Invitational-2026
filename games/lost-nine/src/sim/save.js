@@ -1,5 +1,5 @@
 /** Saves are JSON. Grids are run-length packed so a whole course stays small. */
-export const VERSION = 1;
+export const VERSION = 2;
 export const KEY = 'lost-nine.save', BROKEN = 'lost-nine.save.broken';
 
 const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
@@ -18,28 +18,36 @@ export function unpack(t) {
   return out;
 }
 
+/** Write a hole down only if it has changed since last time; most of the course is asleep. */
+function grid(h, rec, old) {
+  const left = h.jobs.leaves?.left ?? 0;
+  if (rec.finished) { const key = `f${h.dirs}`; return old?.key === key ? old : { key, grid: { dir: pack(h.dir.map((v) => v & 0xe0)) } }; }
+  const hurt = h.objects.reduce((a, o) => a + Math.max(0, o.hp), 0), key = `${h.changes}/${left}/${hurt}`;
+  if (old?.key === key) return old;
+  if (!h.touched && left === (h.jobs.leaves?.total ?? 0) && h.objects.every((o) => !o.shake && o.hp > 0)) return { key };
+  const L = h.leaves, leaves = [], base = (h.def.objects?.length ?? 0) + (h.def.moles ?? 0);
+  for (let i = 0; i < L.n; i++) if (L.state[i] !== 2) leaves.push(Math.round(L.x[i] * 10) / 10, Math.round(L.z[i] * 10) / 10);
+  return { key, leaves, grid: { stage: pack(h.stage), dir: pack(h.dir.map((v, c) => (h.stage[c] === h.full[c] ? 0 : v & 0xe0))), hp: h.objects.map((o) => o.hp), moles: h.objects.slice(base).map((o) => [o.x, o.z]) } };
+}
+
+const packed = new WeakMap();
 export function serialize(game) {
-  game.stash();
-  const log = {};
-  for (const n in game.log) {
-    const { grid, leaves, ...rest } = game.log[n];
-    log[n] = { ...rest };
-    // A finished hole needs no grid: it is rebuilt clean.
-    if (grid && !(rest.finished)) {
-      log[n].grid = { stage: pack(grid.stage), dir: pack(grid.dir.map((v) => v & 0xe0)), hp: grid.hp, moles: grid.moles };
-      log[n].leaves = leaves.map((v) => Math.round(v * 10) / 10);
-    } else if (grid) log[n].grid = { dir: pack(grid.dir.map((v) => v & 0xe0)) };
+  const log = {}, memo = packed.get(game) ?? {}; packed.set(game, memo);
+  for (const h of game.holes) {
+    const n = h.def.id, { grid: _g, leaves: _l, ...rest } = game.logOf(n), g = memo[n] = grid(h, rest, memo[n]);
+    log[n] = { ...rest, jobsDone: Object.keys(h.jobs).filter((id) => h.jobs[id].done), ...(g.grid ? { grid: g.grid } : {}), ...(g.leaves ? { leaves: g.leaves } : {}) };
   }
-  const { cash, owned, open, at, bag, totals, seen, ended } = game;
-  return JSON.stringify({ v: VERSION, cash, owned, open, at, bag, totals, seen, ended, log });
+  const { cash, owned, built, sites, at, bag, totals, seen, ended, courses, player: p } = game;
+  return JSON.stringify({ v: VERSION, cash, owned, built, sites, at, bag, totals, seen, ended, courses, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
 }
 
 export function restore(text) {
   const d = JSON.parse(text);
-  if (!d || typeof d !== 'object' || !(d.v >= 1) || !Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
+  if (!d || typeof d !== 'object' || !(d.v >= 1)) throw new Error('not a save');
+  if (d.v < 2) throw new Error('old');
+  if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
   for (const n in d.log) {
-    const r = d.log[n];
-    if (!r.grid) continue;
+    const r = d.log[n]; if (!r.grid) continue;
     const dir = unpack(r.grid.dir);
     if (r.grid.stage) r.grid = { ...r.grid, stage: unpack(r.grid.stage), dir };
     else { r.grid = { stage: new Uint8Array(dir.length), dir, hp: new Array(400).fill(0) }; r.leaves = []; }
@@ -52,8 +60,9 @@ export function loadFrom(storage) {
   let text = null;
   try { text = storage.getItem(KEY); } catch { return { data: null, notice: 'This browser is not letting the game save. You can play, but progress will not be kept.' }; }
   if (!text) return { data: null, notice: null };
-  try { return { data: restore(text), notice: null }; } catch {
+  try { return { data: restore(text), notice: null }; } catch (e) {
     try { storage.setItem(BROKEN, text); storage.removeItem(KEY); } catch { /* nothing more to try */ }
+    if (/** @type {Error} */ (e).message === 'old') return { data: null, notice: 'The whole course has been rebuilt since you last played, so this is a fresh start. Your old game has been kept aside.' };
     return { data: null, notice: 'Your saved game could not be read, so this is a new one. The old file has been kept aside.' };
   }
 }

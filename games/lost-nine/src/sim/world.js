@@ -1,0 +1,138 @@
+import { blobEdge, createHole, edgeDistance, greenOf, pondEdge, segDist } from './hole.js';
+import { createLeaves } from './leaves.js';
+import { clamp, lerp, makeRng, noise2, smooth } from './rng.js';
+
+/** How far into the woods you may wander, in metres. */
+export const WOODS = 11;
+const BORDER = 72, FAR = -60;
+/** Which trees grow round each hole: share of round, slim, spreading and pine, and how thickly. */
+const WOOD_MIX = { 1: [6, 2, 3, 0, 1], 2: [0, 1, 1, 8, 0.75], 3: [2, 7, 2, 0, 0.9], 4: [3, 4, 2, 2, 0.8], 5: [1, 1, 2, 2, 0.3], 6: [4, 1, 6, 0, 1.05], 7: [3, 0, 8, 0, 1.15], 8: [1, 8, 0, 0, 0.6], 9: [5, 3, 4, 0, 1], 10: [5, 1, 3, 1, 0.75] };
+
+const lands = new WeakMap();
+/** The land under a whole course: heights, distance to the nearest open ground, trees. Shared by every game on it. */
+function landOf(course) {
+  const had = lands.get(course); if (had) return had;
+  const { areas: holes, hub, trails, trailWidth } = course, seed = course.seed;
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  const box = holes.map((h) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z, r] of h.spine) { a = Math.min(a, x - r); b = Math.min(b, z - r); c = Math.max(c, x + r); d = Math.max(d, z + r); } x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); return [a, b, c, d]; });
+  x0 = Math.floor(x0 - BORDER); z0 = Math.floor(z0 - BORDER); const w = Math.ceil(x1 + BORDER - x0) + 1, h = Math.ceil(z1 + BORDER - z0) + 1;
+  const ground = new Float32Array(w * h), open = new Float32Array(w * h), nearest = new Uint8Array(w * h), between = new Uint8Array(w * h);
+  const legs = trails.flatMap((t) => t.slice(1).map((q, i) => [t[i], q])), bends = legs.map(([a, b]) => [Math.min(a[0], b[0]) - 40, Math.min(a[1], b[1]) - 40, Math.max(a[0], b[0]) + 40, Math.max(a[1], b[1]) + 40]);
+
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + i, z = z0 + j, c = j * w + i; let e = FAR, own = 0, mine = -1e9, second = -1e9;
+    holes.forEach((d, k) => {
+      const b = box[k], gap = Math.max(b[0] - x, x - b[2], b[1] - z, z - b[3]);
+      if (gap > 46) { if (-gap > mine) { mine = -gap; own = k; } return; }
+      const v = edgeDistance(d, x, z); if (v > mine) { second = mine; mine = v; own = k; } else second = Math.max(second, v); e = Math.max(e, v);
+    });
+    const dh = Math.hypot(x - hub.x, z - hub.z);
+    for (let k = 0; k < legs.length; k++) { const b = bends[k]; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; e = Math.max(e, trailWidth - segDist(x, z, ...legs[k][0], ...legs[k][1])[0]); }
+    open[c] = e; nearest[c] = own + 1; between[c] = second > -13 ? 1 : 0;
+
+    let y = 0.45 + (noise2(x * 0.035, z * 0.035, seed) - 0.5) * 2.6 + (noise2(x * 0.11, z * 0.11, seed + 7) - 0.5) * 0.5;
+    // The woods rise gently, so every hole sits in its own shallow valley.
+    y += smooth(2, 34, -e) * (4.5 + noise2(x * 0.03, z * 0.03, seed + 3) * 5) + smooth(30, 60, -e) * 7;
+    y = lerp(y, 0.6, smooth(hub.r + 5, hub.r - 8, dh));
+    holes.forEach((d, k) => {
+      const b = box[k]; if (x < b[0] - 9 || x > b[2] + 9 || z < b[1] - 9 || z > b[3] + 9) return;
+      if (d.grounds) return;
+      const [gx, gz, gr] = greenOf(d);
+      y = lerp(y, 0.75 + (x - gx) * 0.012 + (noise2(x * 0.16, z * 0.16, seed + 5) - 0.5) * 0.35, smooth(gr + 5, gr - 3, Math.hypot(x - gx, z - gz)));
+      y = lerp(y, 0.55, smooth(6, 3, Math.hypot(x - d.tee[0], z - d.tee[1])));
+      if (d.pond) { const q = -pondEdge(d.pond, x, z, d.seed); y = lerp(y, 0.16, smooth(6, 0.8, q)); y = lerp(y, -1.15, smooth(0.8, -3.6, q)); }
+      for (const q of d.bunkers ?? []) y -= 0.55 * smooth(-0.7, 1.3, blobEdge(q, x, z, d.seed + 21));
+    });
+    ground[c] = y;
+  }
+
+  const read = (a) => (x, z) => {
+    const fx = clamp(x - x0, 0, w - 1.001), fz = clamp(z - z0, 0, h - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const p = a[j * w + i], q = a[j * w + i + 1], r = a[(j + 1) * w + i], s = a[(j + 1) * w + i + 1];
+    return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v;
+  };
+  const y = read(ground), edge = read(open), at = (a, x, z) => a[clamp(Math.round(z - z0), 0, h - 1) * w + clamp(Math.round(x - x0), 0, w - 1)], near = (x, z) => at(nearest, x, z);
+
+  // Trees thin out with distance, because nobody walks back there.
+  const rng = makeRng(seed + 23), trees = [], GAP = 3.5, hash = new Map();
+  for (let z = z0 + 6; z < z0 + h - 6; z += GAP) for (let x = x0 + 6; x < x0 + w - 6; x += GAP) {
+    const px = x + rng() * GAP * 0.8, pz = z + rng() * GAP * 0.8, e = -edge(px, pz), luck = rng(), size = rng(), turn = rng() * 6.28; let pick = rng();
+    if (e < 2.3 || e > 56) continue;
+    const id = near(px, pz), mix = WOOD_MIX[id] ?? WOOD_MIX[1];
+    if (luck > (e < 9 ? 0.8 : e < 20 ? 0.36 : e < 38 ? 0.17 : 0.1) * (e < 20 ? mix[4] : 1) * (at(between, px, pz) ? 0.5 : 1)) continue;
+    if (holes.some((d) => Math.hypot(px - d.mark[0], pz - d.mark[1]) < 7.5 || (!d.grounds && Math.hypot(px - d.tee[0], pz - d.tee[1]) < 7))) continue;
+    pick *= mix[0] + mix[1] + mix[2] + mix[3]; let kind = 0; while (kind < 3 && (pick -= mix[kind]) > 0) kind++;
+    trees.push({ x: px, z: pz, y: y(px, pz) - 0.1, s: 0.8 + size * 0.55, turn, kind, hole: id, e });
+  }
+  for (const t of trees) { const k = `${Math.floor(t.x / 4)},${Math.floor(t.z / 4)}`; if (!hash.has(k)) hash.set(k, []); hash.get(k).push(t); }
+  const treesNear = (x, z, f) => { const i = Math.floor(x / 4), j = Math.floor(z / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get(`${i + a},${j + b}`); if (l) for (const t of l) f(t); } };
+  // Ways to walk: points along holes and trails, joined where they pass close by.
+  const pts = [[hub.x, hub.z]], links = [[]], join = (a, b) => { const d = Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]); links[a].push([b, d]); links[b].push([a, d]); };
+  for (const line of [...course.holes.map((d) => d.spine), ...trails]) {
+    let last = -1;
+    line.forEach((q, i) => { const n = i ? Math.max(1, Math.round(Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]) / 7)) : 1; for (let k = 1; k <= n; k++) { const t = k / n, a = line[i - 1] ?? q; pts.push([a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t]); links.push([]); if (last >= 0) join(last, pts.length - 1); last = pts.length - 1; } });
+  }
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < (a ? 6.5 : 30)) join(a, b);
+  /** A path on open ground from one place to another, as points. */
+  const route = (ax, az, bx, bz) => {
+    const close = (x, z) => { let k = 0, bd = 1e9; pts.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; k = i; } }); return k; };
+    const from = close(ax, az), to = close(bx, bz), far = pts.map(() => Infinity), back = pts.map(() => -1), open = new Set([from]); far[from] = 0;
+    while (open.size) { let c = -1; for (const i of open) if (c < 0 || far[i] < far[c]) c = i; open.delete(c); if (c === to) break; for (const [n, d] of links[c]) if (far[c] + d < far[n]) { far[n] = far[c] + d; back[n] = c; open.add(n); } }
+    const out = [[bx, bz]]; for (let c = to; c >= 0 && c !== from; c = back[c]) out.unshift(pts[c]); return out;
+  };
+  const L = { x0, z0, w, h, y, edge, near, trees, treesNear, route };
+  lands.set(course, L); return L;
+}
+
+/** Does a straight line pass through a building? */
+function crosses(b, r, ax, az, bx, bz) {
+  let t0 = 0, t1 = 1;
+  for (const [p, q, c, e] of [[ax, bx - ax, b.x, b.hw + r], [az, bz - az, b.z, b.hd + r]]) {
+    if (Math.abs(q) < 1e-6) { if (Math.abs(p - c) >= e) return false; continue; }
+    const u = (c - e - p) / q, v = (c + e - p) / q; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+  }
+  return t0 < t1;
+}
+
+/** One course with nine holes on it, in whatever state the save says. */
+export function createWorld(course, saved = {}) {
+  const land = landOf(course), [ox, oz] = course.oak, B = Object.values(course.buildings);
+  const holes = course.areas.map((d) => createHole(d, saved[d.id]?.grid ?? null));
+  for (const h of holes) { h.y = land.y; h.leaves = createLeaves(h, saved[h.def.id]?.leaves ?? null); }
+  // Things too big to walk through. Buildings are boxes; the rest are round.
+  const round = [[ox, oz, 1.05], ...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => !['arch', 'stones', 'gatehouse'].includes(d.landmark)).map((d) => [d.mark[0], d.mark[1], d.landmark === 'windmill' ? 2.6 : 2])];
+  const boxes = B.filter((b) => !b.round);
+  return {
+    ...land, course, holes, round, boxes,
+    byId: (n) => holes[n - 1],
+    /** The hole under a point, if any. */
+    at: (x, z) => holes.find((h) => h.inside(x, z)) ?? null,
+    /** Where to step next to get from a to b without walking through a building. */
+    around(ax, az, bx, bz, r = 0.15) {
+      for (const b of boxes) {
+        if (Math.hypot(ax - b.x, az - b.z) > 40 || !crosses(b, r, ax, az, bx, bz)) continue;
+        const w = b.hw + r + 0.8, d = b.hd + r + 0.8, corners = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([i, j]) => [b.x + i, b.z + j]); let best = null, bd = 1e9;
+        // Round one corner if that is enough, otherwise two.
+        corners.forEach((c, i) => {
+          if (crosses(b, r, ax, az, ...c)) return; const near = Math.hypot(c[0] - ax, c[1] - az);
+          for (const o of [c, corners[(i + 1) % 4], corners[(i + 3) % 4]]) { if (crosses(b, r, ...o, bx, bz)) continue; const q = near + Math.hypot(o[0] - c[0], o[1] - c[1]) + Math.hypot(bx - o[0], bz - o[1]); if (q < bd) { bd = q; best = near < 0.3 && o !== c ? o : c; } }
+        });
+        if (best) return best;
+      }
+      return [bx, bz];
+    },
+    /** Keep a walker of radius r out of trunks and walls. */
+    collide(p, r = 0.3) {
+      const push = (x, z, R) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } };
+      land.treesNear(p.x, p.z, (t) => push(t.x, t.z, 0.34 * t.s + r));
+      for (const [x, z, R] of round) push(x, z, R + r);
+      this.walls(p, r);
+    },
+    walls(p, r) {
+      for (const b of boxes) {
+        const dx = p.x - b.x, dz = p.z - b.z, ix = b.hw + r - Math.abs(dx), iz = b.hd + r - Math.abs(dz);
+        if (ix > 0 && iz > 0) { if (ix < iz) p.x += Math.sign(dx || 1) * ix; else p.z += Math.sign(dz || 1) * iz; }
+      }
+    },
+  };
+}

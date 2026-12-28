@@ -1,133 +1,139 @@
 import { createGame, toolsOwned, leafModes } from '../src/sim/game.js';
-import { K } from '../src/sim/hole.js';
+import { K, JOBS } from '../src/sim/hole.js';
+import { DECK } from '../src/sim/tools.js';
 import { NODES } from '../src/data/tree.js';
+import { REPAIRS } from '../src/data/club.js';
+import { frontOf } from '../src/data/course.js';
 import { buy, cost, nodeState } from '../src/sim/upgrades.js';
 import { turn } from '../src/sim/rng.js';
 
-const MOW = [K.WEED, K.TALL, K.SNOW, K.DRIFT];
+const MOW = [K.WEED, K.TALL];
+const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7 };
 
-/** A steady, slightly dim player. It walks to the nearest mess and buys the cheapest upgrade it can. */
-export function makeBot(game, { shop = true, pause = 0.12 } = {}) {
-  let yaw = 0, rest = 0, job = null, hold = 0, target = null, think = 0, stuck = 0, best = 1e9;
-  const buys = [];
+/** A steady, slightly dim player. It walks between holes, goes to a tree to spend, and does the nearest mess. */
+export function makeBot(game, { pause = 0.12, order = [1, 10, 2, 3, 4, 5, 6, 7, 8, 9] } = {}) {
+  let yaw = 0, rest = 0, job = null, hold = 0, target = null, stuck = 0, best = 1e9, path = null, pathTo = null, errand = 0, lanes = [], lane = 0, laneHole = 0, here = 0;
+  const buys = [], skip = new Map();
   const go = (tx, tz, dt, stop = 0.4) => {
-    const p = game.player, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-    const want = Math.atan2(-dx, -dz), diff = Math.abs(turn(0, want - yaw, 1));
+    const p = game.player, d = Math.hypot(tx - p.x, tz - p.z), [ax, az] = game.world.around(p.x, p.z, tx, tz), want = Math.atan2(p.x - ax, p.z - az), diff = Math.abs(turn(0, want - yaw, 1));
     yaw = turn(yaw, want, Math.min(1, 3.2 * dt / Math.max(diff, 1e-3)));
     return { d, z: d > stop ? (diff > 1.2 ? 0.25 : 1) : 0 };
   };
+  let jam = 0, jx = 0, jz = 0;
+  /** Follow the paths to somewhere far, then walk straight. */
+  const travel = (x, z, dt, near) => {
+    const p = game.player, d = Math.hypot(x - p.x, z - p.z); let q = [x, z];
+    if (d > 24) {
+      if (!pathTo || Math.hypot(pathTo[0] - x, pathTo[1] - z) > 6 || !path?.length) { path = game.world.route(p.x, p.z, x, z); pathTo = [x, z]; }
+      while (path.length > 1 && Math.hypot(path[0][0] - p.x, path[0][1] - p.z) < 2.5) path.shift(); q = path[0];
+    } else path = null;
+    const m = go(q[0], q[1], dt, path?.length > 1 ? 0.2 : near); jam += dt; if (Math.hypot(p.x - jx, p.z - jz) > 1) { jam = 0; jx = p.x; jz = p.z; }
+    const i = { z: m.z, x: jam > 2 ? Math.sin(jam * 1.5) : 0, yaw, sprint: true, tool: 1 }; if (jam > 9) { jam = 0; path = null; } return [i, d];
+  };
   // Mow in lanes up and down the hole, as people do.
-  let lanes = [], lane = 0;
   function planLanes() {
     const g = game, sp = g.hole.def.spine, w = g.stats.cutWidth * 0.86, pts = [];
     for (let i = 0; i + 1 < sp.length; i++) {
       const [ax, az, ar] = sp[i], [bx, bz, br] = sp[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 2.5);
       for (let k = 0; k < n; k++) { const t = k / n; pts.push([ax + (bx - ax) * t, az + (bz - az) * t, ar + (br - ar) * t, -(bz - az) / l, (bx - ax) / l]); }
     }
-    const last = pts[pts.length - 1], R = sp[sp.length - 1][2];
-    const dx = last[4], dz = -last[3];
-    for (let q = 2; q < R + 1; q += 2) pts.push([last[0] + dx * q, last[1] + dz * q, Math.sqrt(Math.max(1, (R + 1) ** 2 - q * q)), last[3], last[4]]);
-    lanes = []; lane = 0;
-    const max = Math.max(...sp.map((q) => q[2])) + 1.4;
-    let flip = false;
+    const last = pts[pts.length - 1], R = sp[sp.length - 1][2], dx = last[4], dz = -last[3];
+    for (let q = g.hole.def.grounds ? -R : 2; q < R + 1; q += 2) pts.push([last[0] + dx * q, last[1] + dz * q, Math.sqrt(Math.max(1, (R + 1) ** 2 - q * q)), last[3], last[4]]);
+    lanes = []; lane = 0; laneHole = g.at; const max = Math.max(...sp.map((q) => q[2])) + 1.4; let flip = false;
     for (let o = -max; o <= max; o += w) {
       const run = pts.filter((q) => Math.abs(o) <= q[2] + 1.2).map((q) => [q[0] + q[3] * o, q[1] + q[4] * o]).filter((q) => g.hole.inside(q[0], q[1]));
-      if (flip) run.reverse();
-      flip = !flip; lanes.push(...run);
+      if (flip) run.reverse(); flip = !flip; lanes.push(...run);
     }
   }
   const messNear = (x, z) => { const h = game.hole; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = h.idx(x + a * 0.5, z + b * 0.5); if (c >= 0 && h.stage[c] && MOW.includes(h.kind[c])) return true; } return false; };
-  function pick() {
-    const h = game.hole, left = (id) => h.jobs[id] && !h.jobs[id].done;
-    if (left('weeds') || left('snow')) { if (!(left('leaves') && h.progress('leaves') + 0.15 < h.progress(left('weeds') ? 'weeds' : 'snow'))) return 'mow'; }
-    if (left('leaves')) return 'leaves';
-    for (const id of ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles']) if (left(id)) return id;
-    return 'mow';
+  const can = (h, id) => { const s = game.stats, t = toolsOwned(game); if (h.jobs[id].done) return false; return id === 'weeds' ? h.def.tough <= s.grade : id === 'leaves' ? true : t.includes(HAND[id]); };
+  const todo = (h) => (game.logOf(h.def.id).finished ? [] : Object.keys(h.jobs).filter((id) => can(h, id)));
+  function pick(h) {
+    const list = todo(h); if (!list.length) return null;
+    if (list.includes('weeds') && !(list.includes('leaves') && h.progress('leaves') + 0.15 < h.progress('weeds'))) return 'weeds';
+    if (list.includes('leaves')) return 'leaves';
+    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles'].find((id) => list.includes(id)) ?? null;
   }
+  const choose = () => {
+    if (buys.length < 6) return 10; // The first few upgrades are earned on the lawn, beside the oak
+    if (here === 10 && !game.done && buys.length < 60) here = 0;
+    if (todo(game.holes[here - 1] ?? game.hole).length && here) return here;
+    return order.find((n) => todo(game.holes[n - 1]).length) ?? 0;
+  };
+  const shopping = () => {
+    const g = game, price = (n) => cost(n, g.owned[n.id] ?? 0) * (n.big ? 0.4 : 1);
+    // Cheapest first, but a new machine that is nearly affordable is worth saving for.
+    const list = NODES.filter((n) => !n.cosmetic && nodeState(g, n, Infinity) === 'ready').sort((a, b) => price(a) - price(b)); return list.find((n) => nodeState(g, n) === 'ready' && !(list[0].big && cost(list[0], g.owned[list[0].id] ?? 0) < g.cash * 1.6 && n !== list[0]));
+  };
+  const repair = () => { let b = null; for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && (game.sites[j.id] !== undefined || (j.needs <= game.done && j.cost < game.cash * 0.8)) && (!b || j.cost < b.j.cost)) b = { id, j }; } return b; };
   return {
-    buys,
+    buys, get state() { return { here, job, errand, stuck, target }; },
     tick(dt) {
-      const g = game, p = g.player, h = g.hole, s = g.stats;
-      think -= dt; hold -= dt;
-      if (shop && think <= 0) {
-        think = 4;
-        const list = NODES.filter((n) => nodeState(g.owned, n, g.open, g.cash) === 'ready' && !n.cosmetic).sort((a, b) => cost(a, g.owned[a.id] ?? 0) - cost(b, g.owned[b.id] ?? 0));
-        if (list[0]) { buy(g, list[0].id); buys.push({ t: g.totals.time, id: list[0].id }); }
-      }
+      const g = game, p = g.player, s = g.stats; hold -= dt; errand -= dt;
       if (rest > 0) { rest -= dt; g.step(dt, { yaw, using: false }); return; }
       if (Math.random() < pause * dt) rest = 1;
-      let input = { x: 0, z: 0, yaw, using: false, sprint: false, tool: p.tool, whistle: false, interact: false };
-      if (g.bagFull() || g.bagWorth) { // It does what the prompt says
-        const m = go(g.trailer.x, g.trailer.z, dt);
-        input = { ...input, z: m.z, yaw, sprint: true, whistle: s.gerald === 1 && !g.trailer.moving && m.d > 7, interact: m.d < s.throwRange };
-        g.step(dt, input); return;
+      const next = errand <= 0 ? shopping() : null;
+      if (next) {
+        const shop = g.shopAt();
+        if (shop.d <= 0) { for (let n = next, k = 0; n && k < 6; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
+          const worth = shop.d < 30 || errand < -45 || g.cash > 3 * cost(next, g.owned[next.id] ?? 0); if (worth) { g.step(dt, travel(shop.x, shop.z, dt, 5)[0]); return; } }
       }
-      if (hold <= 0 || !job) { job = pick(); hold = 14; target = null; }
+      const fix = repair();
+      if (fix && (g.site?.id === fix.id && !g.site.far || errand < 0 || Math.hypot(p.x, p.z) < 34)) {
+        const f = frontOf(g.course.buildings[fix.id]); if (g.site?.id === fix.id && !g.site.far) { g.step(dt, { yaw, interact: g.action?.id === 'repair', holding: true, using: false }); if (g.built[fix.j.id]) buys.push({ t: g.totals.time, id: fix.j.id }); return; }
+        if (Math.hypot(p.x, p.z) < 34 || Object.values(g.sites).length || g.cash > fix.j.cost * 2) { g.step(dt, travel(f[0], f[1], dt, 0.8)[0]); return; }
+      }
+      if (g.bagFull() || g.bagWorth) { // It does what the prompt says
+        const [i, d] = travel(g.bin.x, g.bin.z, dt, 0.4); g.step(dt, { ...i, whistle: s.gerald === 1 && !g.trailer.moving && d > 7, interact: d < s.throwRange }); return;
+      }
+      const was = here; here = choose(); if (was !== here) { job = null; hold = 0; lanes = []; }
+      if (!here) { // Waiting for money: help the staff by standing about on the lawn
+        g.step(dt, travel(g.course.oak[0] + 3, g.course.oak[1] + 3, dt, 1)[0]); return; }
+      const h = g.holes[here - 1];
+      if (g.at !== here) { g.step(dt, travel(h.def.trailer[0], h.def.trailer[1], dt, 1)[0]); return; }
+      if (hold <= 0 || !job || !can(h, job)) { job = pick(h); hold = 14; target = null; }
+      if (!job) { here = 0; g.step(dt, { yaw }); return; }
+      let input = { x: 0, z: 0, yaw, using: false, tool: p.tool };
       const reach = (kinds, tool, near) => {
-        const c = target ? h.idx(...target) : -1;
-        if (!target || !h.stage[c]) { const from = tool === 1 ? g.deck() : g.ahead({ 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool]); target = h.nearestWork(kinds, from[0], from[1]); stuck = 0; best = 1e9; }
-        stuck += dt;
-        if (!target) { hold = 0; return; }
-        const m = go(target[0], target[1], dt, near);
-        if (m.d < best - 0.3) { best = m.d; stuck = 0; } // A long walk is not the same as being stuck
+        const lead = { 1: DECK[s.ride], 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool], c = target ? h.idx(...target) : -1;
+        if (!target || !h.stage[c]) { const from = tool === 1 ? g.deck() : g.ahead(lead); target = h.nearestWork(kinds, from[0], from[1], (i, j) => (skip.get(`${i},${j}`) > g.time ? 500 : 0)); stuck = 0; best = 1e9; }
+        stuck += dt; if (!target) { hold = 0; return; }
+        const m = go(target[0], target[1], dt, near); if (m.d < best - 0.3) { best = m.d; stuck = 0; } // A long walk is not the same as being stuck
         input = { ...input, tool, z: m.z, yaw, using: tool === 1 ? true : m.d < near + 1.3 };
-        const lead = { 1: s.ride === 2 ? 2.3 : s.ride ? 0.9 : 1.25, 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool];
         if (m.d < lead - 0.25) input.z = -0.8; else if (tool !== 1) input.z = m.d > lead + 0.15 ? 1 : 0;
         if (tool === 6 || tool === 5) input.aim = m.d;
         if (stuck > 5) { input.x = Math.sin(stuck * 2); input.z = stuck % 3 < 1.5 ? 1 : -1; }
+        if (stuck > 14) { skip.set(`${Math.floor((target[0] - h.x0) / 2)},${Math.floor((target[1] - h.z0) / 2)}`, g.time + 60); target = null; }
       };
-      if (job === 'mow') {
-        const d = g.deck();
-        while (lane < lanes.length && (Math.hypot(lanes[lane][0] - d[0], lanes[lane][1] - d[1]) < 0.9 || !messNear(...lanes[lane]))) { lane++; stuck = 0; }
-        if (lane >= lanes.length) {
-          const id = h.jobs.snow ? 'snow' : 'weeds';
-          if (h.progress(id) < 0.88) { planLanes(); stuck = 0; }
-          reach(MOW, 1, 0.3);
-        } else {
-          stuck += dt;
-          const m = go(lanes[lane][0], lanes[lane][1], dt, 0.2);
-          input = { ...input, tool: 1, z: m.z, yaw, using: true };
-          if (stuck > 6) { lane++; stuck = 0; }
+      if (job === 'weeds') {
+        if (laneHole !== g.at || !lanes.length) planLanes();
+        const d = g.deck(); while (lane < lanes.length && (Math.hypot(lanes[lane][0] - d[0], lanes[lane][1] - d[1]) < 0.9 || !messNear(...lanes[lane]))) { lane++; stuck = 0; }
+        if (lane >= lanes.length) { if (h.progress('weeds') < 0.86) { planLanes(); stuck = 0; } reach(MOW, 1, 0.3); } else {
+          stuck += dt; const m = go(lanes[lane][0], lanes[lane][1], dt, 0.2); input = { ...input, tool: 1, z: m.z, yaw, using: true }; if (stuck > 6) { lane++; stuck = 0; }
         }
-      }
-      else if (job === 'brambles') reach([K.BRAMBLE], 3, 1.1);
-      else if (job === 'sand') reach([K.SAND], 4, 0.6);
-      else if (job === 'pond') reach([K.ALGAE], 5, 1.5);
-      else if (job === 'paths') reach([K.DIRT], 6, 1.6);
-      else if (job === 'leaves') {
-        const L = g.leaves; let b = -1, bd = 1e9;
+      } else if (job === 'leaves') {
+        const L = h.leaves; let b = -1, bd = 1e9;
         for (let i = 0; i < L.n; i++) if (L.state[i] === 0 || (L.state[i] === 1 && leafModes(s)[p.leafMode] !== 'blower')) { const d = (L.x[i] - p.x) ** 2 + (L.z[i] - p.z) ** 2; if (d < bd) { bd = d; b = i; } }
-        if (b < 0) hold = 0; else { const m = go(L.x[b], L.z[b], dt, 0.3); if (s.vac) p.leafMode = 1; input = { ...input, tool: 2, z: m.z, yaw, using: m.d < 5 }; }
-      } else {
-        const type = { logs: ['log'], junk: null, moles: ['mole'] }[job];
-        let b = null, bd = 1e9;
-        for (const o of h.objects) if (o.hp > 0 && (type ? type.includes(o.type) : !['log', 'mole'].includes(o.type))) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; b = o; } }
-        if (!b) hold = 0; else { const m = go(b.x, b.z, dt, b.r + 0.9); input = { ...input, tool: job === 'logs' ? 3 : 7, z: m.z, yaw, using: m.d < b.r + 1.8 }; }
+        if (b < 0) hold = 0; else { const m = go(L.x[b], L.z[b], dt, 0.3); if (s.vac) p.leafMode = 1; stuck += dt; input = { ...input, tool: 2, x: stuck % 9 > 8 ? 1 : 0, z: m.z, yaw, using: m.d < 5 }; }
+      } else if (JOBS[job].kinds) reach(JOBS[job].kinds, HAND[job], { brambles: 1.1, sand: 0.6, pond: 1.5, paths: 1.6 }[job]);
+      else {
+        let b = null, bd = 1e9; for (const o of h.objects) if (o.hp > 0 && JOBS[job].types.includes(o.type)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; b = o; } }
+        if (!b) hold = 0; else { const m = go(b.x, b.z, dt, b.r + 0.9); stuck += dt; input = { ...input, tool: HAND[job], x: stuck % 9 > 7.5 ? 1 : 0, z: m.z, yaw, using: m.d < b.r + 1.8 }; }
       }
-      if (!toolsOwned(g).includes(input.tool)) input.using = false;
       g.step(dt, input);
     },
   };
 }
 
-/** Play from the start. Returns minutes per hole and when things were bought. */
-export function play({ shop = true, holes = 9, limit = 90 * 60, only = 0, data = null } = {}) {
-  const game = createGame(data);
-  const out = [];
-  for (let n = only || 1; n <= (only || holes); n++) {
-    if (only) game.open = Math.max(game.open, n);
-    if (game.at !== n) game.enter(n);
-    const bot = makeBot(game, { shop });
-    const t0 = game.totals.time, cash0 = game.totals.earned; let staff = 0, all = 0;
-    while (!game.celebrating && game.totals.time - t0 < limit) {
-      bot.tick(0.05);
-      for (const e of game.events) if (e.type === 'cash') { all += e.v; if (e.why === 'staff') staff += e.v; }
-      game.events.length = 0;
-    }
-    const times = [t0, ...bot.buys.map((b) => b.t)];
-    let gap = 0; for (let i = 1; i < times.length; i++) gap = Math.max(gap, times[i] - times[i - 1]);
-    out.push({ hole: n, minutes: (game.totals.time - t0) / 60, buys: bot.buys.length, first: (bot.buys[0]?.t ?? 1e9) - t0, gap, earned: game.totals.earned - cash0, staff: staff / all, cash: game.cash, done: game.celebrating, list: bot.buys });
-    game.celebrating = false;
+/** Play from the start until the club door opens, or time runs out. */
+export function play({ limit = 5 * 3600, data = null, watch = null } = {}) {
+  const game = createGame(data), bot = makeBot(game), done = [], why = {}; let last = 0;
+  while (!game.ready() && game.totals.time < limit) {
+    bot.tick(0.05);
+    for (const e of game.events) { if (e.type === 'cash') why[e.why] = (why[e.why] ?? 0) + e.v; if (e.type === 'holedone') done.push({ hole: e.n, at: game.totals.time / 60, cash: game.cash, buys: bot.buys.length }); }
+    game.events.length = 0;
+    if (watch && game.totals.time - last > (+process.env.EVERY||60)) { last = game.totals.time; watch(game, bot); }
   }
-  return { game, out };
+  const times = [0, ...bot.buys.map((b) => b.t)], gaps = times.slice(1).map((t, i) => [t - times[i], t]).sort((a, b) => b[0] - a[0]);
+  return { game, done, why, buys: bot.buys, gaps, minutes: game.totals.time / 60 };
 }

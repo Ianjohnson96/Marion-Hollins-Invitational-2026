@@ -1,16 +1,21 @@
 import { NODES, BASE } from '../data/tree.js';
+import { ALL_REPAIRS } from '../data/club.js';
 
 export const byId = new Map(NODES.map((n) => [n.id, n]));
 
 /** Price of the next rank when `rank` are owned. */
 export const cost = (node, rank) => Math.round(node.cost * (node.growth ?? 1) ** rank);
 
-export function deriveStats(owned) {
+/** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one. */
+export function deriveStats(owned, built = {}, courses = 0) {
   const s = { ...BASE };
   for (const n of NODES) if (owned[n.id]) n.fx(s, owned[n.id]);
-  s.kevins += s.kevins ? s.interns : 0;
+  for (const r of ALL_REPAIRS) if (built[r.id]) r.fx(s);
+  s.kevins += s.kevins ? s.interns + s.factory : 0;
   s.goats += s.goats ? s.interns : 0;
   s.drones += s.drones ? s.interns : 0;
+  // Each course already restored makes the next one a little quicker.
+  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25;
   return s;
 }
 
@@ -18,33 +23,30 @@ export function deriveStats(owned) {
  * full   every rank owned
  * ready  can be bought now
  * poor   could be bought with more cash
- * gated  needs a later hole
+ * gated  needs more finished holes, or a building job
  * bud    the upgrade before it is not owned yet
  */
-export function nodeState(owned, node, open, cash = Infinity) {
-  const r = owned[node.id] ?? 0;
+export function nodeState(game, node, cash = game.cash) {
+  const r = game.owned[node.id] ?? 0;
   if (r >= node.ranks) return 'full';
-  if (node.req && !owned[node.req]) return 'bud';
-  if ((node.hole ?? 1) > open) return 'gated';
+  if (node.req && !game.owned[node.req]) return 'bud';
+  if ((node.needs ?? 0) > game.done || (node.repair && !game.built[node.repair])) return 'gated';
   return cash >= cost(node, r) ? 'ready' : 'poor';
 }
 
 /** The cheapest working upgrade open to the player, whatever they have in hand. Ornaments do not count. */
 export function nextPrice(game) {
   let low = Infinity;
-  for (const n of NODES) if (!n.cosmetic && nodeState(game.owned, n, game.open) === 'ready') low = Math.min(low, cost(n, game.owned[n.id] ?? 0));
+  for (const n of NODES) if (!n.cosmetic && nodeState(game, n, Infinity) === 'ready') low = Math.min(low, cost(n, game.owned[n.id] ?? 0));
   return low;
 }
 
 /** @returns {boolean} whether it was bought */
 export function buy(game, id) {
   const node = byId.get(id);
-  if (!node || nodeState(game.owned, node, game.open, game.cash) !== 'ready') return false;
-  const r = game.owned[id] ?? 0;
-  const price = cost(node, r);
-  game.cash -= price;
-  game.owned[id] = r + 1;
-  game.stats = deriveStats(game.owned);
-  game.events.push({ type: 'buy', id, rank: r + 1, price });
+  if (!node || nodeState(game, node) !== 'ready') return false;
+  const r = game.owned[id] ?? 0, price = cost(node, r);
+  game.cash -= price; game.owned[id] = r + 1; game.refresh();
+  game.events.push({ type: 'buy', id, rank: r + 1, price, big: !!node.big && !r });
   return true;
 }
