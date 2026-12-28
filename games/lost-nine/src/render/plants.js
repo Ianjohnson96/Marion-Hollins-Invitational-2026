@@ -54,9 +54,9 @@ const GRASS_VERTEX = /* glsl */`
   vec3 root = mix(${glc('#3f5a22')}, ${glc('#4d5a28')}, tall), tip = mix(mix(${glc('#78a83a')}, ${glc('#9dbb4a')}, seed), mix(${glc('#a5aa4c')}, ${glc('#d2bd72')}, seed), tall * .62);
   // The mill's wheat stands gold.
   if (belt < .5 && c.own > 7.5 && c.own < 8.5) tip = mix(tip, ${glc('#e2b64a')}, tall * .75);
-  if (cut > .5) { float along = dot(vec2(-sin(c.dir), -cos(c.dir)), normalize(base.xz - cameraPosition.xz)); tip = (fine ? ${glc('#a9cc68')} : ${glc('#94ba58')}) * (1. + (smoothstep(-.3, .3, along) * .46 - .23)) * mix(vec3(1.), vec3(.97, 1.07, .92), uBloom[int(c.own)]); root = tip * .72; }
+  if (cut > .5) { float along = dot(vec2(-sin(c.dir), -cos(c.dir)), normalize(base.xz - cameraPosition.xz)); tip = (fine ? ${glc('#a6bc68')} : ${glc('#98b05e')}) * (.86 + .3 * seed) * (1. + (smoothstep(-.45, .45, along) * .44 - .22)) * mix(vec3(1.), vec3(.97, 1.07, .92), uBloom[int(c.own)]); root = tip * .55; }
   if (belt > .5) { root *= .8; tip = mix(tip, ${glc('#5d7f38')}, .55); }
-  vTint = mix(root, tip, smoothstep(0., .85, t)) + waveAt(base.xz) * vec3(.6, .5, .2) * t; vT = t; vWorldP = transformed; transformed -= vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
+  vTint = mix(root * .8, tip, smoothstep(0., .85, t)) * mix(vec3(1.), vec3(.5, .57, .58), shadeAt(base.xz) * .75) * cloudAt(base.xz) + waveAt(base.xz) * vec3(.6, .5, .2) * t; vT = t; vWorldP = transformed; transformed -= vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
 `;
 const FLOWERS = ['daisy', 'poppy', 'iris', 'buddleia', 'heather', 'foxglove', 'bluebell', 'sunflower', 'rose'];
 /** How tall each one stands, in metres. */
@@ -80,7 +80,7 @@ const flowerTexture = () => canvasTexture(64 * 9, 128, (c) => {
 }, { mip: false });
 
 function cardsMaterial(map, key, body, extra = {}) {
-  return patch(new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, ...extra }), {
+  return patch(new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, alphaToCoverage: true, ...extra }), {
     key, vertexHead: 'attribute vec4 aP, aS; varying vec3 vTint;', fragmentHead: 'varying vec3 vTint;',
     vertex: { beginnormal_vertex: 'vec3 objectNormal = normalize(vec3(normal.x * .4, 1., normal.z * .4));', begin_vertex: body },
     fragment: { color_fragment: 'diffuseColor.rgb *= vTint;', normal_fragment_begin: FLAT },
@@ -99,7 +99,7 @@ export function createMeadow(world, density) {
     key: 'grass', vertexHead: 'attribute vec4 aB, aP; varying vec3 vTint, vWorldP; varying float vT;', fragmentHead: 'varying vec3 vTint, vWorldP; varying float vT;',
     vertex: { beginnormal_vertex: 'vec3 objectNormal = normalize(vec3(cos(aB.x + aP.z + 1.57) * .35, 1., sin(aB.x + aP.z + 1.57) * .35));', begin_vertex: GRASS_VERTEX },
     // Sunlight glowing through the blades when you look towards the sun.
-    fragment: { color_fragment: 'diffuseColor.rgb = vTint;', normal_fragment_begin: FLAT, emissivemap_fragment: 'float back = pow(max(dot(normalize(vWorldP - cameraPosition), uSunDir), 0.), 3.); totalEmissiveRadiance += vTint * uSunCol * back * vT * .55;' },
+    fragment: { color_fragment: 'diffuseColor.rgb = vTint;', normal_fragment_begin: FLAT, emissivemap_fragment: 'float back = pow(max(dot(normalize(vWorldP - cameraPosition), uSunDir), 0.), 3.); totalEmissiveRadiance += vTint * uSunCol * back * vT * .8;' },
   });
   // Flowers: wild ones scattered in the weeds, and a border along the verge once the hole is finished.
   const FN = 210, fp = new Float32Array(FN * 4), fs = new Float32Array(FN * 4); for (let i = 0; i < FN; i++) { fp.set([rng() * TILE, rng() * TILE, rng() * 6.28, rng()], i * 4); fs.set([rng(), rng(), rng(), rng()], i * 4); }
@@ -113,7 +113,7 @@ export function createMeadow(world, density) {
     float near = smoothstep(.45, 1.1, distance(cameraPosition.xz, at)), ca = cos(aP.z), sa = sin(aP.z), hgt = tall * up * near, wdt = max(tall * .42, .2) * (kind == 7 ? .8 : 1.) * step(.05, up) * near;
     float gust = sin(uTime * 1.6 + at.x * .4 + at.y * .3) * .06 * position.y * hgt; vec2 pd = at - uPlayer.xz; float pl = length(pd); vec2 lean = pd / max(pl, .05) * smoothstep(1.2 + uGirth * .75, .1, pl) * position.y * hgt * .8;
     vec3 transformed = vec3(aP.x + (position.x * ca - position.z * sa) * wdt + gust + lean.x, lie.x + lift * near + position.y * hgt - (hgt < .06 ? 9. : 0.), aP.y + (position.x * sa + position.z * ca) * wdt + gust * .6 + lean.y);
-    vMapUv = vec2((uv.x * .96 + .02 + float(kind)) / 9., uv.y); vTint = vec3(1.12) + waveAt(at) * vec3(.6, .5, .2);
+    vMapUv = vec2((uv.x * .96 + .02 + float(kind)) / 9., uv.y); vTint = vec3(1.12) * cloudAt(at) + waveAt(at) * vec3(.6, .5, .2);
   `);
   const cross = crossed(), cards = [FN, Math.floor(FN * 0.45)].map((n) => make(cross, n, { aP: new THREE.InstancedBufferAttribute(fp, 4), aS: new THREE.InstancedBufferAttribute(fs, 4) }));
 
@@ -204,10 +204,10 @@ function foliage(blobs, cards, size, seed) {
   for (const [x, y, z, R, squash = 0.85] of blobs) for (let i = 0; i < cards; i++) {
     v.set(r() - 0.5, r() * 0.95 - 0.4, r() - 0.5).normalize();
     const g = new THREE.PlaneGeometry(size * R, size * R); q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(v.x + (r() - 0.5) * 0.9, v.y + (r() - 0.5) * 0.9, v.z + (r() - 0.5) * 0.9).normalize());
-    g.rotateZ(r() * 6.28); g.applyQuaternion(q); const d = R * (0.62 + r() * 0.3); g.translate(x + v.x * d, y + v.y * d * squash, z + v.z * d);
+    g.rotateZ(r() * 6.28); g.applyQuaternion(q); const out = r(), d = R * (0.6 + out * 0.46); g.translate(x + v.x * d, y + v.y * d * squash, z + v.z * d);
     const n = g.attributes.normal; for (let k = 0; k < 4; k++) n.setXYZ(k, v.x, v.y * 0.8 + 0.35, v.z);
     // Inner and lower cards are darker, which reads as depth.
-    const shade = 0.7 + 0.4 * (v.y * 0.5 + 0.5), col = new Float32Array(12).fill(shade); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
+    const shade = (0.5 + 0.62 * (v.y * 0.5 + 0.5)) * (0.78 + 0.3 * out) * (0.92 + r() * 0.16), warm = (r() - 0.4) * 0.16, col = new Float32Array(12); for (let k = 0; k < 4; k++) col.set([shade * (1 + warm), shade * (1 + warm * 0.4), shade * (1 - warm)], k * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
   }
   return mergeGeometries(geos);
 }
@@ -223,16 +223,29 @@ function whole(trunk, leaf) {
 const FOREST = 50, WOODY = 'attribute float aWood;';
 export function createTrees(world) {
   const map = leafTexture(), group = new THREE.Group(), rng = makeRng(31);
-  const mat = patch(new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true }), {
-    key: 'foliage', vertexHead: WOODY,
+  const mat = patch(new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true }), {
+    key: 'foliage', vertexHead: WOODY + ' varying vec4 vBark; varying vec3 vAt; varying float vCloud;', fragmentHead: 'varying vec4 vBark; varying vec3 vAt; varying float vCloud;',
     vertex: {
       color_vertex: 'vColor = vec4(aWood > .5 ? color.rgb : color.rgb * instanceColor.rgb, 1.);',
       begin_vertex: `#include <begin_vertex>
-        vec3 wp = (instanceMatrix * vec4(position, 1.)).xyz; float loose = 1. - aWood; transformed.x += sin(uTime * 1.1 + wp.x * .4 + wp.y * .5) * .045 * loose; transformed.y += sin(uTime * 1.6 + wp.z * .6) * .03 * loose;
+        vec3 wp = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vBark = vec4(position, aWood); vAt = wp; vCloud = cloudAt(wp.xz); float loose = 1. - aWood; transformed.x += sin(uTime * 1.1 + wp.x * .4 + wp.y * .5) * .045 * loose; transformed.y += sin(uTime * 1.6 + wp.z * .6) * .03 * loose;
         // Trees lean out of the way of anything enormous. It is only polite.
         if (uGirth > 3.) { vec2 from = instanceMatrix[3].xz - uPlayer.xz; float d = length(from), k = smoothstep(uGirth * .55 + 4.5, uGirth * .55 + .5, d) * min((uGirth - 2.) * .16, .95); vec2 dir = from / max(d, .1); float s2 = dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); vec2 ld = vec2(dot(dir, instanceMatrix[0].xz), dot(dir, instanceMatrix[2].xz)) / sqrt(s2); float y = max(transformed.y, 0.); transformed.xz += ld * y * sin(k); transformed.y = mix(transformed.y, transformed.y * cos(k), step(0., transformed.y)); }`,
     },
-    fragment: { map_fragment: '#include <map_fragment>', normal_fragment_begin: FLAT },
+    fragment: {
+      map_fragment: `if (vBark.w > .5) {
+          // Bark: long ridges with dark cracks between them, and moss on the damp side.
+          vec2 q = vec2(vBark.x * 13. + vBark.y * .9, vBark.z * 13. - vBark.y * .7); float crack = abs(vnoise(q + vnoise(vec2(vBark.y * 2.3, vBark.x * 4.)) * 1.3) - .5) * 2., fine = vnoise(vec2(q.x * 2.7 + vBark.y * 6., q.y * 2.7 - vBark.y * 5.)), near = smoothstep(46., 8., distance(vAt, cameraPosition));
+          diffuseColor.rgb *= mix(vec3(1.7), mix(vec3(.62, .58, .56), vec3(2.35, 2.25, 2.1), smoothstep(.04, .5, crack) * .72 + fine * .28), near);
+          float moss = smoothstep(1.9, .1, vBark.y + fine * 1.1) * smoothstep(-.1, .25, dot(normalize(vNormal), normalize(mat3(viewMatrix) * vec3(-uSunDir.x, .25, -uSunDir.z)))); diffuseColor.rgb = mix(diffuseColor.rgb, ${glc('#6d7f38')} * (.7 + .6 * fine), moss * .75);
+        } else {
+        #include <map_fragment>
+        }
+        diffuseColor.rgb *= vCloud;`,
+      normal_fragment_begin: FLAT,
+      // Leaves light up from behind.
+      emissivemap_fragment: 'if (vBark.w < .5) { float back = pow(max(dot(normalize(vAt - cameraPosition), uSunDir), 0.), 2.5); totalEmissiveRadiance += diffuseColor.rgb * uSunCol * (back * .75 + .05) * smoothstep(.8, 5., vBark.y); }',
+    },
   });
   const blobs = [
     [[0, 6.1, 0, 2.5], [1.9, 5, 0.6, 1.8], [-1.7, 5.2, -0.8, 1.9], [0.3, 4.7, 1.9, 1.7], [-0.4, 7.4, -0.3, 1.8]], [[0, 7.2, 0, 1.7, 1.3], [0.4, 5.6, 0.4, 1.6, 1.1], [-0.4, 8.8, -0.2, 1.3, 1.2], [-0.5, 4.8, -0.3, 1.2]],

@@ -1,19 +1,40 @@
 import * as THREE from 'three';
-import { glc, patch } from './shared.js';
+import { canvasTexture, glc, patch } from './shared.js';
+import { makeRng } from '../sim/rng.js';
+
+/** Short blades of grass, thousands of them, drawn once and laid over the whole course. Grey, so any turf can wear it. */
+const bladeTexture = () => {
+  const t = canvasTexture(1024, 1024, (c, W) => {
+    const r = makeRng(41); c.fillStyle = '#6a6a6a'; c.fillRect(0, 0, W, W); c.lineCap = 'round';
+    for (let i = 0; i < 26000; i++) {
+      const x = r() * W, y = r() * W, a = r() * 6.283, l = 9 + r() * 17, up = i / 26000, v = Math.round(58 + up * 105 + (r() - 0.5) * 62); c.strokeStyle = `rgb(${v},${v},${v})`; c.lineWidth = 1.3 + r() * 1.9;
+      const dx = Math.cos(a) * l, dy = Math.sin(a) * l, bx = (r() - 0.5) * 9; for (const ox of [0, x + Math.abs(dx) + 9 > W ? -W : x - Math.abs(dx) - 9 < 0 ? W : null]) for (const oy of [0, y + Math.abs(dy) + 9 > W ? -W : y - Math.abs(dy) - 9 < 0 ? W : null]) { if (ox === null || oy === null) continue; c.beginPath(); c.moveTo(x + ox, y + oy); c.quadraticCurveTo(x + ox + dx / 2 + bx, y + oy + dy / 2 - bx, x + ox + dx, y + oy + dy); c.stroke(); }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
+};
 
 const SIZE = 40, N = SIZE + 1;
 
 const GROUND = /* glsl */`
   vec2 xz = vWorld.xz;
-  float n2 = vnoise(xz * 5.), n1 = vnoise(xz * .9), n3 = vnoise(xz * 22.);
-  vec2 jit = vec2(vnoise(xz * 11.), vnoise(xz * 11. + 40.)) - .5;
-  Cell c = cellAt(xz + jit * .2);
+  // Two layings at different sizes, so the pattern never shows.
+  float b1 = texture2D(uBlades, xz * .62).r, b2 = texture2D(uBlades, mat2(.8, .6, -.6, .8) * xz * .23).r, blade = b1 * .62 + b2 * .38, tuft = (b1 - .43) * .5;
+  float n2 = vnoise(xz * 5.), n1 = vnoise(xz * .9), n3 = clamp(b1 * 1.9 - .35, 0., 1.);
+  vec2 jit = (vec2(texture2D(uBlades, xz * .047).r, texture2D(uBlades, xz.yx * .053 + .37).r) - .43) * 1.7;
+  float eye = distance(vWorld, cameraPosition), close = smoothstep(9., 2., eye); if (close > 0.) blade = mix(blade, texture2D(uBlades, mat2(.6, -.8, .8, .6) * xz * 1.35).r, close * .5);
+  float shade = shadeAt(xz), detail = mix(1., .55, smoothstep(12., 60., eye));
+  Cell c = cellAt(xz + jit * .12 + tuft * .3);
   vec3 vdir = normalize(vec3(vWorld.x - cameraPosition.x, 0., vWorld.z - cameraPosition.z));
   vec2 mow = vec2(-sin(c.dir), -cos(c.dir));
-  float along = dot(mow, vdir.xz), left = c.full > 0. ? c.h / c.full : 0., bloom = uBloom[int(c.own)];
+  // The mower's stripes, softened from square to square.
+  float along = 0.; { vec2 q = (xz + tuft * .14 - uGrid.xy) * uGrid.z - .5, i = floor(q), f = smoothstep(0., 1., fract(q)); ivec2 at = clamp(ivec2(i), ivec2(0), ivec2(uGridSize) - 2);
+    vec4 d = vec4(texelFetch(uState, at, 0).g, texelFetch(uState, at + ivec2(1, 0), 0).g, texelFetch(uState, at + ivec2(0, 1), 0).g, texelFetch(uState, at + ivec2(1), 0).g) * 255. / 256. * 6.28318; vec4 l = smoothstep(vec4(-.45), vec4(.45), -sin(d) * vdir.x - cos(d) * vdir.z); along = mix(mix(l.x, l.y, f.x), mix(l.z, l.w, f.x), f.y); }
+  float left = c.full > 0. ? c.h / c.full : 0., bloom = uBloom[int(c.own)];
   vec3 col, forest = mix(${glc('#5f6d38')}, ${glc('#808a48')}, n1 * .6 + n2 * .4);
   // Last year's leaves, thicker under the trees.
   float litter = smoothstep(.5, .75, vnoise(xz * 2.3) * .6 + n3 * .4); forest = mix(forest, mix(${glc('#8d6a3a')}, ${glc('#6b4e2e')}, n3), litter * .6);
+  forest *= .62 + .9 * blade;
   if (c.surf < .5) col = forest;
   else if (c.surf > 7.5) {
     vec3 dirt = mix(${glc('#a58b62')}, ${glc('#c4ab7e')}, n2 * .5 + n3 * .5); float wear = smoothstep(.62, .35, vnoise(xz * 1.7));
@@ -40,18 +61,22 @@ const GROUND = /* glsl */`
   } else {
     vec3 soil = mix(${glc('#5c5a2c')}, ${glc('#6f7a35')}, n2);
     bool green = c.surf > 1.5 && c.surf < 2.5; bool tee = c.surf > 2.5 && c.surf < 3.5; bool fringe = c.surf > 3.5 && c.surf < 4.5;
-    vec3 turf = green ? ${glc('#93b160')} : tee ? ${glc('#8aab59')} : fringe ? ${glc('#698547')} : ${glc('#7c9e4f')};
-    float stripe = green ? smoothstep(-.25, .25, along) * .34 - .17 : fringe ? 0. : smoothstep(-.3, .3, along) * .46 - .23;
-    turf *= 1. + stripe; turf *= .9 + .14 * n1 + .1 * n3;
+    vec3 turf = green ? ${glc('#9bae66')} : tee ? ${glc('#93a85f')} : fringe ? ${glc('#708349')} : ${glc('#869b54')};
+    float stripe = green ? along * .3 - .15 : fringe ? 0. : along * .44 - .22;
+    turf *= 1. + stripe; turf = mix(turf, turf * vec3(1.05, 1.02, .86), along * .6); turf *= .88 + .2 * vnoise(xz * .23) + .06 * n1;
+    turf *= mix(vec3(1.), mix(vec3(.4, .48, .36), vec3(1.62, 1.55, 1.42), smoothstep(.18, .7, blade)), (green ? .42 : tee ? .55 : .8) * detail);
     // A finished hole has been fed and watered, and looks it.
     turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), bloom);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
   }
+  col *= mix(vec3(1.), vec3(.4, .47, .5), shade * .8);
   // Mud at the water's edge.
   for (int i = 0; i < 2; i++) { float d = distance(xz, uPonds[i].xy) - uPonds[i].z * 1.3; if (d < 0.) { float wet = smoothstep(.2, -.05, vWorld.y + (n2 - .5) * .12); col = mix(col, mix(${glc('#5b4a30')}, ${glc('#7b6844')}, n3), wet * (c.surf > 5.5 && c.surf < 6.5 ? .35 : .8)); } }
   col += waveAt(xz) * vec3(.5, .42, .18);
-  diffuseColor.rgb = col;
+  // Beyond the reach of real shadows the trees still throw soft ones.
+  float thrown = 1. - .5 * smoothstep(.12, .6, shadeAt(xz + uSunDir.xz * 5.5)) * smoothstep(30., 44., eye);
+  diffuseColor.rgb = col * thrown * cloudAt(xz);
 `;
 
 /** One set of triangles per level of detail, with a skirt round the edge to hide the joins. */
@@ -69,7 +94,7 @@ function levels() {
 export function createTerrain(world) {
   const { rim, sets } = levels(), group = new THREE.Group(), chunks = [];
   const mat = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-    key: 'ground', vertexHead: 'varying vec3 vWorld;', fragmentHead: 'varying vec3 vWorld;',
+    key: 'ground', uniforms: { uBlades: { value: bladeTexture() } }, vertexHead: 'varying vec3 vWorld;', fragmentHead: 'varying vec3 vWorld; uniform sampler2D uBlades;',
     vertex: { begin_vertex: '#include <begin_vertex>\n vWorld = position;' }, fragment: { color_fragment: GROUND, normal_fragment_begin: 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;' },
   });
   for (let z = world.z0; z < world.z0 + world.h - 1; z += SIZE) for (let x = world.x0; x < world.x0 + world.w - 1; x += SIZE) {

@@ -49,7 +49,7 @@ function club(has) {
   const doors = [-1, 1].map((s) => { const q = group(mesh([part(box(0.76, 2.2, 0.1), done ? '#2f6b52' : '#6a6a52', { p: [-s * 0.38, 0, 0] }), part(box(0.5, 0.8, 0.12), done ? '#3d7f63' : '#5c5c46', { p: [-s * 0.38, 0.5, 0] }), part(ball(0.055), '#d8b24a', { p: [-s * 0.68, -0.05, 0.09] })])); q.position.set(s * 0.77, 1.4, front + 0.08); q.rotation.y = has('door') ? s * 1.9 : 0; g.add(q); return q; });
   if (!has('door')) g.add(mesh([part(box(0.9, 0.3, 0.04), '#f7f2e2', { p: [0, 1.9, front + 0.2], r: [0, 0, 0.06] })])); else g.add(mesh([part(box(1.5, 2.2, 0.06), LIT, { p: [0, 1.4, front + 0.02] }), part(box(1.9, 0.04, 1.2), '#c8402f', { p: [0, 0.32, front + 1.1] })]));
   const clock = clockFace(has('clock')); clock.position.set(0, h + 1.05, front + 0.1); g.add(clock);
-  const s = sign([['Fernhollow Golf Club', 1.05], [has('door') ? 'Open. Please wipe your feet' : 'Closed for a fortnight', 0.7]], { w: 3.6, h: 0.75, post: 0, tilt: has('paint') ? 0 : -0.05, size: 40 }); s.children[0].visible = false; s.position.set(0, ver ? 3.05 : 2.93, front + (ver ? 2.1 : 0.62)); s.scale.setScalar(0.8); g.add(s);
+  const s = sign([['Fernhollow Golf Club', 1.05], [has('door') ? 'Open. Please wipe your feet' : 'Closed for a fortnight', 0.7]], { w: 3.6, h: 0.75, post: 0, tilt: has('paint') ? 0 : -0.05, size: 40 }); s.children[0].visible = false; s.position.set(0, ver ? 3.05 : 2.76, front + (ver ? 2.1 : 0.62)); s.scale.setScalar(0.8); g.add(s);
   if (has('door')) g.add(bunting([-w / 2, h + 0.1, front + 2.0], [w / 2, h + 0.1, front + 2.0]));
   g.userData = { smoke: open ? [3.6, h + 3.3, -0.6] : null, clock: has('clock') ? clock.userData : null, doors }; return g;
 }

@@ -14,6 +14,7 @@ import { machine, cartView, RIDES } from './machines.js';
 import { bin, lanterns } from './folk.js';
 import { createCast } from './cast.js';
 import { createEffects } from './effects.js';
+import { createFinish } from './finish.js';
 import * as M from './models.js';
 import { S, WATER_Y, greenOf } from '../sim/hole.js';
 import { REPAIRS } from '../data/club.js';
@@ -23,15 +24,15 @@ import { money } from '../ui/format.js';
 
 const rand = (a = 1) => (Math.random() - 0.5) * 2 * a;
 export const QUALITY = {
-  low: { density: 8, scale: 0.85, shadow: 1024, reach: 46, woods: 150, leaf: 6 }, medium: { density: 13, scale: 1, shadow: 1536, reach: 72, woods: 230, leaf: 10 }, high: { density: 20, scale: 1.5, shadow: 2048, reach: 95, woods: 320, leaf: 15 },
+  low: { samples: 2, glow: false, density: 8, scale: 0.85, shadow: 1024, reach: 46, woods: 150, leaf: 6 }, medium: { samples: 4, glow: true, density: 14, scale: 1, shadow: 1536, reach: 72, woods: 230, leaf: 10 }, high: { samples: 4, glow: true, density: 20, scale: 1.5, shadow: 2048, reach: 95, woods: 320, leaf: 15 },
 };
 /** How far the front of each model stands behind the edge of its footprint. */
 const BACK = { club: -1.3 };
 
 export class View {
   constructor(canvas, quality = 'medium') {
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.NoToneMapping; this.finish = createFinish(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.08, 420); this.camera.rotation.order = 'YXZ';
     this.handCam = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
     this.quality = quality; this.dynamic = 1; this.shake = 0; this.t = 0; this.swing = 0; this.kick = 0; this.bob = 0; this.bite = 0;
@@ -51,15 +52,15 @@ export class View {
   clear() {
     if (!this.scene) return; this.scene.remove(this.particles.mesh); this.ground?.dispose(); for (const p of this.ponds) p.dispose();
     this.scene.traverse((o) => { o.geometry?.dispose?.(); o.dispose?.(); for (const m of [o.material].flat()) if (m && m !== M.propMaterial) { m.map?.dispose(); m.dispose(); } });
-    this.scene.background = null; this.skyRT?.dispose();
+    this.scene.background = this.scene.environment = this.hand.environment = null; this.skyRT?.dispose();
   }
   load(game) {
     this.clear();
     const { world } = game, look = this.look = LOOKS.morning, scene = this.scene = new THREE.Scene(), q = QUALITY[this.quality];
     this.game = game; this.world = world;
     const [az, el] = look.sun.map((d) => d * Math.PI / 180), dir = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    this.renderer.toneMappingExposure = look.exposure * 1.18;
-    this.skyRT = bakeSky(this.renderer, look, dir); scene.background = this.skyRT.texture; scene.fog = new THREE.Fog(look.fog, look.fogNear, look.fogFar);
+    this.exposure = look.exposure * 1.16;
+    this.skyRT = bakeSky(this.renderer, look, dir); scene.background = this.skyRT.texture; scene.environment = this.skyRT.texture; scene.environmentIntensity = 0.32; this.hand.environment = this.skyRT.texture; this.hand.environmentIntensity = 0.32; scene.fog = new THREE.Fog(look.fog, look.fogNear, look.fogFar);
     this.sun.color.set(look.sunColor); this.sun.intensity = look.sunPower; this.hemi.color.set(look.sky); this.hemi.groundColor.set(look.ground); this.hemi.intensity = look.ambient;
     const sc = this.sun.shadow; sc.mapSize.set(q.shadow, q.shadow); sc.map?.dispose(); sc.map = null; Object.assign(sc.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 170 }); sc.camera.updateProjectionMatrix(); sc.bias = -0.0006; sc.normalBias = 0.05;
     scene.add(this.sun, this.sun.target, this.hemi);
@@ -202,10 +203,11 @@ export class View {
     this.animateHeld(game, dt, using);
     const r = this.renderer; r.info.reset(); r.shadowMap.autoUpdate = false;
     for (const w of this.ponds) { w.step(dt, r, scene, C); }
-    r.clear();
+    this.finish.begin(r, q.samples, q.glow); r.clear();
     // Shadows cost a whole extra drawing of the course, so they take turns.
     const every = { low: 3, medium: 2, high: 1 }[this.quality]; if (cam.free || (this.tick = (this.tick ?? 0) + 1) % every === 0) r.shadowMap.needsUpdate = true; r.render(scene, camera);
     if (!cam.free && this.toolKey && !cam.noHands && !carting) { r.clearDepth(); r.render(this.hand, this.handCam); }
+    this.finish.end(r, camera, this.sunDir, this.sun.color, this.exposure);
   }
   smoke(o, at) { const e = o.localToWorld(new THREE.Vector3(...at)); this.particles.add(e.x, e.y, e.z, 0.25 + rand(0.1), 0.7, rand(0.15), { color: '#e8e6e0', size: 0.3, kind: 1, life: 3.4, gravity: -0.1, grow: 0.35, alpha: 0.4, drag: 0.2 }); }
 }

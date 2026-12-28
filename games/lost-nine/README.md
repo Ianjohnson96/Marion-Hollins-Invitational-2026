@@ -1,7 +1,8 @@
 # The Lost Nine
 
-A first-person chore game about giving a lost golf course back its nine holes. Mow, rake, cut, scoop and
-wash; empty the bag; spend it on the upgrade tree. It runs in a browser and is separate from the website in this repo.
+A first-person chore game about bringing a lost golf course back to life. One connected course: nine holes, a lawn
+with an old oak where upgrades grow, and five club buildings to repair. It runs in a browser and is separate from the
+website in this repo. The design is in [the connected course design](../../docs/superpowers/specs/2026-12-28-lost-nine-connected-course-design.md).
 
 ```bash
 npm install
@@ -12,13 +13,18 @@ npm run build     # finished game in dist/
 
 | Folder | What is in it |
 |---|---|
-| `src/data` | Holes, upgrade tree, letters. Most changes to the game are here. |
+| `src/data` | The course, upgrade tree, repairs, letters. Most changes to the game are here. |
 | `src/sim` | The rules. No drawing, no browser, so tests can run them. |
 | `src/render` | Everything you see in 3D |
 | `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, tree, menus, sound, controls |
 | `tests/bot.js` | The simulated player that checks pacing |
 
-**Adding a hole:** add an entry to `src/data/holes.js` and its letters, finishing note and five lost things to
-`src/data/letters.js`. The tests then check that everything on it can be reached and finished.
+**Adding a hole or a course:** a hole is an entry in `holes` in `src/data/course.js`, with a trail that leads to it, plus
+its letters, finishing note and five lost things in `src/data/letters.js`. A course is an entry in `COURSES` in the same
+file. Starting the next course carries over a small, permanent bump to speed and cash. The tests check that everything
+on a hole can be reached and finished.
+
+**How it is drawn:** `src/render/finish.js` is the last pass (glow, sunbeams, colour). `QUALITY` in `src/render/scene.js`
+holds the three picture settings; on Automatic the game steps down by itself if it runs slowly.
 
 Add `?debug` to the address for `window.lost`, used by browser checks. F3 shows the frame rate.

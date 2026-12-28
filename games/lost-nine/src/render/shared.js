@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LOOKS } from './looks.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/** Distance softens everything a little, and glows towards the sun. */
+const sunAt = (([az, el]) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return `vec3(${(Math.sin(a) * Math.cos(e)).toFixed(4)}, ${Math.sin(e).toFixed(4)}, ${(-Math.cos(a) * Math.cos(e)).toFixed(4)})`; })(LOOKS.morning.sun);
+export const HAZE = /* glsl */`vec4 hazeOf(vec3 to, vec3 fog, float near, float far) { float d = length(to), k = 1. - exp(-pow(max(d - near * .2, 0.) / (far * .62), 1.5)), s = max(dot(to / max(d, .01), ${sunAt}), 0.); return vec4(mix(fog * vec3(.86, .95, 1.06), vec3(1.25, 1.08, .8), pow(s, 5.) * .75), clamp(k, 0., .94)); }`;
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vFogTo;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogTo = mvPosition.xyz * mat3(viewMatrix);\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\n uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec3 vFogTo;\n ${HAZE}\n#endif`;
+THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n vec4 haze = hazeOf(vFogTo, fogColor, fogNear, fogFar); gl_FragColor.rgb = mix(gl_FragColor.rgb, haze.rgb, haze.a);\n#endif';
 
 /** A hex colour as a GLSL vec3 in the renderer's working space. */
 export const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -26,9 +35,14 @@ Cell cellAt(vec2 xz) {
 }
 /** Height of the land, and metres inside the open ground (negative in the woods). */
 vec2 landAt(vec2 xz) { return texture(uLand, (xz - uLandAt.xy + .5) / uLandAt.zw).rg; }
+/** How deep in the shade of trees and walls: 0 open, 1 dark. */
+float shadeAt(vec2 xz) { return 1. - texture(uLand, (xz - uLandAt.xy + .5) / uLandAt.zw).a; }
 int holeNear(vec2 xz) { return int(texelFetch(uLand, clamp(ivec2(floor(xz - uLandAt.xy + .5)), ivec2(0), ivec2(uLandAt.zw) - 1), 0).b + .5); }
 float waveAt(vec2 xz) { float d = distance(xz, uWave.xy) - uWave.z; return smoothstep(-5., 0., d) * smoothstep(1.2, 0., d); }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p);
+/** The shadows of clouds, crossing the course. */
+float cloudAt(vec2 xz) { return 1. - .3 * smoothstep(.5, .72, vnoise(xz * .017 + uTime * vec2(.011, .006)) * .75 + vnoise(xz * .05 - uTime * .012) * .25); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
 `;
@@ -73,7 +87,24 @@ export function rod(a, b, r, color, n = 8) {
   const m = A.add(B).multiplyScalar(0.5);
   return part(g, color, { p: [m.x, m.y, m.z] });
 }
-export const propMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
+/** Anything painted in one of these two colours is laid in blocks, with mortar between them. */
+export const STONE = '#aaa594', PALE = '#cbb893';
+/** Paint, wood and tin: a little grain, a little wear, and a cool edge where the sky catches it. */
+export const propMaterial = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }), {
+  key: 'props', vertexHead: 'varying vec3 vOwn, vFace;', fragmentHead: 'varying vec3 vOwn, vFace;', vertex: { begin_vertex: '#include <begin_vertex>\n vOwn = position; vFace = normal;' },
+  fragment: {
+    color_fragment: `#include <color_fragment>
+      vec2 g1 = vOwn.xy * vec2(3.1, 2.6) + vOwn.z * vec2(2.3, 3.7); float wear = vnoise(g1) * .6 + vnoise(g1 * 3.7) * .4, streak = vnoise(vec2(vOwn.x * 31. + vOwn.z * 27., vOwn.y * 3.1)), near = smoothstep(16., 3., length(vViewPosition));
+      if (min(distance(vColor.rgb, ${glc(STONE)}), distance(vColor.rgb, ${glc(PALE)})) < .003) {
+        vec3 fn = abs(vFace); vec2 q = fn.y > .7 ? vOwn.xz : fn.x > fn.z ? vOwn.zy : vOwn.xy; q = q * vec2(1.75, 3.1) + (vnoise(q * 5.) - .5) * .09; float row = floor(q.y); q.x += hash12(vec2(row, 3.)) * 5.; q.x *= .8 + .45 * hash12(vec2(row, 8.));
+        vec2 id = floor(q), f = fract(q), e = min(f, 1. - f) * vec2(.57, .32); float tone = hash12(id + 2.), gap = smoothstep(.012, .04, min(e.x, e.y));
+        diffuseColor.rgb *= mix(vec3(.5, .5, .47), (.8 + .4 * tone) * mix(vec3(1.06, 1., .9), vec3(.92, .97, 1.04), hash12(id + 7.)), gap) * (.94 + .12 * f.y); float lichen = smoothstep(.62, .8, vnoise(q * 1.3 + 5.)); diffuseColor.rgb = mix(diffuseColor.rgb, ${glc('#8f9455')}, lichen * .4);
+      }
+      diffuseColor.rgb *= .86 + .24 * wear + (streak - .5) * .16 * near; diffuseColor.rgb *= 1. / (1. + .55 * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * 1.1;`,
+    roughnessmap_fragment: 'float roughnessFactor = clamp(roughness + (wear - .5) * .35, .2, 1.);',
+    emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * rim * .5;',
+  },
+});
 export function mesh(parts, { shadow = true, material = propMaterial } = {}) {
   const m = new THREE.Mesh(mergeGeometries(parts), material);
   m.castShadow = shadow; m.receiveShadow = shadow;

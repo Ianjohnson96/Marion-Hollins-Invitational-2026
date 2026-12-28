@@ -18,7 +18,7 @@ export function bakeSky(renderer, look, sunDir) {
         float up = max(d.y, 0.);
         vec3 c = mix(hor, top, pow(smoothstep(0., .75, up), .62));
         float s = max(dot(d, sun), 0.);
-        c += sunCol * (pow(s, 9.) * .22 + pow(s, 90.) * .45);
+        c += sunCol * (pow(s, 7.) * .2 + pow(s, 60.) * .3) + vec3(1., .93, .8) * (pow(s, 500.) * .8 + pow(s, 2600.) * 2.5);
         if (d.y > .0) {
           vec3 q = vec3(d.xz / (d.y + .16) * 1.25, 2.); 
           float w = fbm(q * .9), e = fbm(q * 2.4 + w * 1.6);
@@ -27,7 +27,7 @@ export function bakeSky(renderer, look, sunDir) {
           vec3 cc = mix(mix(top, cloud, .55), cloud * 1.08 + sunCol * .12, smoothstep(-.12, .16, e - lit + .06));
           c = mix(c, cc, cov * smoothstep(.02, .2, d.y) * .92);
         }
-        c += sunCol * smoothstep(.9994, .9998, s) * 5.;
+        c += sunCol * smoothstep(.99955, .9998, s) * 9.;
         c = mix(fog, c, smoothstep(-.02, .14, d.y));
         gl_FragColor = vec4(c, 1.);
       }`,

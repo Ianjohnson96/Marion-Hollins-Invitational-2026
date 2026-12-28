@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WATER_Y } from '../sim/hole.js';
-import { GRID_GLSL, glc, gridUniforms } from './shared.js';
+import { GRID_GLSL, HAZE, glc, gridUniforms } from './shared.js';
 
 /**
  * A pond that reflects its own banks. The view from the middle of it is painted once, a side at a time,
@@ -13,7 +13,7 @@ export function createPond(hole, look) {
     transparent: true, depthWrite: false,
     uniforms: { ...gridUniforms, env: { value: rt.texture }, seen: { value: 0 }, mid: { value: new THREE.Vector4(x, WATER_Y, z, r + 8) }, top: { value: new THREE.Color(look.top) }, hor: { value: new THREE.Color(look.horizon) }, fogC: { value: new THREE.Color(look.fog) }, fogR: { value: new THREE.Vector2(look.fogNear, look.fogFar) }, ring: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 99)) } },
     vertexShader: 'varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: GRID_GLSL + /* glsl */`
+    fragmentShader: GRID_GLSL + HAZE + /* glsl */`
       varying vec3 vWorld; uniform samplerCube env; uniform float seen; uniform vec4 mid; uniform vec3 top, hor, fogC, ring[6]; uniform vec2 fogR;
       float swell(vec2 p) { return vnoise(p * .9 + vec2(uTime * .35, uTime * .12)) * .55 + vnoise(p * 2.3 - vec2(uTime * .3, uTime * .45)) * .28 + vnoise(p * 6.1 + vec2(-uTime * .5, uTime * .6)) * .1; }
       float weedAt(vec2 p) { vec2 q = p * 4. - .5, i = floor(q), f = smoothstep(0., 1., fract(q)); float s[4]; for (int k = 0; k < 4; k++) { Cell c = cellAt((i + vec2(k & 1, k >> 1) + .5) * .25); s[k] = c.kind > 4.5 && c.kind < 5.5 ? min(c.h * 5., 1.) : 0.; } return mix(mix(s[0], s[1], f.x), mix(s[2], s[3], f.x), f.y); }
@@ -36,7 +36,7 @@ export function createPond(hole, look) {
         vec3 scum = mix(${glc('#56722f')}, ${glc('#93a94a')}, n * .5 + m * .5); scum = mix(scum, ${glc('#3f5a2c')}, smoothstep(.5, .9, l) * .6); scum *= .5 + .62 * max(uSunDir.y, .35); scum += back * fr * .25; scum *= 1. - .3 * smoothstep(.55, .42, w);
         col = mix(col, scum, k); a = max(a, k);
         col += waveAt(xz) * vec3(.4, .35, .15);
-        col = mix(col, fogC, smoothstep(fogR.x, fogR.y, dist)); gl_FragColor = vec4(col, a);
+        vec4 haze = hazeOf(vWorld - cameraPosition, fogC, fogR.x, fogR.y); col = mix(col, haze.rgb, haze.a); gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
