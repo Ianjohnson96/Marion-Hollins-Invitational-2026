@@ -41,7 +41,7 @@ export function stepMends(game, dt, input) {
     if (!best && h.jobs.turf && !h.jobs.turf.done && h.def.bare.some(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 1.5 && h.workNear([K.BARE], p.x, p.z, p.yaw))) best = { h, turf: true };
   }
   if (!best) return; game.mend = best; const { o, h } = best;
-  if (best.turf) { if (!work) return; game.rolling = true; game.worked(); layTurf(game, ...game.ahead(1.15), p.yaw, s.turf); return; }
+  if (best.turf) { if (!work) return; game.rolling = true; game.worked(); if (!layTurf(game, ...game.ahead(1.15), p.yaw, s.turf)) { const q = h.workNear([K.BARE], p.x, p.z, p.yaw); if (q && Math.hypot(q[0] - p.x, q[1] - p.z) < 1.7) layTurf(game, ...q, p.yaw, s.turf); } return; }
   best.need = !best.pile && MENDS[o.type].wood && !game.arms && !s.belt; if (best.pile || best.need || !work) return;
   game.mending = o; game.worked(); if (mendOn(game, h, o, dt * s.mend) && MENDS[o.type].wood) game.arms = 0;
   if ((game.knock = (game.knock ?? 0) - dt) <= 0) { game.knock = 0.34; game.events.push({ type: o.type === 'sprinkler' ? 'wrench' : o.type === 'cup' ? 'twist' : 'knock', x: o.x, z: o.z, mend: true }); }

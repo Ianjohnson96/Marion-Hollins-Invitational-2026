@@ -14,6 +14,7 @@ import { createMechanic } from './mechanic.js';
 import { blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
+import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
 
 export { toolsOwned, leafModes } from './tools.js';
 const HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
@@ -28,7 +29,7 @@ export function createGame(data = null) {
     bag: { units: 0, value: 0, ...(data?.bag ?? {}) }, combo: { level: 0, idle: 9 },
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
-    seen: data?.seen ?? {}, ended: data?.ended ?? false,
+    /** levels of the biscuit tin from courses before this one */ legacy: data?.legacy ?? 0, seen: data?.seen ?? {}, ended: data?.ended ?? false,
     time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), paths: 0,
     player: { x: sx, z: sz, vx: 0, vz: 0, yaw: data?.yaw ?? 0.95, tool: 1, leafMode: 0, mowYaw: data?.yaw ?? 0.95, load: 0, working: false, speed: 0, cart: 0 },
     /** Gerald and his cart. The bins on each hole are always there; Gerald is the one that comes to you. */
@@ -39,7 +40,7 @@ export function createGame(data = null) {
     get leaves() { return this.hole.leaves; },
     logOf(n) { return (this.log[n] ??= { finished: false, finds: [], letters: 0 }); },
     get rec() { return this.logOf(this.at); },
-    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials); this.count(); },
+    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials, this.legacy); this.count(); },
     count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; this.paths = this.course.legs.filter((d) => this.logOf(d.id).finished).length; },
     /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
@@ -48,7 +49,7 @@ export function createGame(data = null) {
     /** What work is worth on a hole. The lawn keeps up with the rest of the course. */
     payOf(h) { return h.def.pay * (h.def.grounds ? LAWN ** this.done : 1); },
     rate(h) { return this.payOf(h) * this.stats.price * this.stats.income; },
-    leafValue(h) { return h.def.leafPay * this.rate(h); },
+    leafValue(h) { return h.def.leafPay * this.rate(h) * this.stats.leafPay; },
     /** Holes a circle might touch. */
     near(x, z, r) { return this.holes.filter((h) => x > h.x0 - r && z > h.z0 - r && x < h.x0 + h.W / 4 + r && z < h.z0 + h.H / 4 + r); },
     /** Underfoot. A mended bridge keeps your feet dry. */
@@ -108,7 +109,7 @@ export function createGame(data = null) {
     /** Where the tool locker stands beside a tee. */
     locker(def) { const c = Math.cos(def.turn), s = Math.sin(def.turn); return [def.tee[0] - 3.6 * c + 1.5 * s, def.tee[1] + 3.6 * s + 1.5 * c]; },
     /** The mowers standing in the yard: every one you own, except the one you are using. */
-    parked() { const s = this.stats, now = s.ride ? s.ride + 1 : s.engine ? 1 : 0, out = []; for (let i = 0; i <= now; i++) if (i < now || (this.player.tool !== 1 || this.player.cart > 0.5)) out.push(i); return out; },
+    parked() { const s = this.stats, now = s.cutter < ON_WHEELS ? -1 : s.ride ? s.ride + 1 : s.engine ? 1 : 0, out = []; for (let i = 0; i <= now; i++) if (i < now || (this.player.tool !== 1 || this.player.cart > 0.5 || byHand(this))) out.push(i); return out; },
 
     // ---- Building work
     /** The next job on a building, or null when it is finished. */
@@ -191,8 +192,9 @@ export function createGame(data = null) {
     move(dt, input) {
       const p = this.player, s = this.stats, w = this.world, wet = this.surfaceAt(p.x, p.z) === S.WATER;
       const carting = s.cart > 0 && input.sprint && !input.using && !wet; p.cart += ((carting ? 1 : 0) - p.cart) * (1 - Math.exp(-9 * dt));
-      const riding = p.tool === 1 && s.ride > 0 && !carting; let speed = s.walk;
+      const hand = p.tool === 1 && byHand(this), riding = p.tool === 1 && s.ride > 0 && !carting && !hand; let speed = s.walk;
       if (carting) speed = CART[s.cart] + s.walk * 0.4 + (this.hole.def.path && this.rec.finished && this.hole.inside(p.x, p.z) ? 3.5 + s.lane : 0); // Smooth going on a path you have cleared
+      else if (hand && input.using) speed *= CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)].walk;
       else if (p.tool === 1 && input.using) speed *= s.mowSpeed * lerp(1, s.drag, p.load);
       else if (riding) speed *= Math.max(1.35, s.mowSpeed) * (input.sprint ? 1.4 : 1);
       else if (input.sprint) speed *= 1.5;
@@ -239,7 +241,7 @@ export function createGame(data = null) {
     },
 
     ahead(d) { const p = this.player; return [p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d]; },
-    deck() { const p = this.player, d = DECK[this.stats.ride]; return [p.x - Math.sin(p.mowYaw) * d, p.z - Math.cos(p.mowYaw) * d]; },
+    deck() { const p = this.player, d = byHand(this) ? 1.2 : DECK[this.stats.ride]; return [p.x - Math.sin(p.mowYaw) * d, p.z - Math.cos(p.mowYaw) * d]; },
     damage(o, n) { damage(this, o, n); },
 
     /** Lost things are picked up by walking over them. */

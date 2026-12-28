@@ -16,7 +16,7 @@ const rich = () => { const g = createGame(); for (const d of g.course.holes) g.l
 const type = (g, t) => g.events.filter((e) => e.type === t);
 
 it('mowing fills the bag, a full bag stops the mower, and a bin pays', () => {
-  const g = createGame(); go(g, 8, { z: 1, yaw: 0.9, using: true, tool: 1 }); expect(g.bag.units).toBeGreaterThan(3); expect(g.cash).toBe(0);
+  const g = createGame(); g.owned.mower = 1; g.refresh(); g.stats.bag = 40; go(g, 8, { z: 1, yaw: 0.9, using: true, tool: 1 }); expect(g.bag.units).toBeGreaterThan(3); expect(g.cash).toBe(0);
   g.bag.units = g.stats.bag; const p = g.hole.overall(); go(g, 3, { z: 1, using: true, tool: 1 }); expect(g.hole.overall()).toBe(p); expect(type(g, 'moan')).toHaveLength(1);
   put(g, g.bin.x, g.bin.z + 1.5); go(g, 0.2); expect(g.bag.units).toBe(0); expect(g.cash).toBeGreaterThan(0);
 });
@@ -26,7 +26,7 @@ it('lets you walk from any hole to any other, and never out of the woods or into
 it('changes the scorecard as you walk from one hole to the next, with no loading', () => { const g = createGame(); expect(g.at).toBe(g.course.lawn); on(g, 1); expect(g.at).toBe(1); on(g, 2); expect(g.at).toBe(2); expect(type(g, 'enter').map((e) => e.n)).toEqual([1, 2]); });
 it('keeps every hole as you left it', () => { const g = createGame(), h = g.holes[3]; h.clearRect([K.WEED, K.TALL], ...h.def.spine[1].slice(0, 2), 0, 4, 4, 9, 1); const p = h.overall(); expect(p).toBeGreaterThan(0); on(g, 1); on(g, 4); expect(g.hole.overall()).toBe(p); });
 it('needs a strong enough mower, and says so', () => { const g = createGame(), h = on(g, 3); go(g, 2, { z: 1, using: true, tool: 1 }); expect(h.progress('weeds')).toBe(0); expect(type(g, 'tough')[0]).toMatchObject({ need: 2 }); g.owned.engine = 1; g.refresh(); go(g, 3, { z: 1, yaw: 2, using: true, tool: 1 }); expect(h.progress('weeds')).toBeGreaterThan(0); });
-it('hands over tools as they are bought', () => { const g = createGame(); expect(toolsOwned(g)).toEqual([1, 2]); go(g, 1, { tool: 7, using: true }); expect(type(g, 'swing')).toHaveLength(0); expect(toolsOwned(rich())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); });
+it('hands over tools as they are bought', () => { const g = createGame(); expect(toolsOwned(g)).toEqual([1, 2, 3]); go(g, 1, { tool: 7, using: true }); expect(type(g, 'swing')).toHaveLength(0); expect(toolsOwned(rich())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); });
 it('a long pause or odd input does no harm', () => { const g = createGame(); g.step(30, { yaw: 0, z: 50, x: -50, using: true, tool: 1 }); expect(Number.isFinite(g.player.x + g.player.z + g.cash)).toBe(true); expect(g.player.speed).toBeLessThan(12); });
 it('sells each kind of upgrade at its own station, then everything at tees, then anywhere', () => {
   const g = createGame(); for (const limb in g.course.stations) { put(g, ...g.counter(limb)); expect(g.station()).toBe(limb); expect(g.shopAt(limb).d).toBe(0); go(g, 0.1); expect(g.action).toMatchObject({ id: 'shop', limb }); g.events.length = 0; g.step(0.05, { yaw: 0, interact: true }); expect(type(g, 'openshop')[0].limb).toBe(limb); }
@@ -39,7 +39,7 @@ it('lets you reach every station on foot, and parks machines where they pin nobo
 });
 it('has Grubb walk to where you are, talk about what you buy, and never stand in your way', () => {
   const g = createGame(); g.cash = 1e6; put(g, ...g.counter('leaves')); go(g, 14); const [x, z] = g.counter('leaves'); expect(Math.hypot(g.grubb.x - x, g.grubb.z - z)).toBeLessThan(3.5);
-  buy(g, 'blade'); expect(g.grubb.say).toMatch(/hammer/); expect(g.grubb.sayFor).toBeGreaterThan(2); for (let i = 0; i < 40; i++) { put(g, g.grubb.x + 0.2, g.grubb.z); go(g, 0.3); expect(Math.hypot(g.grubb.x - g.player.x, g.grubb.z - g.player.z)).toBeGreaterThan(0.5); for (const b of g.world.boxes) expect(Math.abs(g.grubb.x - b.x) < b.hw - 0.2 && Math.abs(g.grubb.z - b.z) < b.hd - 0.2).toBe(false); }
+  g.owned.mower = 1; g.refresh(); buy(g, 'blade'); expect(g.grubb.say).toMatch(/hammer/); expect(g.grubb.sayFor).toBeGreaterThan(2); for (let i = 0; i < 40; i++) { put(g, g.grubb.x + 0.2, g.grubb.z); go(g, 0.3); expect(Math.hypot(g.grubb.x - g.player.x, g.grubb.z - g.player.z)).toBeGreaterThan(0.5); for (const b of g.world.boxes) expect(Math.abs(g.grubb.x - b.x) < b.hw - 0.2 && Math.abs(g.grubb.z - b.z) < b.hd - 0.2).toBe(false); }
 });
 it('building work costs money once, takes work, and changes something', () => {
   const g = createGame(); put(g, ...frontOf(g.course.buildings.barn)); go(g, 0.1); expect(g.action).toMatchObject({ id: 'repair', ok: false }); g.step(0.05, { yaw: 0, interact: true }); expect(g.sites).toEqual({});
@@ -64,7 +64,7 @@ it('Gerald never pins the player, wherever he parks', () => {
   for (const [dx, dz] of [[0.8, 0.6], [0, -1.2], [-1, 0.1], [0.01, 1.1]]) { put(g, sx, sz); Object.assign(g.trailer, { x: sx + dx, z: sz + dz, moving: false }); const yaw = Math.atan2(-dx, -dz); let far = 0; for (let i = 0; i < 100; i++) { g.step(0.05, { yaw, z: 1 }); far = Math.max(far, Math.hypot(g.player.x - sx, g.player.z - sz)); } expect(far).toBeGreaterThan(3); }
 });
 it('finds and letters pay once', () => { const g = createGame(); put(g, ...g.course.holes[0].finds[0]); go(g, 0.2); const c = g.cash; expect(c).toBeGreaterThan(0); go(g, 0.5); expect(g.cash).toBe(c); expect(g.logOf(1).finds).toEqual([0]); });
-it('points at the bag once the next upgrade is sitting in it', () => { const g = createGame(); g.cash = 0; go(g, 70); expect(g.bagWorth).toBe(false); g.bag.units = 3; g.bag.value = 500; go(g, 2); expect(g.bagWorth).toBe(true); g.cash = 500; go(g, 2); expect(g.bagWorth).toBe(false); });
+it('points at the bag once the next upgrade is sitting in it', () => { const g = createGame(); g.cash = 0; go(g, 70); expect(g.bagWorth).toBe(false); g.bag.units = 1; g.bag.value = 500; go(g, 2); expect(g.bagWorth).toBe(true); g.cash = 500; go(g, 2); expect(g.bagWorth).toBe(false); });
 it('pays for bunkers on the spot as well as in the bag', () => {
   const g = createGame(); g.owned.loppers = g.owned.sandrake = 1; g.refresh(); const [x, z] = g.course.holes[1].bunkers[0]; put(g, x, z + 1.35); g.events.length = 0; go(g, 3, { yaw: 0, tool: 4, using: true });
   expect(type(g, 'cash').some((e) => e.why === 'skill')).toBe(true); expect(g.bag.value).toBeGreaterThan(0);
@@ -100,7 +100,7 @@ describe('cart paths and percentages', () => {
     finish(g, 1); expect(g.percent(1)).toBe(100); expect(g.total()).toBeGreaterThan(0); expect(g.total()).toBeLessThan(12); for (const d of g.course.areas) if (d.id > 1) finish(g, d.id); expect(g.total()).toBe(100);
   });
   it('mows clear with the first mower, pays, and counts as a path, not a hole', () => {
-    const g = createGame(); open(g, 1); expect(type(g, 'legdone')).toHaveLength(1); expect(g.paths).toBe(1); expect(g.done).toBe(0); expect(type(g, 'holedone')).toHaveLength(0);
+    const g = createGame(); g.owned.mower = 1; g.refresh(); open(g, 1); expect(type(g, 'legdone')).toHaveLength(1); expect(g.paths).toBe(1); expect(g.done).toBe(0); expect(type(g, 'holedone')).toHaveLength(0);
     const p = g.course.legs[1]; put(g, ...p.line[4]); go(g, 0.1); expect(g.at).toBe(p.id); go(g, 4, { z: 1, using: true, tool: 1, yaw: Math.atan2(p.line[4][0] - p.line[9][0], p.line[4][1] - p.line[9][1]) }); expect(g.percent(p.id)).toBeGreaterThan(0);
   });
   it('earns nothing until the hire stand is open, then more for more path, and most for a loop', () => {

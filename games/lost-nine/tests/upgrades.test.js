@@ -20,11 +20,11 @@ it('is well formed', () => {
 it('can be bought in full, and every rank changes something unless it is only for show', () => {
   const g = free(); let ranks = 0; const stat = () => JSON.stringify(deriveStats(g.owned, g.built));
   for (let pass = 0; pass < 14; pass++) for (const n of NODES) while (nodeState(g, n) === 'ready') { const before = stat(); expect(buy(g, n.id)).toBe(true); ranks++; if (!n.cosmetic) expect(stat(), `${n.id} did nothing`).not.toBe(before); }
-  expect(ranks).toBeGreaterThan(180); for (const n of NODES) expect(nodeState(g, n), n.id).toBe('full');
+  expect(ranks).toBeGreaterThan(340); for (const n of NODES) expect(nodeState(g, n), n.id).toBe('full');
 });
 it('refuses what you cannot afford, cannot reach or already have', () => {
   const g = createGame(); g.cash = 0; expect(buy(g, 'blade')).toBe(false); g.cash = 1e9; expect(buy(g, 'nothing')).toBe(false); expect(buy(g, 'deck')).toBe(false);
-  while (buy(g, 'blade')); expect(g.owned.blade).toBe(byId.get('blade').ranks); const c = g.cash; expect(buy(g, 'blade')).toBe(false); expect(g.cash).toBe(c);
+  g.owned.mower = 1; g.refresh(); while (buy(g, 'blade')); expect(g.owned.blade).toBe(byId.get('blade').ranks); const c = g.cash; expect(buy(g, 'blade')).toBe(false); expect(g.cash).toBe(c);
   Object.assign(g.owned, { grease: 1, engine: 1, throttle: 1 }); g.refresh(); expect(nodeState(g, byId.get('ride'))).toBe('gated'); g.logOf(1).finished = g.logOf(2).finished = true; g.refresh(); expect(buy(g, 'ride')).toBe(true); expect(g.stats.grade).toBe(3);
 });
 it('has a mower for every kind of growth and a tool for every job', () => { const s = deriveStats(Object.fromEntries(NODES.map((n) => [n.id, n.ranks]))); expect(s.grade).toBeGreaterThanOrEqual(Math.max(...COURSES[0].holes.map((h) => h.tough))); for (const t of [3, 4, 5, 6, 7, 8]) expect(NODES.some((n) => n.tool === t), `tool ${t}`).toBe(true); });
@@ -42,7 +42,7 @@ it('lets each station carry one special of two, swapped freely, and each does so
     expect(seen.size, limb).toBe(3); expect(fitSpecial(g, limb, 'nothing')).toBe(false);
   }
 });
-it('opens a special at the right level', () => { const g = free(); g.owned.blade = 2; g.owned.deck = 3; g.owned.grease = 2; expect(specialOpen(g, 'mowing')).toBe(false); g.owned.stripes = 1; expect(specialOpen(g, 'mowing')).toBe(true); expect(specialOpen(g, 'leaves')).toBe(false); });
+it('opens a special at the right level', () => { const g = free(); g.owned.blade = 2; g.owned.deck = 5; g.owned.grease = 2; expect(specialOpen(g, 'mowing')).toBe(false); g.owned.stripes = 1; expect(specialOpen(g, 'mowing')).toBe(true); expect(specialOpen(g, 'leaves')).toBe(false); });
 
 it('gives every kind of upgrade a station, which does itself up as you spend', () => {
   expect(Object.keys(STATIONS).sort()).toEqual(Object.keys(LIMBS).sort()); expect(Object.keys(STALLS).sort()).toEqual(Object.keys(LIMBS).sort());

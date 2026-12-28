@@ -1,7 +1,7 @@
 import { HIRE_SAYS } from '../data/letters.js';
 import { turn } from './rng.js';
 
-const FARE = 9, LOOP = 6, R = Math.random;
+const FARE = 6, LOOP = 4, R = Math.random;
 
 /**
  * Hire carts. They leave the buggy stand and drive every leg of cart path you have restored, as far as it joins up,

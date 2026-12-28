@@ -6,6 +6,7 @@ import { REPAIRS } from '../src/data/club.js';
 import { frontOf } from '../src/data/course.js';
 import { buy, cost, fitSpecial, nodeState } from '../src/sim/upgrades.js';
 import { SPECIALS } from '../src/data/specials.js';
+import { byHand } from '../src/data/ladders.js';
 import { turn } from '../src/sim/rng.js';
 import { reachOf, readyForFlag, undone } from '../src/sim/mends.js';
 
@@ -20,18 +21,18 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
   const go = (tx, tz, dt, stop = 0.4) => {
     const p = game.player, d = Math.hypot(tx - p.x, tz - p.z), [ax, az] = game.world.around(p.x, p.z, tx, tz), want = Math.atan2(p.x - ax, p.z - az), diff = Math.abs(turn(0, want - yaw, 1));
     yaw = turn(yaw, want, Math.min(1, 3.2 * dt / Math.max(diff, 1e-3)));
-    return { d, z: d > stop ? (diff > 1.2 ? 0.25 : 1) : 0 };
+    return { d, diff, z: d > stop ? (diff > 1.2 ? 0.25 : 1) : 0 };
   };
-  let jam = 0, jx = 0, jz = 0;
+  let crossing = false, jam = 0, jx = 0, jz = 0;
   /** Follow the paths to somewhere far, then walk straight. */
   const travel = (x, z, dt, near) => {
     const p = game.player, d = Math.hypot(x - p.x, z - p.z); let q = [x, z];
     if (d > 24) {
       if (!pathTo || Math.hypot(pathTo[0] - x, pathTo[1] - z) > 6 || !path?.length) { path = game.world.route(p.x, p.z, x, z); pathTo = [x, z]; }
-      while (path.length > 1 && Math.hypot(path[0][0] - p.x, path[0][1] - p.z) < 2.5) path.shift(); q = path[0];
+      while (path.length > 1 && Math.hypot(path[0][0] - p.x, path[0][1] - p.z) < 4) path.shift(); q = path[0];
     } else path = null;
     const m = go(q[0], q[1], dt, path?.length > 1 ? 0.2 : near); jam += dt; if (Math.hypot(p.x - jx, p.z - jz) > 1) { jam = 0; jx = p.x; jz = p.z; }
-    const i = { z: m.z, x: jam > 2 ? Math.sin(jam * 1.5) : 0, yaw, sprint: true, tool: 1 }; if (jam > 9) { jam = 0; path = null; } return [i, d];
+    const i = { z: m.z, x: jam > 2 ? Math.sin(jam * 1.5) : 0, yaw, sprint: m.diff < 0.7, tool: 1 }; if (jam > 9) { jam = 0; path = null; } return [i, d];
   };
   // Mow in lanes up and down the hole, as people do.
   function planLanes() {
@@ -62,15 +63,15 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
     return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes', 'turf', 'sprinklers', 'repairs', 'flag'].find((id) => list.includes(id)) ?? null;
   }
   const choose = () => {
-    if (buys.length < 6) return LAWN; // The first few upgrades are earned on the lawn, beside the yard
-    if (here === LAWN && !game.done && buys.length < 60) here = 0;
+    if (byHand(game) && todo(game.holes[LAWN - 1]).length) return LAWN; // With scissors you stay by the yard, where the bins and the counters are
+    if (here === LAWN && !game.done && !game.stats.engine) here = 0;
     if (todo(game.holes[here - 1] ?? game.hole).length && here) return here;
     // After each hole it clears the next stretch of path or two, once cart hire is open
     const leg = LEGS.find((d) => todo(game.holes[d.id - 1]).length); if (leg && game.built.hire && game.paths < game.done + (game.done > 2 ? 2 : 1)) return leg.id;
     return plan.find((n) => todo(game.holes[n - 1]).length) ?? leg?.id ?? 0;
   };
   const shopping = () => {
-    const g = game, price = (n) => cost(n, g.owned[n.id] ?? 0) * (n.big ? 0.4 : 1);
+    const g = game, price = (n) => cost(n, g.owned[n.id] ?? 0) * (n.big ? 0.3 : 1);
     // Cheapest first, but a new machine that is nearly affordable is worth saving for.
     const list = NODES.filter((n) => !n.cosmetic && nodeState(g, n, Infinity) === 'ready').sort((a, b) => price(a) - price(b)); return list.find((n) => nodeState(g, n) === 'ready' && !(list[0].big && cost(list[0], g.owned[list[0].id] ?? 0) < g.cash * 1.6 && n !== list[0]));
   };
@@ -100,33 +101,34 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
         g.step(dt, travel(...g.course.start, dt, 1)[0]); return; }
       const h = g.holes[here - 1];
       if (g.at === here) arrived = true;
-      if (h.edge(p.x, p.z) < -10) arrived = false;
+      if (h.edge(p.x, p.z) < -10 && !crossing) arrived = false; crossing = false;
       if (g.at !== here && !arrived) { const q = near(h); if (h.def.path && Math.hypot(q[0] - p.x, q[1] - p.z) <= 4) arrived = true; else { g.step(dt, travel(...q, dt, 1)[0]); return; } }
       if (hold <= 0 || !job || !can(h, job)) { job = pick(h); hold = 14; target = null; }
       if (!job) { here = 0; g.step(dt, { yaw }); return; }
       let input = { x: 0, z: 0, yaw, using: false, tool: p.tool };
       const reach = (kinds, tool, near) => {
-        const lead = { 1: DECK[s.ride], 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool], c = target ? h.idx(...target) : -1;
+        const hand = tool === 1 && byHand(g), mow = tool === 1 && !hand, lead = { 1: hand ? 1.2 : DECK[s.ride], 4: s.sander > 1 ? 1.35 : 1.1, 6: s.washer > 1 ? 1.9 : 1.4, 3: 1.25, 5: 1.7 }[tool], c = target ? h.idx(...target) : -1;
         if (!target || !h.stage[c]) { const from = tool === 1 ? g.deck() : g.ahead(lead); target = h.nearestWork(kinds, from[0], from[1], (i, j) => (skip.get(`${i},${j}`) > g.time ? 500 : 0)); stuck = 0; best = 1e9; }
         stuck += dt; if (!target) { hold = 0; return; }
         const m = go(target[0], target[1], dt, near); if (m.d < best - 0.3) { best = m.d; stuck = 0; } // A long walk is not the same as being stuck
-        input = { ...input, tool, z: m.z, yaw, using: tool === 1 ? true : m.d < near + 1.3 };
-        if (m.d < lead - 0.25) input.z = -0.8; else if (tool !== 1) input.z = m.d > lead + 0.15 ? 1 : 0;
-        if (tool === 6 || tool === 5) input.aim = m.d;
-        if (stuck > 5) { input.x = Math.sin(stuck * 2); input.z = stuck % 3 < 1.5 ? 1 : -1; }
-        if (stuck > 14) { skip.set(`${Math.floor((target[0] - h.x0) / 2)},${Math.floor((target[1] - h.z0) / 2)}`, g.time + 60); target = null; }
+        input = { ...input, tool, z: m.z, yaw, using: mow ? true : m.d < near + 1.3 };
+        if (m.d < lead - 0.25) input.z = -0.8; else if (!mow) input.z = m.d > lead + 0.15 ? 1 : 0;
+        if (tool === 6 || tool === 5 || hand) input.aim = m.d;
+        if (stuck > (hand ? 2 : 5)) { input.x = Math.sin(stuck * 2); input.z = stuck % 3 < 1.5 ? 1 : -1; }
+        if (stuck > (hand ? 5 : 14)) { skip.set(`${Math.floor((target[0] - h.x0) / 2)},${Math.floor((target[1] - h.z0) / 2)}`, g.time + 60); target = null; }
       };
-      if (job === 'weeds' || job === 'growth') {
-        if (laneHole !== here || !lanes.length) planLanes();
+      if ((job === 'weeds' || job === 'growth') && byHand(g)) reach(MOW, 1, 0.9);
+      else if (job === 'weeds' || job === 'growth') {
+        crossing = true; if (laneHole !== here || !lanes.length) planLanes();
         const d = g.deck(); while (lane < lanes.length && (Math.hypot(lanes[lane][0] - d[0], lanes[lane][1] - d[1]) < 0.9 || !messNear(...lanes[lane]))) { lane++; stuck = 0; }
-        if (lane >= lanes.length) { if (h.progress(job) < 0.86) { planLanes(); stuck = 0; } reach(MOW, 1, 0.3); } else {
+        if (lane >= lanes.length) { if (h.progress(job) < 0.86 && !h.def.path) { planLanes(); stuck = 0; } reach(MOW, 1, 0.3); } else {
           if (Math.hypot(lanes[lane][0] - p.x, lanes[lane][1] - p.z) > (h.def.path ? 14 : 45)) { g.step(dt, travel(...lanes[lane], dt, 1)[0]); return; }
           stuck += dt; const m = go(lanes[lane][0], lanes[lane][1], dt, 0.2); input = { ...input, tool: 1, z: m.z, yaw, using: true }; if (stuck > 6) { lane++; stuck = 0; }
         }
       } else if (job === 'leaves') {
         const L = h.leaves; let b = -1, bd = 1e9;
         for (let i = 0; i < L.n; i++) if (L.state[i] === 0 || (L.state[i] === 1 && leafModes(s)[p.leafMode] !== 'blower')) { const d = (L.x[i] - p.x) ** 2 + (L.z[i] - p.z) ** 2; if (d < bd) { bd = d; b = i; } }
-        if (b < 0) hold = 0; else { const m = go(L.x[b], L.z[b], dt, 0.3); if (s.vac) p.leafMode = 1; stuck += dt; input = { ...input, tool: 2, x: stuck % 9 > 8 ? 1 : 0, z: m.z, yaw, using: m.d < 5 }; }
+        if (b < 0) hold = 0; else { const m = go(L.x[b], L.z[b], dt, 0.3); if (s.vac) p.leafMode = 1; stuck += dt; input = { ...input, tool: 2, x: stuck % 9 > 8 ? 1 : 0, z: m.z, yaw, using: m.d < 5, aim: m.d }; if (!s.blower && s.leafer < 2) { input.z = m.d > 1.1 ? 1 : 0; input.x = 0; } }
       } else if (job === 'turf') {
         const q = h.nearestWork([K.BARE], p.x, p.z); if (!q) hold = 0; else { const m = go(q[0], q[1], dt, 0.6); input = { ...input, z: m.d < 1.6 ? 0.5 : m.z, yaw, holding: m.d < 3 }; }
       } else if (JOBS[job].mends) {

@@ -1,4 +1,4 @@
-import { K } from './hole.js';
+import { K, OBJECTS } from './hole.js';
 import { MOW, damage } from './tools.js';
 import { layTurf, mendOn, reachOf, undone } from './mends.js';
 import { makeRng, turn } from './rng.js';
@@ -85,9 +85,9 @@ export function stepHelpers(game, dt) {
     }
   }
   for (const g of H.gophers) {
-    const jobs = (h) => h.objects.some((o) => o.hp > 0 && o.type !== 'log'); g.chew = Math.max(0, (g.chew ?? 0) - dt);
+    const jobs = (h) => h.objects.some((o) => o.hp > 0 && OBJECTS[o.type].tool === 'hammer'); g.chew = Math.max(0, (g.chew ?? 0) - dt);
     if (!post(g, jobs)) { if (g.idle) lounge(game, g, dt); continue; }
-    if (!g.goal || g.goal.hp <= 0) { let bd = 1e9; g.goal = null; for (const o of g.hole.objects) if (o.hp > 0 && o.type !== 'log') { const d = (o.x - g.x) ** 2 + (o.z - g.z) ** 2; if (d < bd) { bd = d; g.goal = o; } } }
+    if (!g.goal || g.goal.hp <= 0) { let bd = 1e9; g.goal = null; for (const o of g.hole.objects) if (o.hp > 0 && OBJECTS[o.type].tool === 'hammer') { const d = (o.x - g.x) ** 2 + (o.z - g.z) ** 2; if (d < bd) { bd = d; g.goal = o; } } }
     if (!g.goal) continue;
     g.tx = g.goal.x; g.tz = g.goal.z;
     if (Math.hypot(g.tx - g.x, g.tz - g.z) > g.goal.r + 0.4) drive(g, 4.5 * s.staff, dt); else if (g.chew <= 0) { g.chew = 0.6 / s.staff; damage(game, g.goal, 2, 'staff'); }

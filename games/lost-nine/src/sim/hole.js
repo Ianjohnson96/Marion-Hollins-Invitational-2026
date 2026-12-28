@@ -1,11 +1,13 @@
 import { makeRng, noise2, clamp, lerp, smooth } from './rng.js';
 
 export const CELL = 0.25;
+/** The share of the short grass on each sheet that has stayed short. Nobody has been here since 1987. */
+const THICK = 0.7;
 const TAU = Math.PI * 2;
 
 /** What can be lying on a cell. */
 export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7, /** scorched ground that wants turf */ BARE: 8 };
-export const STAGES = [0, 1, 2, 4, 2, 1, 3, 2, 1];
+export const STAGES = [0, 1, 3, 4, 2, 1, 3, 2, 1];
 /** Bag space taken by one cell, for one stage cleared. */
 export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03, 0.05];
 /** Surfaces. */
@@ -21,7 +23,7 @@ export const JOBS = {
   paths: { name: 'Paths', kinds: [K.DIRT], weight: 2 },
   growth: { name: 'Overgrowth', lawn: 'The yard', kinds: [K.MOSS], weight: 5 },
   holes: { name: 'Potholes', types: ['pothole'], weight: 1.5 },
-  logs: { name: 'Fallen trees', types: ['log'], weight: 1 },
+  logs: { name: 'Bushes and trees', types: ['bush', 'sapling', 'log'], weight: 2 },
   junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
   sprinklers: { name: 'Sprinklers', mends: ['sprinkler'], weight: 1 },
@@ -33,7 +35,8 @@ export const JOBS = {
 export const doneAt = (id) => (id === 'leaves' ? 0.86 : JOBS[id].mends ? 0.999 : 0.95);
 
 export const OBJECTS = {
-  log: { hp: 14, r: 1.2, pay: 9, solid: true, tool: 'cut' },
+  /** bulk: how much of the bag it fills */ bush: { hp: 5, r: 0.6, pay: 4, solid: true, tool: 'cut', bulk: 0.8 }, sapling: { hp: 8, r: 0.35, pay: 6, solid: true, tool: 'cut', bulk: 1 },
+  log: { hp: 14, r: 1.2, pay: 9, solid: true, tool: 'cut', bulk: 1.2 },
   fridge: { hp: 7, r: 0.6, pay: 9, solid: true, tool: 'hammer' },
   tyres: { hp: 4, r: 0.6, pay: 5, solid: true, tool: 'hammer' },
   trolley: { hp: 5, r: 0.6, pay: 7, solid: true, tool: 'hammer' },
@@ -154,7 +157,7 @@ function layoutOf(def) {
     }
   }
   sample.sort((a, b) => a - b);
-  const cutoff = sample[Math.floor(sample.length * (1 - def.tall))] ?? 9, facing = Math.round((((def.turn / TAU) % 1) + 1) % 1 * 256);
+  const cutoff = sample[Math.floor(sample.length * (1 - def.tall) * THICK)] ?? 9, facing = Math.round((((def.turn / TAU) % 1) + 1) % 1 * 256);
   const blockTotal = new Uint16Array((W / 8) * (H / 8));
   for (let c = 0; c < n; c++) {
     if (!kind[c]) continue;
@@ -220,7 +223,6 @@ export function createHole(def, saved = null) {
     heightOf(c) {
       const k = kind[c], s = stage[c];
       if (!s) return 0;
-      if (k === K.TALL && s === 1) return base[c] * 0.3;
       return base[c] * (s / full[c]);
     },
 
@@ -302,7 +304,7 @@ export function createHole(def, saved = null) {
       const bi = Math.floor((x - x0) / 2), bj = Math.floor((z - z0) / 2), fx = -Math.sin(yaw), fz = -Math.cos(yaw); let best = null, bd = 9;
       for (let j = Math.max(0, bj - 1); j <= Math.min(this.bh - 1, bj + 1); j++) for (let i = Math.max(0, bi - 1); i <= Math.min(this.bw - 1, bi + 1); i++) {
         if (!this.blocks[j * this.bw + i]) continue;
-        for (let q = (i + j) & 1; q < 64; q += 3) {
+        for (let q = 0; q < 64; q++) {
           const ci = i * 8 + (q & 7), cj = j * 8 + (q >> 3), c = cj * W + ci; if (!stage[c] || !kinds.includes(kind[c])) continue;
           const px = x0 + (ci + 0.5) * CELL, pz = z0 + (cj + 0.5) * CELL, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 0.01, v = d * (1.8 - (dx * fx + dz * fz) / d);
           if (v < bd) { bd = v; best = [px, pz]; }

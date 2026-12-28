@@ -2,24 +2,24 @@
  * Specials: the one thing in the yard you cannot have all of. Once a station has enough levels fitted, Grubb will build
  * one of two for it. Swapping costs nothing, but it has to be done at the station (or by whatever way you can buy there).
  */
-export const SPECIAL_AT = 8;
+export const SPECIAL_AT = 10;
 
 /** Two for every station. fx works on the finished stats, after every upgrade and repair. */
 export const SPECIALS = {
   mowing: [
-    { id: 'hare', name: 'The hare', icon: 'gauge', joke: 'It has places to be. All of them are grass.', text: 'All your mowers drive 20% faster', fx: (s) => { s.mowSpeed *= 1.2; } },
-    { id: 'ruler', name: 'The ruler', icon: 'stripes', joke: 'Other lines have been told about these lines.', text: 'Straight mowing pays 30% more', fx: (s) => { s.straight += 0.3; } },
+    { id: 'hare', name: 'The hare', icon: 'gauge', joke: 'It has places to be. All of them are grass.', text: 'Hand cutters and mowers all go 20% faster', fx: (s) => { s.mowSpeed *= 1.2; s.handRate *= 1.2; } },
+    { id: 'ruler', name: 'The ruler', icon: 'stripes', joke: 'Other lines have been told about these lines.', text: 'Straight mowing pays 30% more, and hand cuts are 10% wider', fx: (s) => { s.straight += 0.3; s.handWide *= 1.1; } },
   ],
   leaves: [
-    { id: 'gale', name: 'A stiff breeze', icon: 'cone', joke: 'Hold on to your hat. Then hold on to his.', text: 'Rake, blower and vacuum reach 25% further', fx: (s) => { s.rakeReach *= 1.25; s.blowReach *= 1.25; s.vacReach *= 1.25; } },
+    { id: 'gale', name: 'A stiff breeze', icon: 'cone', joke: 'Hold on to your hat. Then hold on to his.', text: 'Rake, blower and vacuum reach 25% further', fx: (s) => { s.grab *= 1.25; s.rakeReach *= 1.25; s.blowReach *= 1.25; s.vacReach *= 1.25; } },
     { id: 'goalie', name: 'A keen goalkeeper', icon: 'goal', joke: 'Dives for leaves that were already going in.', text: 'Bin nets catch from 2 m further and pay 40% more', fx: (s) => { s.netReach += 2; s.netPay *= 1.4; } },
   ],
   clearing: [
-    { id: 'heavy', name: 'Heavy hands', icon: 'hammer', joke: 'Has never once closed a door quietly.', text: 'Hammer hits 50% harder, snips and blasts reach 20% further', fx: (s) => { s.hammer *= 1.5; s.snipReach *= 1.2; s.sawReach *= 1.2; s.blast *= 1.2; } },
+    { id: 'heavy', name: 'Heavy hands', icon: 'hammer', joke: 'Has never once closed a door quietly.', text: 'Hammer hits 50% harder, snips and blasts reach 20% further', fx: (s) => { s.hammer *= 1.5; s.snipReach *= 1.2; s.blast *= 1.2; } },
     { id: 'light', name: 'Light fingers', icon: 'eye', joke: 'Found your keys. You had not lost them yet.', text: 'Lost things pay double and glitter from 6 m further', fx: (s) => { s.findPay *= 2; s.findRange += 6; } },
   ],
   hauling: [
-    { id: 'deep', name: 'Deep pockets', icon: 'bag', joke: 'There is a smaller bag in there. It is also full.', text: 'Your bag holds 60% more', fx: (s) => { s.bag = Math.round(s.bag * 1.6); } },
+    { id: 'deep', name: 'Deep pockets', icon: 'bag', joke: 'There is a smaller bag in there. It is also full.', text: 'Your bag holds 60% more', fx: (s) => { s.bag *= 1.6; } },
     { id: 'vintage', name: 'A good vintage', icon: 'flask', joke: 'Notes of oak, blackberry, and glove.', text: 'All compost sells for 12% more', fx: (s) => { s.price *= 1.12; } },
   ],
   staff: [

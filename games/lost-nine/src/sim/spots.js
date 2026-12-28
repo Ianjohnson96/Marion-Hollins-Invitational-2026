@@ -44,3 +44,19 @@ export function spotsFor(def, broken) {
   }
   mends.push(['cup', gx, gz, 0, null, 0]); return { mends, bare };
 }
+
+/** Bushes and young trees that have come up where nobody was looking, in clumps, a few on every hole. */
+export function plantBushes(def) {
+  const rng = makeRng(def.seed * 13 + 5), out = [], sp = def.spine, want = def.bushes ?? (def.grounds ? 9 : 12 + Math.round(sp.length * 1.2)), [gx, gz, gr] = greenOf(def), yard = def.yard;
+  const clear = (x, z) => edgeDistance(def, x, z) > 0.9 && !(def.pond && pondEdge(def.pond, x, z, def.seed) > -1.2) && !(def.bunkers ?? []).some((b) => blobEdge(b, x, z, def.seed + 21, 0) > -0.8) && !(def.brambles ?? []).some((b) => blobEdge(b, x, z, def.seed + 41, 0) > -0.2)
+    && (def.grounds ? Math.hypot(x, z - 10) > 9 : Math.hypot(x - gx, z - gz) > gr - 1.2 && Math.hypot(x - def.tee[0], z - def.tee[1]) > 5.5) && Math.hypot(x - def.trailer[0], z - def.trailer[1]) > 3 && Math.hypot(x - def.mark[0], z - def.mark[1]) > (def.foot || 1) + 1.2
+    && !(yard && Math.abs(x - yard.x) < yard.hw + 1.5 && Math.abs(z - yard.z) < yard.hd + 1.5) && !(def.footprints ?? []).some(([a, b, w, d]) => Math.abs(x - a) < w + 1.6 && Math.abs(z - b) < d + 1.6)
+    && ![...(def.objects ?? []), ...out].some((o) => Math.hypot(o[1] - x, o[2] - z) < 1.7) && !(def.mends ?? []).some((q) => Math.hypot(q[1] - x, q[2] - z) < 2.8 + (q[5] ?? 0) / 2 || (q[4] && Math.hypot(q[4][0] - x, q[4][1] - z) < 1.8)) && !(def.bare ?? []).some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + 1)
+    && !(def.finds ?? []).some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.3) && !(def.plazas ?? []).some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + 0.8) && !(def.paths ?? []).some((path) => path.some((q, i) => i && segDist(x, z, ...path[i - 1], ...q)[0] < def.pathWidth + 0.8));
+  for (let k = 0; k < 2600 && out.length < want; k++) {
+    const i = Math.floor(rng() * (sp.length - 1)), t = rng(), a = sp[i], b = sp[i + 1], r = (a[2] + (b[2] - a[2]) * t) * (def.grounds ? Math.sqrt(rng()) : 0.35 + rng() * 0.6), w = rng() * 6.283, last = out.at(-1), clump = last && rng() < 0.55;
+    const x = clump ? last[1] + (rng() - 0.5) * 6 : a[0] + (b[0] - a[0]) * t + Math.cos(w) * r, z = clump ? last[2] + (rng() - 0.5) * 6 : a[1] + (b[1] - a[1]) * t + Math.sin(w) * r;
+    if (clear(x, z)) out.push([rng() < 0.32 ? 'sapling' : 'bush', x, z, rng() * 6.283]);
+  }
+  return out;
+}

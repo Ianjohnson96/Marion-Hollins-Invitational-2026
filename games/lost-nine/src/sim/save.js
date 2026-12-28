@@ -1,6 +1,7 @@
 /** Saves are JSON. Grids are run-length packed so a whole course stays small. */
-export const VERSION = 3;
-export const KEY = 'lost-nine.save', BROKEN = 'lost-nine.save.broken';
+export const VERSION = 4;
+/** The game that began with a mower kept its save under the old key. It is left alone, in case anybody wants it back. */
+export const OLD_KEY = 'lost-nine.save', KEY = 'lost-nine.scissors', BROKEN = 'lost-nine.scissors.broken';
 
 const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
 const fromB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
@@ -37,16 +38,14 @@ export function serialize(game) {
     const n = h.def.id, { grid: _g, leaves: _l, ...rest } = game.logOf(n), g = memo[n] = grid(h, rest, memo[n]);
     log[n] = { ...rest, jobsDone: Object.keys(h.jobs).filter((id) => h.jobs[id].done), ...(g.grid ? { grid: g.grid } : {}), ...(g.leaves ? { leaves: g.leaves } : {}) };
   }
-  const { cash, owned, built, specials, sites, at, bag, totals, seen, ended, courses, player: p } = game;
-  return JSON.stringify({ v: VERSION, cash, owned, built, specials, sites, at, bag, totals, seen, ended, courses, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
+  const { cash, owned, built, specials, sites, at, bag, totals, seen, ended, courses, legacy, job, player: p } = game;
+  return JSON.stringify({ v: VERSION, cash, owned, built, specials, sites, at, bag, totals, seen, ended, courses, legacy, job, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
 }
 
 export function restore(text) {
   const d = JSON.parse(text);
-  if (!d || typeof d !== 'object' || !(d.v >= 1)) throw new Error('not a save');
-  if (d.v < 3) throw new Error('old');
-  if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
-  d.specials ??= d.grafts; // What they were called when the upgrades hung on an oak
+  if (!d || typeof d !== 'object' || !(d.v >= 4)) throw new Error('not a save');
+    if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
   for (const n in d.log) {
     const r = d.log[n]; if (!r.grid) continue;
     const dir = unpack(r.grid.dir);
@@ -59,11 +58,10 @@ export function restore(text) {
 /** @returns {{data:any, notice:string|null}} */
 export function loadFrom(storage) {
   let text = null;
-  try { text = storage.getItem(KEY); } catch { return { data: null, notice: 'This browser is not letting the game save. You can play, but progress will not be kept.' }; }
-  if (!text) return { data: null, notice: null };
-  try { return { data: restore(text), notice: null }; } catch (e) {
+  let old = false; try { text = storage.getItem(KEY); old = !!storage.getItem(OLD_KEY); } catch { return { data: null, notice: 'This browser is not letting the game save. You can play, but progress will not be kept.' }; }
+  if (!text) return { data: null, notice: old ? 'Everybody starts again, with a pair of scissors. Your old game has been kept aside.' : null };
+  try { return { data: restore(text), notice: null }; } catch {
     try { storage.setItem(BROKEN, text); storage.removeItem(KEY); } catch { /* nothing more to try */ }
-    if (/** @type {Error} */ (e).message === 'old') return { data: null, notice: 'There are eighteen holes now, laid out afresh, so this is a new start. Your old game has been kept aside.' };
     return { data: null, notice: 'Your saved game could not be read, so this is a new one. The old file has been kept aside.' };
   }
 }

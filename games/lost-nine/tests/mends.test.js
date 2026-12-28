@@ -53,3 +53,12 @@ it('Nigel mends things and lays turf without being asked, but leaves the cup to 
 it('swinging round with planks catches whoever is behind you, and does no harm', () => {
   const g = createGame(); g.arms = 1; g.player.x = g.grubb.x + 1; g.player.z = g.grubb.z + 1; const cash = g.cash; for (let i = 0; i < 20; i++) g.step(0.05, { yaw: i * 0.4 }); expect(type(g, 'thwack')).toHaveLength(1); expect(g.grubb.say).toBeTruthy(); expect(g.cash).toBe(cash); expect(g.arms).toBe(1);
 });
+it('can see every last scrap of bare ground, wherever it is', () => {
+  const g = createGame(), h = g.holes[4], left = []; for (let c = 0; c < h.kind.length; c++) if (h.kind[c] === K.BARE) left.push(c);
+  for (const c of left.slice(0, 40)) { for (const k of left) h.stage[k] = k === c ? 1 : 0; h.recount(); const x = h.x0 + (c % h.W + 0.5) / 4, z = h.z0 + (Math.floor(c / h.W) + 0.5) / 4; expect(h.workNear([K.BARE], x, z + 1, 0), String(c)).not.toBeNull(); }
+});
+it('lays turf on a scrap right at your feet, not only an arm\'s length ahead', () => {
+  const g = createGame(), h = g.holes[4], [bx, bz, br] = h.def.bare[0], at = (c) => [h.x0 + (c % h.W + 0.5) / 4, h.z0 + (Math.floor(c / h.W) + 0.5) / 4]; let keep = -1;
+  for (let c = 0; c < h.kind.length; c++) if (h.kind[c] === K.BARE) { const [x, z] = at(c); if (Math.hypot(x - bx, z - bz) > br + 2) continue; if (keep < 0 && Math.hypot(x - bx, z - bz) < 0.4) keep = c; else h.stage[c] = 0; }
+  h.recount(); const [x, z] = at(keep); Object.assign(g.player, { x: x + 0.3, z }); g.step(0.05, { yaw: 0, holding: true }); g.step(0.05, { yaw: 0, holding: true }); expect(h.jobs.turf.done).toBe(false); expect(h.stage[keep]).toBe(0);
+});

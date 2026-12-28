@@ -1,23 +1,28 @@
 import { NODES, BASE, LIMBS } from '../data/upgrades.js';
 import { ALL_REPAIRS } from '../data/club.js';
 import { SPECIALS, SPECIAL_AT } from '../data/specials.js';
+import { COMBOS } from '../data/combos.js';
 
 export const byId = new Map(NODES.map((n) => [n.id, n]));
 
 /** Price of the next rank when `rank` are owned. */
 export const cost = (node, rank) => Math.round(node.cost * (node.growth ?? 1) ** rank);
 
-/** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one. */
-export function deriveStats(owned, built = {}, courses = 0, specials = {}) {
+/** The pairs you own both halves of. */
+export const combosOf = (owned) => COMBOS.filter((c) => c.of.every(([id, r]) => (owned[id] ?? 0) >= r));
+
+/** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one, `legacy` what was put in the tin on them. */
+export function deriveStats(owned, built = {}, courses = 0, specials = {}, legacy = 0) {
   const s = { ...BASE };
   for (const n of NODES) if (owned[n.id]) n.fx(s, owned[n.id]);
   for (const r of ALL_REPAIRS) if (built[r.id]) r.fx(s);
+  for (const c of combosOf(owned)) c.fx(s);
   s.kevins += s.kevins ? s.interns + s.factory : 0;
   s.goats += s.goats ? s.interns : 0;
   s.drones += s.drones ? s.interns : 0;
   for (const limb in SPECIALS) SPECIALS[limb].find((g) => g.id === specials[limb])?.fx(s);
   // Each course already restored makes the next one a little quicker.
-  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25;
+  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.02;
   return s;
 }
 
@@ -47,9 +52,10 @@ export function nextPrice(game) {
 export function buy(game, id) {
   const node = byId.get(id);
   if (!node || nodeState(game, node) !== 'ready') return false;
-  const r = game.owned[id] ?? 0, price = cost(node, r);
+  const r = game.owned[id] ?? 0, price = cost(node, r), had = combosOf(game.owned).length;
   game.cash -= price; game.owned[id] = r + 1; game.refresh();
   game.events.push({ type: 'buy', id, limb: node.limb, rank: r + 1, price, big: !!node.big && !r }); game.grubb?.sold(node, node.limb);
+  const now = combosOf(game.owned); if (now.length > had) game.events.push({ type: 'combo', combo: now.find((c) => c.of.some(([q, k]) => q === id && k === r + 1)) });
   return true;
 }
 

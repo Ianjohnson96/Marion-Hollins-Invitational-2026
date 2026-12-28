@@ -10,7 +10,7 @@ test('the day goes round, changes smoothly and never jumps in or out of rain', (
   expect([...seen].sort()).toEqual([...PARTS].sort()); expect(was.day).toBeGreaterThan(5); expect(wet).toBeGreaterThan(300); expect(wet).toBeLessThan(9000 * 0.15); expect(bows).toBeGreaterThan(100);
 });
 
-const patch = () => { const g = createGame(); const h = g.hole; h.objects.length = 0; for (let i = 0; i < h.kind.length; i++) if (h.surface[i] && h.surface[i] !== 6) { h.kind[i] = K.WEED; h.stage[i] = 1; } g.shows.next = g.gags.next = 1e9; g.stats.bag = 1e9; g.stats.cutPower = 9; return g; };
+const patch = () => { const g = createGame(); const h = g.hole; h.objects.length = 0; for (let i = 0; i < h.kind.length; i++) if (h.surface[i] && h.surface[i] !== 6) { h.kind[i] = K.WEED; h.stage[i] = 1; } g.shows.next = g.gags.next = 1e9; g.stats.bag = 1e9; g.stats.cutPower = 9; g.stats.cutter = 4; return g; };
 const drive = (g, seconds, yaw) => { const out = []; for (let t = 0; t < seconds; t += 1 / 30) { g.step(1 / 30, { x: 0, z: 1, yaw: typeof yaw === 'function' ? yaw(t) : yaw, using: true }); out.push(...g.events.splice(0)); } return out.filter((e) => e.type === 'stripe'); };
 
 test('straight unbroken mowing makes clean stripes that count up and pay a little more', () => {

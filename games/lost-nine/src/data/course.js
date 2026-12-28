@@ -1,7 +1,7 @@
 import { HOLES } from './holes.js';
 import { edgeDistance, segDist } from '../sim/hole.js';
 import { layPaths } from '../sim/paths.js';
-import { spotsFor } from '../sim/spots.js';
+import { plantBushes, spotsFor } from '../sim/spots.js';
 import { BROKEN } from './mends.js';
 
 /**
@@ -94,8 +94,8 @@ function tidy(def) {
   for (const q of def.finds) pull(q, 0, 1, 0.9); for (const q of def.objects ?? []) pull(q, 1, 2, 1.2); pull(def.trailer, 0, 1, 1.5);
   return def;
 }
-const holes = HOLES.map((h) => tidy(place(h, PLACES[h.id - 1]))).map((d) => ({ ...d, ...spotsFor(d, BROKEN[d.id] ?? {}) }));
-tidy(GROUNDS);
+const holes = HOLES.map((h) => tidy(place(h, PLACES[h.id - 1]))).map((d) => { const q = { ...d, ...spotsFor(d, BROKEN[d.id] ?? {}) }; return { ...q, objects: [...(q.objects ?? []), ...plantBushes(q)] }; });
+tidy(GROUNDS); GROUNDS.objects.push(...plantBushes(GROUNDS));
 
 const fernhollow = { id: 'fernhollow', name: 'Fernhollow', holes, areas: [...holes, GROUNDS], lawn: LAWN, hub: HUB, yard: YARD, stations: STATIONS, bays: BAYS, buildings: BUILDINGS, start: [3, 11.5], seed: 5, /** legs of the cart paths, one a hole */ legs: /** @type {any[]} */ ([]), loops: [[1, 9], [10, 18]] };
 layPaths(fernhollow);

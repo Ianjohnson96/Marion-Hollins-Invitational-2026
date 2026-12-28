@@ -1,18 +1,19 @@
 import { K, OBJECTS, JOBS, S } from './hole.js';
 import { clamp, lerp } from './rng.js';
+import { CHOPPERS, CUTTERS, LEAFERS, ON_WHEELS, byHand } from '../data/ladders.js';
 
 export const TOOLS = { mower: 1, leaves: 2, cutters: 3, sand: 4, net: 5, washer: 6, hammer: 7, dynamite: 8 };
 export const MOW = [K.WEED, K.TALL, K.MOSS];
-const EVERYTHING = [1, 2, 3, 4, 5, 6, 7], MOW_MORE = [...MOW, K.BRAMBLE], COIN_PAY = 3.5;
+const BRAMBLES = [K.BRAMBLE], EVERYTHING = [1, 2, 3, 4, 5, 6, 7], MOW_MORE = [...MOW, K.BRAMBLE], COIN_PAY = 3.5;
 /** Slow jobs also pay on the spot, or the income dries up the moment the grass is done. */
 const SKILLED = { bramble: 2, sand: 1.5, pond: 0.4 };
 
 /** Which tools a player holds. They are bought in the yard. */
 export function toolsOwned({ stats: s }) {
-  return [1, 2, s.cutters && 3, s.sander && 4, s.net && 5, s.washer && 6, s.smasher && 7, s.dynamite && 8].filter(Boolean);
+  return [1, 2, 3, s.sander && 4, s.net && 5, s.washer && 6, s.smasher && 7, s.dynamite && 8].filter(Boolean);
 }
 export function leafModes(stats) {
-  const list = [stats.blower ? 'blower' : 'rake'];
+  const list = [stats.blower ? 'blower' : LEAFERS[stats.leafer].key ?? LEAFERS[stats.leafer].id];
   if (stats.vac) list.push('vac');
   return list;
 }
@@ -31,6 +32,37 @@ function clear(game, x, z, r, run, extra = 1) {
   return out;
 }
 
+/** If you miss, your eye is drawn to the nearest thing standing. @returns {number[]} somewhere worth aiming, or where you already were */
+function aimAt(game, kinds, x, z, r, reach) {
+  const p = game.player; let best = null, bd = reach;
+  for (const h of game.near(x, z, reach)) {
+    const i0 = Math.max(0, Math.floor((x - reach - h.x0) * 4)), i1 = Math.min(h.W - 1, Math.floor((x + reach - h.x0) * 4)), j0 = Math.max(0, Math.floor((z - reach - h.z0) * 4)), j1 = Math.min(h.H - 1, Math.floor((z + reach - h.z0) * 4));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const c = j * h.W + i; if (!h.stage[c] || !kinds.includes(h.kind[c])) continue; const cx = h.x0 + (i + 0.5) / 4, cz = h.z0 + (j + 0.5) / 4, d = Math.hypot(cx - x, cz - z);
+      if (d < r * 0.6) return [x, z]; if (d < bd && Math.hypot(cx - p.x, cz - p.z) < reach + 1.4) { bd = d; best = [cx, cz]; }
+    }
+  }
+  return best ?? [x, z];
+}
+/** Can this grass be cut at all with what you have? Tells you once in a while if not. */
+function tooTough(game, h, x, z) {
+  const c = h.idx(x, z); if (c < 0 || !h.stage[c] || !MOW.includes(h.kind[c])) return 0;
+  const now = game.time; if (now - (game.lastBlunt ?? -9) > 5) { game.lastBlunt = now; game.events.push({ type: 'tough', need: h.def.tough }); } return h.def.tough;
+}
+const GILT_PAY = 20;
+
+/** Tool 1 before there is a mower: scissors, shears, scythe, string. One bite at a time, wherever you look. */
+function cutByHand(game, dt) {
+  const p = game.player, s = game.stats, gold = s.cutter >= ON_WHEELS, T = CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)], Q = gold ? CUTTERS[0] : T; p.load = 0;
+  if (game.bagFull()) { game.complain(); return; }
+  if (Q.rate) { if (game.stroke > 0) return; game.stroke = 1 / (Q.rate * s.handRate * s.rate); }
+  const r = (gold ? 0.6 : Q.r) * s.handWide, far = s.arm + (Q.long ?? 0) * 0.4; let [x, z] = game.ahead(clamp(p.aim || far, 0.7, far)); if (Q.rate && !Q.long) [x, z] = aimAt(game, MOW, x, z, r, 1);
+  const q = clear(game, x, z, r, (h) => (h.def.tough > s.grade ? (tooTough(game, h, x, z), null) : Q.long ? h.clearRect(MOW, x, z, p.yaw, r * 2, Q.long, Q.deep, game.time, 0.2) : h.clearCircle(MOW, x, z, r, Q.deep, game.time, Q.rate ? 0 : 0.3)), gold ? GILT_PAY : 1);
+  game.events.push({ type: 'cut', x, z, n: q.cells, tall: q.tall, kind: q.kind, hand: gold ? 'gilt' : Q.id, r }); if (!q.cells) return;
+  game.worked(); game.totals.cells += q.cells; game.toBag(q.units * (q.kind === K.MOSS ? 0.3 : 1), q.value);
+  if (s.coins && Math.random() < s.coins * q.cells) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
+}
+
 /** Metres of straight cutting that make one clean stripe, and how much of it is paid again for each stripe in a row. */
 export const STRIPE = 9, STRIPE_PAY = 0.03, STRIPE_MAX = 6, STRIPE_REST = 7;
 
@@ -45,38 +77,37 @@ function stripe(game, r, x, z) {
 export function useTool(game, dt) {
   const p = game.player, s = game.stats, now = game.time;
   const skilled = (r, extra, x, z) => { game.toBag(r.units, r.value); game.earnCash(r.value * extra, 'skill', x, z); game.worked(); game.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: r.kind }); };
-  if (p.tool === 1) {
+  if (p.tool === 1 && byHand(game)) cutByHand(game, dt);
+  else if (p.tool === 1) {
     if (game.bagFull()) { p.load = 0; game.complain(); return; }
     const [x, z] = game.deck(), len = s.ride > 2 ? 1.6 : s.ride ? 1.1 : 0.6; let blunt = 0;
     const neat = s.straight && game.straight > 1.2 ? 1 + s.straight : 1;
     const r = clear(game, x, z, s.cutWidth, (h) => {
-      if (h.def.tough > s.grade) { const c = h.idx(x, z); if (c >= 0 && h.stage[c] && MOW.includes(h.kind[c])) blunt = h.def.tough; return null; }
+      if (h.def.tough > s.grade) { blunt = tooTough(game, h, x, z); return null; }
       return h.clearRect(s.swallow ? MOW_MORE : MOW, x, z, p.mowYaw, s.cutWidth, len, s.swallow ? 3 : s.cutPower, now);
     }, neat);
     p.load = lerp(p.load, r.touched ? clamp(r.tall / r.touched + r.cells / r.touched, 0, 1) : blunt ? 1 : 0, 1 - Math.exp(-7 * dt));
-    if (blunt && !r.cells) { game.blunt = blunt; if (now - (game.lastBlunt ?? -9) > 5) { game.lastBlunt = now; game.events.push({ type: 'tough', need: blunt }); } }
     if (s.swallow) swallow(game, x, z);
     stripe(game, r, x, z); if (!r.cells) return;
     game.worked(); game.totals.cells += r.cells; game.toBag(r.units * s.mulch * (r.kind === K.MOSS ? 0.3 : 1), r.value); // Moss squashes flat, and there is no bin on a path
     game.events.push({ type: 'cut', x, z, n: r.cells, tall: r.tall, kind: r.kind, neat: neat > 1 });
     if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
   } else if (p.tool === 2) useLeaves(game, dt);
-  else if (p.tool === 3 && s.cutters) {
-    const [x, z] = game.ahead(1.25), saw = s.chainsaw;
-    if (!saw && game.stroke > 0) return;
-    if (!saw) game.stroke = 0.42 / s.rate;
-    const R = saw ? s.sawReach + 0.25 : s.snipReach; let did = false;
+  else if (p.tool === 3) {
+    const T = CHOPPERS[s.chop], saw = !T.rate, R = T.r * s.snipReach; if (!saw && game.stroke > 0) return;
+    if (!saw) game.stroke = 1 / (T.rate * s.rate);
+    let [x, z] = game.ahead(1.25), did = false;
     if (game.bagFull()) game.complain();
     else {
-      const r = clear(game, x, z, R, (h) => h.clearCircle([K.BRAMBLE], x, z, R, saw ? 3 : [0, 1, 1, 3][s.snipPower], now));
+      [x, z] = aimAt(game, BRAMBLES, x, z, R, 0.8); const r = clear(game, x, z, R, (h) => h.clearCircle(BRAMBLES, x, z, R, T.deep + s.snipPower, now));
       if (r.cells) { did = true; skilled(r, SKILLED.bramble, x, z); }
+      const o = hitObject(game, 'cut', x, z, Math.max(0.6, R), T.hit * s.chopHit * (saw ? dt * s.rate : 1)); if (o) { did = true; if (o.hp > 0) game.events.push({ type: 'chop', x: o.x, z: o.z, what: o.type }); }
     }
-    const o = hitObject(game, 'cut', x, z, saw ? s.sawReach : s.snipReach, saw ? 6 * dt * s.rate : 1 + s.snipPower * 0.9);
-    if (did || o) game.worked();
-    game.events.push({ type: saw ? 'saw' : 'snip', hit: did || o, x, z });
+    if (did) game.worked();
+    game.events.push({ type: saw ? 'saw' : 'snip', hit: did, x, z, by: T.id });
   } else if (p.tool === 4 && s.sander) {
     if (game.bagFull()) { game.complain(); return; }
-    const [x, z] = game.ahead(1.35), r = clear(game, x, z, s.sandWidth, (h) => h.clearRect([K.SAND], x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, now, 0.5));
+    const [x, z] = game.ahead(s.sander > 1 ? 1.35 : 1.1), r = clear(game, x, z, s.sandWidth, (h) => h.clearRect([K.SAND], x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, now, 0.5));
     p.load = 0;
     if (r.cells) skilled(r, SKILLED.sand, x, z);
   } else if (p.tool === 5 && s.net) {
@@ -87,13 +118,13 @@ export function useTool(game, dt) {
     if (r.cells) { game.worked(); game.toBag(r.units, r.value); game.earnCash(r.value * SKILLED.pond, 'skill', x, z); }
     game.events.push({ type: 'scoop', x, z, n: r.cells, wet: game.surfaceAt(x, z) === S.WATER });
   } else if (p.tool === 6 && s.washer) {
-    const [x, z] = game.ahead(p.aim ? clamp(p.aim, 1, 4.8) : 1.9), r = clear(game, x, z, s.washWidth, (h) => h.clearRect([K.DIRT, K.MOSS], x, z, p.yaw, s.washWidth, 0.7, s.washPower, now, 0.13));
+    const far = [0, 1.7, 2, 3.4, 4.8][s.washer], [x, z] = game.ahead(clamp(p.aim || 1.9, 0.9, far)), r = clear(game, x, z, s.washWidth, (h) => h.clearRect([K.DIRT, K.MOSS], x, z, p.yaw, s.washWidth, s.washer > 1 ? 0.7 : 0.35, s.washPower, now, 0.13));
     if (r.cells) { game.worked(); game.earnCash(r.value, 'wash', x, z); }
-    game.events.push({ type: 'spray', x, z, n: r.cells });
+    game.events.push({ type: s.washer > 2 ? 'spray' : 'scrub', x, z, n: r.cells, dt });
   } else if (p.tool === 7 && s.smasher) {
     if (game.stroke > 0) return;
     game.stroke = 1 / (s.hammerRate * s.rate);
-    const [x, z] = game.ahead(1.1); let hit = game.shows.bonk(x, z, s.hammerReach + 0.6, s.hammer) || hitObject(game, 'hammer', x, z, s.hammerReach, s.hammer);
+    const [x, z] = game.ahead(1.1); let hit = !!(game.shows.bonk(x, z, s.hammerReach + 0.6, s.hammer) || hitObject(game, 'hammer', x, z, s.hammerReach, s.hammer));
     if (s.quake) { for (const [o] of objectsNear(game, x, z, s.quake)) if (OBJECTS[o.type].tool === 'hammer') { damage(game, o, s.hammer); hit = true; } game.events.push({ type: 'quake', x, z, r: s.quake }); }
     if (hit) game.worked();
     game.events.push({ type: 'swing', hit, x, z });
@@ -112,7 +143,7 @@ export function useTool(game, dt) {
 function swallow(game, x, z) {
   const s = game.stats, r = s.cutWidth / 2 + 0.3;
   for (const h of game.near(x, z, r)) if (h.def.tough <= s.grade) takeLeaves(game, h, x, z, r, 90);
-  if (s.swallow > 1) for (const [o] of objectsNear(game, x, z, r)) damage(game, o, 99);
+  for (const [o] of objectsNear(game, x, z, r)) if (s.swallow > 1 || o.type === 'bush') damage(game, o, 99);
 }
 
 /** Pick leaves up off the ground. @returns {number} how many */
@@ -131,8 +162,18 @@ function takeLeaves(game, h, x, z, r, max = 1e9) {
   return n;
 }
 
+/** By the handful, or the dustpan: whatever is nearest to where you are looking. */
+function gather(game, T) {
+  const p = game.player, s = game.stats; if (game.stroke > 0) return; if (game.bagFull()) { game.complain(); return; }
+  game.stroke = 1 / (T.rate * s.rate); let [x, z] = game.ahead(clamp(p.aim || 1, 0.4, 1.5)), bd = 1.5 ** 2, best = null;
+  for (const h of game.near(x, z, 1.5)) for (let i = 0, L = h.leaves; i < L.n; i++) { if (L.state[i] === 2) continue; const d = (L.x[i] - x) ** 2 + (L.z[i] - z) ** 2; if (d < bd) { bd = d; best = [L.x[i], L.z[i]]; } }
+  if (best && bd > 0.04) [x, z] = best; let n = 0; const max = Math.round(T.grab * s.grab); for (const h of game.near(x, z, T.r)) n += takeLeaves(game, h, x, z, T.r, max - n);
+  game.events.push({ type: 'grab', x, z, n, by: T.id });
+}
+
 function useLeaves(game, dt) {
   const p = game.player, s = game.stats, mode = leafModes(s)[p.leafMode] ?? leafModes(s)[0];
+  if (!s.blower && s.leafer < 2) { gather(game, LEAFERS[s.leafer]); return; }
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), suck = mode === 'vac', raking = mode === 'rake'; let hit = 0;
   if (raking) { if (game.stroke > 0) return; game.stroke = 1 / (s.rakeRate * s.rate); }
   const reach = raking ? s.rakeReach + 0.5 : suck ? s.vacReach : s.blowReach, cone = s.jet && !suck ? 0.55 : 0.8;
@@ -164,7 +205,7 @@ function useLeaves(game, dt) {
 
 /** Leaves at your feet go in the bag while you hold a leaf tool. */
 export function pickUp(game) {
-  const p = game.player; if (p.tool !== 2 || game.bagFull()) return;
+  const p = game.player; if (p.tool !== 2 || game.bagFull() || (!game.stats.blower && game.stats.leafer < 2)) return;
   const r = leafModes(game.stats)[p.leafMode] === 'vac' ? 1.1 : 0.85;
   for (const h of game.near(p.x, p.z, r)) takeLeaves(game, h, p.x, p.z, r);
 }
@@ -183,7 +224,7 @@ export function objectsNear(game, x, z, reach) {
 export function hitObject(game, tool, x, z, reach, amount) {
   const best = objectsNear(game, x, z, reach).filter(([o]) => OBJECTS[o.type].tool === tool).sort((a, b) => a[2] - b[2])[0];
   if (best) damage(game, best[0], amount);
-  return !!best;
+  return best?.[0] ?? null;
 }
 export function damage(game, o, amount, by = 'smash') {
   if (o.hp <= 0) return;
@@ -191,7 +232,8 @@ export function damage(game, o, amount, by = 'smash') {
   if (o.hp > 0) return;
   o.hp = 0;
   const h = game.holes.find((q) => q.objects.includes(o)), id = Object.keys(JOBS).find((j) => JOBS[j].types?.includes(o.type));
-  game.earnCash(OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), by, o.x, o.z);
+  const v = OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), bulk = by === 'smash' ? OBJECTS[o.type].bulk : 0;
+  if (bulk) { game.toBag(bulk, v * 0.6); game.earnCash(v * 0.4, by, o.x, o.z); } else game.earnCash(v, by, o.x, o.z); // A felled bush goes in the bag
   game.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z });
   if (id && h.jobs[id]) h.jobs[id].left--;
   if (o.type === 'mole' && h.spareMoles > 0 && (Math.random() < 0.5 || !h.objects.some((q) => q.type === 'mole' && q.hp > 0))) {

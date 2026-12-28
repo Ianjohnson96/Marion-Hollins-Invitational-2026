@@ -2,7 +2,7 @@ import { GOLFER_SAYS } from '../data/letters.js';
 import { greenOf } from './hole.js';
 import { turn } from './rng.js';
 
-const MOST = 30, FEE = 22, BALL = 1.6, R = Math.random;
+const MOST = 30, FEE = 13, BALL = 1.6, R = Math.random;
 
 /** Golfers on finished holes. They pay to start, play badly, and lose balls worth picking up. They never undo your work. */
 export function createGuests(game) {
