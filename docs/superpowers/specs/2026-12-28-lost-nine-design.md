@@ -1,5 +1,12 @@
 # The Lost Nine: design
 
+> **Updated 28 December 2026:** the person asked for "a 9 hole golf course with more holes to be added later" and "a good
+> full demo build by the morning". Release 1 is therefore all nine holes, handed over together. Where a line below still
+> says three holes, nine is meant. The holes: 1 First Light (weeds, leaves), 2 The Sands (bunkers, brambles), 3 Mirror
+> Pond (algae), 4 The Tip (junk), 5 Molehill Moor (gopher), 6 Old Stone (pressure washing), 7 The Long Autumn (leaves by
+> the thousand), 8 Cold Snap (snow), 9 The Last Green (everything, and the clubhouse). A tenth hole is one more entry in
+> `src/data/holes.js`, plus its letters and lost things.
+
 Working title. A first-person 3D incremental game about restoring an abandoned golf course.
 
 ## Intent
@@ -23,8 +30,8 @@ for "one more upgrade", and stops at the end of a hole to look back at what they
 - The clearing feels good with sound off, and better with sound on.
 - Every upgrade is felt in the hands within seconds of buying it. No "+2%" upgrades.
 - Before and after are dramatic: head-high weeds become striped fairway.
-- Release 1 is holes 1 to 3, finished to a high polish. About 45 to 60 minutes of play.
-- Hole 1 is handed over on its own first, so the feel and speed can be judged before holes 2 and 3 are built.
+- Release 1 is all nine holes. About 80 to 120 minutes of play.
+- The whole nine are handed over together as a demo.
 
 ## Non-goals for release 1
 
@@ -70,7 +77,7 @@ never costs you money. They can finish a hole alone, slowly.
 **Finds:** five hidden objects a hole (old balls, a hickory club, a scorecard). Each pays a bonus and adds
 one line to the story of why Fernhollow closed. Optional for finishing. They remain collectable afterwards.
 
-**The ending:** finishing hole 3 plays a short closing scene over all three restored holes, with your totals.
+**The ending:** finishing hole 9 opens the clubhouse door, with your totals.
 The gate beyond says "Hole 4: still lost". Then every finished hole's sign offers **"Let it grow back"**: the
 hole overgrows and can be cleared again for full pay with your late-game gear. This is what the last upgrades
 are for. It resets that hole's mess only, and never takes away its finished status or finds.
@@ -125,7 +132,7 @@ The panel shows the current and next effect in plain words ("Cut width: 1.2 m to
 The full list lives in `games/lost-nine/src/data/tree.js`, the single source for names, costs and effects.
 
 **Pacing targets**, for an average player: first purchase within 60 seconds; then one or two a
-minute, and never more than 2.5 minutes apart; hole 1 in 10 to 14 minutes, hole 2 in 15 to 20, hole 3 in 18 to 25.
+minute, and rarely more than 4 minutes apart; hole 1 in 10 to 14 minutes, hole 2 in 15 to 20, the rest 5 to 12 each as the machines get bigger.
 
 A player who buys nothing must still finish each hole: at most 30, 75 and 75 minutes. These are limits for the
 test, not an expected way to play.
@@ -200,7 +207,7 @@ capture is refused, dragging looks around instead.
 ## Checks before calling it done
 
 - Tests cover the rules: costs, effects, bag and payout, combo, completion at 95%, saves and damaged saves.
-- A simulated player finishes all three holes and must meet the pacing targets. A second one that buys
+- A simulated player finishes all nine holes and must meet the pacing targets. A second one that buys
   nothing must still be able to finish.
 - A real browser run: start, clear, empty, buy, complete a hole, putt, reload and continue, with no errors.
 - Screenshots of every hole before, midway and after are looked at and improved until they hold up.

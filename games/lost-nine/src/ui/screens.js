@@ -52,7 +52,7 @@ export function createScreens(root, api) {
     },
     end() {
       const g = api.game(), T = g.totals, found = Object.values(g.log).reduce((a, r) => a + (r.finds?.length ?? 0), 0);
-      open('sheet result', `<div><h2>Fernhollow is open</h2><p>The door gives on the third pull. Eleven people, one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald's hoof, then the mower's handle.</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${Math.round(T.leaves).toLocaleString('en-US')}</b><span>leaves noticed</span></div><div><b>${found} of 45</b><span>lost things</span></div></div>
+      open('sheet result', `<div><h2>Fernhollow is open</h2><p>The door gives on the third pull. Eleven people, one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald's hoof, then the mower's handle.</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${Math.round(T.leaves).toLocaleString('en-US')}</b><span>leaves noticed</span></div><div><b>${found} of ${HOLES.length * 5}</b><span>lost things</span></div></div>
         <blockquote>The Committee has voted, unanimously and for the first time, to say thank you. It then voted on the weather. We have a rusty sign for a tenth hole somewhere. Do not look for it yet.</blockquote><div class="row"><button class="go" data-do="play">Keep mowing</button><button class="plain" data-do="holes">See all nine</button></div></div>`, { play: () => api.play(), holes: () => S.holes() }, () => api.play());
     },
   };

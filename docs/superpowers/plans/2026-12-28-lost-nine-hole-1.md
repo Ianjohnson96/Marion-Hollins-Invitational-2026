@@ -1,4 +1,6 @@
-# The Lost Nine, hole 1: Implementation Plan
+# The Lost Nine: Implementation Plan
+
+> **Status:** written for hole 1, then carried through for all nine when the person asked for a nine-hole demo. All eight tasks are built.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
