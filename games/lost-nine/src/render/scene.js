@@ -5,19 +5,21 @@ import { bakeSky } from './sky.js';
 import { createGround } from './ground.js';
 import { createTerrain } from './terrain.js';
 import { createPond } from './water.js';
-import { createMeadow, createBrambles, createPondPlants, createTrees, greatOak, beechCrown } from './plants.js';
+import { createMeadow, createBrambles, createPondPlants, createTrees, beechCrown } from './plants.js';
 import { createParticles } from './particles.js';
 import { createLeafMesh } from './leaves.js';
 import { building, notice, scaffold } from './buildings.js';
 import { landmark } from './landmarks.js';
 import { machine, cartView, RIDES } from './machines.js';
-import { bin, lanterns } from './folk.js';
+import { bin } from './folk.js';
+import { createYard } from './yard.js';
 import { createCast } from './cast.js';
 import { createEffects } from './effects.js';
 import { createFinish } from './finish.js';
 import * as M from './models.js';
 import { S, WATER_Y, greenOf } from '../sim/hole.js';
 import { REPAIRS } from '../data/club.js';
+import { byId } from '../sim/upgrades.js';
 import { leafModes } from '../sim/game.js';
 import { clamp, lerp } from '../sim/rng.js';
 import { money } from '../ui/format.js';
@@ -87,14 +89,14 @@ export class View {
       a.prize = new THREE.Group(); const spare = [[-4.9, 0.8], [5.4, -2.2], [-5, -4.2], [5.2, 4.2], [-4.6, 4.4], [6.4, 0.6]].map(([x, z]) => by(x, z)).filter(([x, z]) => world.edge(x, z) > 1 && [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].every(([i, j]) => game.surfaceAt(x + i, z + j) !== S.PATH));
       spare.slice(0, 4).forEach(([x, z], i) => a.prize.add(set(i === 1 ? M.topiary(d.id) : M.flowerbed(d.id), x, z, d.turn + (i ? -0.5 : 0.4)))); a.prize.traverse((o) => { o.castShadow = o.receiveShadow = true; }); g.add(a.prize); return a;
     });
-    // The oak, and its cuttings
-    const oak = (list, geo = this.trees.kinds[2], col = '#86a848') => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
-    oak([[...world.course.oak, 1]], greatOak(), '#7fa446'); { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) oak([[...d.mark, 1]], beechCrown(), '#dd8a30'); } this.cuttings = oak(world.course.holes.map((d) => [...game.cutting(d), 0.34])); this.lights = null; this.lightKey = -1;
-    this.buildings = {}; this.cast = createCast(this, scene, world); this.fx = createEffects(this); this.bombs = [];
+    // One beech big enough to live in
+    const giant = (list, geo, col) => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
+    { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) giant([[...d.mark, 1]], beechCrown(), '#dd8a30'); }
+    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
     this.cart = cartView(); this.cart.visible = false; scene.add(this.cart);
-    this.toolKey = ''; this.mowerKey = ''; this.mower = null; this.renderer.shadowMap.needsUpdate = true; this.dressClub(game);
+    this.toolKey = ''; this.mowerKey = ''; this.mower = null; this.renderer.shadowMap.needsUpdate = true; this.dressClub(game); this.yard.dress(game);
   }
 
   /** Draw each building as far as its repairs have got, with scaffolding while work is going on. */
@@ -110,6 +112,7 @@ export class View {
       this.scene.add(g); this.buildings[id] = { key, g, house, next: next?.id }; this.renderer.shadowMap.needsUpdate = true;
     }
   }
+  limbOf(id) { return byId.get(id)?.limb; }
   within(o, root) { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }
   celebrate(n) { const h = this.world.byId(n), [x, z] = h.def.grounds ? [0, 0] : greenOf(h.def); this.wave = { x, z, r: 0, far: h.def.grounds ? 40 : h.def.path ? 60 : 170 }; for (const p of this.ponds) if (p.hole === h) p.stale(); }
 
@@ -195,11 +198,10 @@ export class View {
     while (this.bombs.length > game.bombs.length) scene.remove(this.bombs.pop()); while (this.bombs.length < game.bombs.length) { const o = M.HELD.dynamite(); this.bombs.push(o); scene.add(o); }
     game.bombs.forEach((b, i) => { const o = this.bombs[i]; o.position.set(b.x, y(b.x, b.z) + 0.16, b.z); o.scale.setScalar(1 + Math.max(0, Math.sin(b.t * 20)) * 0.12); particles.add(b.x + 0.04, o.position.y + 0.26, b.z, rand(1), 1.5, rand(1), { color: '#ffd76a', size: 0.12, kind: 2, life: 0.25, gravity: 3 }); });
 
-    // The lawn: lanterns for what you own, smoke, the clock, the fountain
-    const [ox, oz] = world.course.oak, home = Math.hypot(C.x - 0, C.z - 0) < 110; this.cuttings.visible = s.shopRange > 0;
+    // The lawn: the yard, smoke, the clock, the fountain
+    this.yard.frame(dt, game, C);
+    const home = Math.hypot(C.x - 0, C.z - 0) < 110;
     if (home) {
-      const n = Math.min(46, Object.keys(game.owned).length - 1); if (n !== this.lightKey) { this.lightKey = n; if (this.lights) { scene.remove(this.lights); this.lights.dispose(); this.lights.geometry.dispose(); this.lights.material.dispose(); } const L = lanterns(n), m = this.lights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial(), Math.max(1, n)), O = new THREE.Object3D(); m.count = n; L.forEach(([x, h, z, i], k) => { O.position.set(ox + x, y(ox, oz) + h, oz + z); O.scale.set(1, 1.3, 1); O.updateMatrix(); m.setMatrixAt(k, O.matrix); m.setColorAt(k, new THREE.Color(['#ffd98a', '#ff9d6c', '#ffe9b0', '#c8f0a8', '#a8dcf0'][i % 5])); }); scene.add(m); }
-      if (Math.random() < dt * 1.2 && n) particles.add(ox + rand(4), y(ox, oz) + 2 + Math.random() * 4, oz + rand(4), rand(0.2), 0.2, rand(0.2), { color: '#ffe9a0', size: 0.13, kind: 2, life: 1.6, gravity: 0 });
       for (const id in this.buildings) { const H = this.buildings[id].house, U = H.userData; if (U.smoke && Math.random() < dt * 3) this.smoke(H, U.smoke); if (U.clock) { U.clock.b.rotation.z = -t * 0.02; U.clock.a.rotation.z = -t * 0.0017 - 2.2; } if (U.fire) U.fire.material.color.setHSL(0.07, 1, 0.55 + Math.sin(t * 11) * 0.06); if (U.jet) for (let i = 0; i < 2; i++) { const e = H.localToWorld(new THREE.Vector3(...U.jet)), a = Math.random() * 6.28; particles.add(e.x, e.y, e.z, Math.cos(a) * 0.9, 2.6, Math.sin(a) * 0.9, { color: '#dff3f8', size: 0.07, kind: 1, life: 1, gravity: 7, drag: 0.1, alpha: 0.8 }); } }
     }
     if (Math.random() < dt * 3) particles.add(p.x + rand(10), g0 + 1 + Math.random() * 2, p.z + rand(10), rand(0.5) + 0.4, 0.05, rand(0.4), { color: '#fff6d0', size: 0.028, kind: 1, life: 5, gravity: 0, drag: 0.1, alpha: 0.8 }); // Pollen

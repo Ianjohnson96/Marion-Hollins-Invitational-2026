@@ -1,17 +1,17 @@
 import { createGame, toolsOwned, leafModes } from '../src/sim/game.js';
 import { K, JOBS } from '../src/sim/hole.js';
 import { DECK } from '../src/sim/tools.js';
-import { NODES } from '../src/data/tree.js';
+import { NODES } from '../src/data/upgrades.js';
 import { REPAIRS } from '../src/data/club.js';
 import { frontOf } from '../src/data/course.js';
-import { buy, cost, graft, nodeState } from '../src/sim/upgrades.js';
-import { GRAFTS } from '../src/data/grafts.js';
+import { buy, cost, fitSpecial, nodeState } from '../src/sim/upgrades.js';
+import { SPECIALS } from '../src/data/specials.js';
 import { turn } from '../src/sim/rng.js';
 
 const MOW = [K.WEED, K.TALL, K.MOSS];
 const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7, growth: 1, holes: 7 };
 
-/** A steady, slightly dim player. It walks between holes, goes to a tree to spend, and does the nearest mess. */
+/** A steady, slightly dim player. It walks between holes, goes to the yard to spend, and does the nearest mess. */
 export function makeBot(game, { pause = 0.12, order = null } = {}) {
   const LAWN = game.course.lawn, LEGS = game.course.legs, plan = order ?? [1, LAWN, ...game.course.holes.slice(1).map((d) => d.id)];
   let yaw = 0, rest = 0, job = null, hold = 0, target = null, stuck = 0, best = 1e9, path = null, pathTo = null, errand = 0, lanes = [], lane = 0, laneHole = 0, here = 0, arrived = false;
@@ -61,7 +61,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
     return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes'].find((id) => list.includes(id)) ?? null;
   }
   const choose = () => {
-    if (buys.length < 6) return LAWN; // The first few upgrades are earned on the lawn, beside the oak
+    if (buys.length < 6) return LAWN; // The first few upgrades are earned on the lawn, beside the yard
     if (here === LAWN && !game.done && buys.length < 60) here = 0;
     if (todo(game.holes[here - 1] ?? game.hole).length && here) return here;
     // After each hole it clears the next stretch of path or two, once cart hire is open
@@ -82,9 +82,9 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
       if (Math.random() < pause * dt) rest = 1;
       const next = errand <= 0 ? shopping() : null;
       if (next) {
-        const shop = g.shopAt();
-        if (shop.d <= 0) { for (const limb in GRAFTS) if (!g.grafts[limb]) graft(g, limb, GRAFTS[limb][0].id); for (let n = next, k = 0; n && k < 6; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
-          const worth = shop.d < 30 || errand < -45 || g.cash > 3 * cost(next, g.owned[next.id] ?? 0); if (worth) { g.step(dt, travel(shop.x, shop.z, dt, 5)[0]); return; } }
+        const shop = g.shopAt(next.limb);
+        if (shop.d <= 0) { for (const limb in SPECIALS) if (!g.specials[limb] && g.shopAt(limb).d <= 0) fitSpecial(g, limb, SPECIALS[limb][0].id); for (let n = next, k = 0; n && k < 6 && g.shopAt(n.limb).d <= 0; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = shopping() && g.shopAt(shopping().limb).d < 25 ? 0 : s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
+          const worth = shop.d < 30 || errand < -45 || g.cash > 3 * cost(next, g.owned[next.id] ?? 0); if (worth) { g.step(dt, travel(shop.x, shop.z, dt, 0.8)[0]); return; } }
       }
       const fix = repair();
       if (fix && (g.site?.id === fix.id && !g.site.far || errand < 0 || Math.hypot(p.x, p.z) < 34)) {
@@ -96,7 +96,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
       }
       const was = here; here = choose(); if (was !== here) { job = null; hold = 0; lanes = []; arrived = false; }
       if (!here) { // Waiting for money: help the staff by standing about on the lawn
-        g.step(dt, travel(g.course.oak[0] + 3, g.course.oak[1] + 3, dt, 1)[0]); return; }
+        g.step(dt, travel(...g.course.start, dt, 1)[0]); return; }
       const h = g.holes[here - 1];
       if (g.at === here) arrived = true;
       if (h.edge(p.x, p.z) < -10) arrived = false;

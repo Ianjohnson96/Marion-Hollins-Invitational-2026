@@ -1,7 +1,7 @@
 # The Lost Nine
 
 A first-person chore game about bringing a lost golf course back to life. One connected course: eighteen holes, a lawn
-with an old oak where upgrades grow, six club buildings to repair, and cart paths that earn money from hire carts once cleared. It runs in a browser and is separate from the
+with a maintenance yard where every upgrade is bought, six club buildings to repair, and cart paths that earn money from hire carts once cleared. It runs in a browser and is separate from the
 website in this repo. The design is in [the connected course design](../../docs/superpowers/specs/2026-12-28-lost-nine-connected-course-design.md).
 
 ```bash
@@ -13,10 +13,10 @@ npm run build     # finished game in dist/
 
 | Folder | What is in it |
 |---|---|
-| `src/data` | The course, upgrade tree, grafts (one choice of two per limb), repairs, letters. Most changes to the game are here. |
+| `src/data` | The course, upgrades, specials (one choice of two per station), what Grubb says, repairs, letters. Most changes to the game are here. |
 | `src/sim` | The rules. No drawing, no browser, so tests can run them. |
 | `src/render` | Everything you see in 3D |
-| `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, tree, menus, sound, controls |
+| `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, the yard's price lists, menus, sound, controls |
 | `tests/bot.js` | The simulated player that checks pacing |
 
 **Adding a hole or a course:** a hole is an entry in `src/data/holes.js`, placed on the land in

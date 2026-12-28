@@ -7,7 +7,7 @@ const EVERYTHING = [1, 2, 3, 4, 5, 6, 7], MOW_MORE = [...MOW, K.BRAMBLE], COIN_P
 /** Slow jobs also pay on the spot, or the income dries up the moment the grass is done. */
 const SKILLED = { bramble: 2, sand: 1.5, pond: 0.4 };
 
-/** Which tools a player holds. They are bought at the oak. */
+/** Which tools a player holds. They are bought in the yard. */
 export function toolsOwned({ stats: s }) {
   return [1, 2, s.cutters && 3, s.sander && 4, s.net && 5, s.washer && 6, s.smasher && 7, s.dynamite && 8].filter(Boolean);
 }

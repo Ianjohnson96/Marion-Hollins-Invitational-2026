@@ -5,19 +5,19 @@ import './ui/style.css';
 import * as THREE from 'three';
 import { createGame, toolsOwned, leafModes } from './sim/game.js';
 import { JOBS, K } from './sim/hole.js';
-import { buy, byId, graft } from './sim/upgrades.js';
+import { buy, byId, fitSpecial, wants } from './sim/upgrades.js';
 import { KEY, loadFrom, saveTo } from './sim/save.js';
 import { createPutt, puttBonus } from './sim/putting.js';
 import { KEVIN_NAMES } from './sim/helpers.js';
 import { clamp, lerp, smooth } from './sim/rng.js';
-import { MOWERS } from './data/tree.js';
+import { MOWERS, NODES, STALLS } from './data/upgrades.js';
 import { REPAIRS } from './data/club.js';
 import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
 import { createHud, JOB_TOOL } from './ui/hud.js';
-import { createTree } from './ui/tree.js';
+import { createCounter } from './ui/yard.js';
 import { createScreens } from './ui/screens.js';
 import { money } from './ui/format.js';
 
@@ -26,6 +26,7 @@ const store = (() => { try { const s = window.localStorage; s.getItem('x'); retu
 const settings = { fx: 0.8, music: 0.5, sensitivity: 1, fov: 72, invert: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(store.getItem(SETTINGS) ?? '{}')); } catch { /* defaults will do */ }
 // Growing eighteen holes takes a second or two, so let the page draw its loading line first.
+await Promise.race([document.fonts.load('400 40px Caprasimo'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); // The signboards are painted in it
 await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); setTimeout(r, 400); });
 
 const loaded = loadFrom(store), pick = (l) => l[Math.floor(Math.random() * l.length)];
@@ -42,8 +43,8 @@ view.load(game);
 
 const hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
 fade.className = 'fade'; cine.className = 'cine'; power.className = 'power'; power.innerHTML = '<i></i>'; power.hidden = true; ui.append(cine, power, fade); hud.show(false); hud.reset(game);
-const tree = createTree(ui, { game: () => game, shop: () => game.shopAt().d, sound: (k) => audio.ui(k), onClose: () => closeTree(), calm: () => settings.calm, onGraft(limb, id) { if (game.shopAt().d > 0 || !graft(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { if (game.shopAt().d > 0 || !buy(game, id)) return false; if (byId.get(id).big) bought = id; drain(); save(); return true; } });
-hud.onTree(() => openTree());
+const counter = createCounter(ui, { game: () => game, sound: (k) => audio.ui(k), onClose: () => closeShop(), onFit(limb, id) { if (game.shopAt(limb).d > 0 || !fitSpecial(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { const n = byId.get(id); if (game.shopAt(n.limb).d > 0 || !buy(game, id)) return false; if (n.big) bought = id; drain(); save(); return true; } });
+hud.onShop(() => openShop());
 
 function save() { saveIn = 15; const ok = saveTo(store, game); saved = saved || ok; if (!ok && !saveWarned) { saveWarned = true; hud.post('<b>Not saved</b>This browser is not letting the game save. You can play on, but progress will be lost when you close the page.', 'news', 9); } }
 const later = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,7 +55,7 @@ const api = {
   game: () => game, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
   setting(k, v) { settings[k] = v; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* kept for this visit only */ } audio.setVolume(settings); cam.fov = settings.fov; cam.calm = settings.calm; if (k === 'quality') view.setQuality(v === 'auto' ? 'medium' : v, game); redraw(); },
   play() { screens.close(); audio.start(); mode = 'play'; cam.free = false; input.live = true; input.clear(); input.capture(); hud.show(true); if (notice) { hud.post(`<b>Saved game</b>${notice}`, 'news', 8); notice = null; } },
-  tree: () => { screens.close(); openTree(); },
+  shop: () => { screens.close(); openShop(); },
   toTitle() { save(); mode = 'title'; cam.free = true; hud.show(false); screens.title({ saved: true, notice: null }); },
   newGame() { try { store.removeItem(KEY); } catch { /* nothing saved */ } screens.close(); curtain(() => fresh(null)); },
   /** Do it all again, a little quicker, keeping the running jokes. */
@@ -65,16 +66,24 @@ const api = {
 const screens = createScreens(ui, api);
 function redraw() { if (mode !== 'pause') return; if (!cam.free) view.camera.fov = settings.fov; view.camera.updateProjectionMatrix(); view.frame(0.0001, game, cam); }
 
-function openTree() { if (mode !== 'play' && mode !== 'pause') return; mode = 'tree'; input.live = false; input.release(); hud.show(false); hud.hush('tree'); if (game.shopAt().d <= 0) game.seen.tree = 1; audio.ui('open'); tree.show(); }
-function closeTree() { tree.hide(); audio.ui('open'); api.play(); if (bought) { const n = byId.get(bought); hud.banner(n.name, n.joke, 5, 'new'); view.fx.confetti(game.player.x, game.player.z, 60); if (['engine', 'ride', 'gang', 'combine', 'colossus'].includes(bought)) tool = 1; bought = null; } }
+/** Step up to a station, or open the whole list from a locker, by telephone, or just to look. */
+function openShop(limb = null) { if (mode !== 'play' && mode !== 'pause') return; mode = 'shop'; input.live = false; input.auto = false; input.release(); hud.show(false); hud.hush('shop'); hud.speech([]); if (game.shopAt().d <= 0) game.seen.shop = 1; audio.ui('open'); counter.show(limb); shotOf = null; }
+function closeShop() { counter.hide(); audio.ui('open'); api.play(); if (bought) { const n = byId.get(bought); hud.banner(n.name, n.joke, 5, 'new'); view.fx.confetti(game.player.x, game.player.z, 60); if (['engine', 'ride', 'gang', 'combine', 'colossus'].includes(bought)) tool = 1; bought = null; } }
+let shotOf = null; const shotAt = new THREE.Vector3(), shotTo = new THREE.Vector3();
+/** While you are at the counter, the view draws back to show the station you are spending on. */
+function atCounter(dt) {
+  view.yard.shot(counter.limb, shotAt, shotTo); cam.noHands = true;
+  if (!shotOf) { const c = view.camera; cam.pos.copy(c.position); cam.look.set(0, 0, -5).applyQuaternion(c.quaternion).add(c.position); cam.free = true; if (cam.pos.distanceTo(shotAt) > 26) { cam.pos.copy(shotAt); cam.look.copy(shotTo); } }
+  shotOf = counter.limb; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
+}
 function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); }
 input.onUnlock = () => pause();
 input.onKey = (e) => {
   if (e.code === 'F3') { fpsOn = !fpsOn; if (!fpsOn) hud.fps(''); return true; }
   // A held key must not flick screens open and shut or press what appears under it.
   if (e.repeat && ['Tab', 'Escape', 'Enter', 'Space', 'KeyP', 'KeyH', 'KeyM', 'KeyE'].includes(e.code) && mode !== 'putt' && !(mode === 'play' && ['Space', 'KeyE'].includes(e.code))) return true;
-  if (mode === 'tree') { if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyE') { closeTree(); return true; } return tree.key(e.key); }
-  if (mode === 'play') { if (e.code === 'Tab') { openTree(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
+  if (mode === 'shop') { if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyE') { closeShop(); return true; } return counter.key(e.key); }
+  if (mode === 'play') { if (e.code === 'Tab') { openShop(game.station()); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
   if (mode === 'putt') { if (e.code === 'Escape') { endPutt(true); return true; } return false; }
   if (mode === 'show') { if (['Escape', 'Space', 'Enter'].includes(e.code) && show.t > 3) { show.t = 99; return true; } return false; }
   if ((e.code === 'KeyM' || e.code === 'KeyH') && screens.open && mode === 'pause') { api.play(); return true; }
@@ -108,7 +117,7 @@ function drain() {
       case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>From the Greens Committee</b>${LEG_SAYS[(e.leg - 1) % LEG_SAYS.length]}`, 'letter', 8); save(); break; }
       case 'scaffold': hud.say('Now hold <kbd>E</kbd> and build', 4, 'build'); save(); break;
       case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
-      case 'opentree': openTree(); break;
+      case 'openshop': openShop(e.limb); break;
       case 'putt': startPutt(); break;
       case 'bonked': hud.say('A golf ball has found you.', 2.5, 'bonked'); break;
     }
@@ -167,7 +176,7 @@ function hints(shop, ready) {
   else if (!s.cut) hud.say(input.canLock ? 'Hold the <b>left button</b> or <kbd>Space</kbd> and walk to mow' : 'Hold <kbd>Space</kbd> and walk to mow. Drag to look.', 0.4, 'mow');
   else if (game.bagFull() && !s.empty) hud.say('The bag is full. Follow the red arrow to the compost bin.', 0.4, 'bag');
   else if (game.bagWorth && !game.bagFull()) hud.say(`There is ${money(game.bag.value)} in the bag, enough for an upgrade. Take it to the bin.`, 0.4, 'worth');
-  else if (!s.tree && ready) hud.say(shop.d > 0 ? 'You can afford an upgrade. They grow on the old oak, by the clubhouse.' : 'You can afford an upgrade. Press <kbd>E</kbd> or <kbd>Tab</kbd> at the oak.', 0.4, 'tree');
+  else if (!s.shop && ready) hud.say(shop.d > 0 ? 'You can afford an upgrade. Grubb sells them in the yard, west of the clubhouse.' : 'You can afford an upgrade. Press <kbd>E</kbd> to see what is on offer.', 0.4, 'shop');
   else if (!s.auto && T > 75) hud.say('Tired finger? <kbd>F</kbd> or a right click keeps the tool running.', 0.4, 'auto');
   else if (!s.rake && T > 130 && h.jobs.leaves && !h.jobs.leaves.done) hud.say('Press <kbd>2</kbd> to rake leaves. Pull them to your feet and they go in the bag.', 0.4, 'rake');
   else if (!s.map && T > 200) { hud.say('Eighteen holes lie round this lawn. Press <kbd>M</kbd> for the map. Start anywhere.', 0.4, 'map'); if (T > 215) s.map = 1; }
@@ -184,18 +193,18 @@ function prompts() {
   const E = '<kbd>E</kbd> ', H = 'Hold <kbd>E</kbd> ';
   if (a.id === 'build') hud.action(`${H}to work<small>${a.job.name}</small>`, a.done);
   else if (a.id === 'repair') hud.action(a.locked ? `${a.job.name}: finish ${a.job.needs} hole${a.job.needs > 1 ? 's' : ''} first` : `${a.ok ? E : ''}${a.job.name}, <b class="${a.ok ? '' : 'short'}">${money(a.job.cost)}</b><small>${a.job.gives}</small>`);
-  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(`${E}Open the upgrade tree`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
+  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }
 const v3 = new THREE.Vector3(), clampY = (b) => Math.min(b, 0.34);
 function toScreen(x, y, z) {
   v3.set(x, y, z).project(view.camera); const w = innerWidth, h = innerHeight; let a = v3.x, b = v3.y; const behind = v3.z > 1; if (behind) { a = -a; b = -1; }
   const off = behind || Math.abs(a) > 0.86 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.86, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) { a = Math.sign(a || 1) * 0.9; b = -0.12; } else if (Math.abs(a) > 0.8) b = clampY(b); } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
 }
-let messT = 0, mess = null;
+let messT = 0, mess = null, offers = {};
 function markers(dt, shop, ready) {
   const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3, q = game.shows.now;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
-  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.tree) ? toScreen(shop.x, y(shop.x, shop.z) + 3.4, shop.z) : null, `Upgrades, ${Math.round(shop.d)} m`);
+  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? STALLS[shop.limb].name : 'Locker'}, ${Math.round(shop.d)} m`);
   const ev = q && (q.kind === 'dunk' || q.kind === 'runaway' || q.boss) ? q : null, ed = ev ? Math.hypot(ev.x - p.x, ev.z - p.z) : 0; hud.mark('event', ev && ed > 4 && ed < 140 ? toScreen(ev.x, y(ev.x, ev.z) + 2.4, ev.z) : null, ev ? { dunk: 'Golfers in the pond', runaway: 'Kevin', gopher: 'The gopher' }[ev.kind] : '');
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);
@@ -209,6 +218,7 @@ function markers(dt, shop, ready) {
   const says = [], over = (o, h, text, cls, range) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > range || says.length > 3) return; const s = toScreen(o.x, y(o.x, o.z) + h, o.z); if (!s.off) says.push({ ...s, text, cls }); };
   for (const g of game.guests.list) if (g.sayFor > 0 && g.say) over(g, g.flop > 0 ? 0.9 : 2.05, g.say, '', 26);
   for (const c of game.hire.list) if (c.sayFor > 0 && c.say) over(c, 2.2, c.say, '', 24);
+  const gb = game.grubb; if (gb.sayFor > 0 && gb.say) over(gb, 2.15, gb.say, 'wide', 13);
   game.helpers.kevins.forEach((k, i) => { if (!k.wild) over(k, k.big ? 3 : 0.9, KEVIN_NAMES[i % KEVIN_NAMES.length], 'name', k.big ? 9 : 3.2); }); hud.speech(says);
 }
 
@@ -226,7 +236,7 @@ function play(dt) {
   if ((bleatIn -= dt) < 0) { bleatIn = 25 + Math.random() * 45; const T = game.trailer; if (Math.hypot(T.x - p.x, T.z - p.z) < 14 || game.helpers.goats.length) audio.event({ type: 'goat' }, 0); }
   drain(); if ((saveIn -= dt) < 0) save(); if (mode !== 'play') return;
   if (game.ready() && !game.ended && Math.hypot(p.x - 1.5, p.z + 14) < 16) { openingDay(); return; }
-  const shop = game.shopAt(), ready = tree.affordable(); hints(shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { affordable: ready, auto: input.auto, shop, next: nextThing() });
+  offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = counter.affordable(); hints(shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { affordable: ready, auto: input.auto, shop, next: nextThing() });
 }
 function idle() { // Title: a slow turn above the lawn, with the clubhouse in it
   const a = -0.5 + Math.sin(t * 0.05) * 0.5, y = game.world.y; cam.free = true; cam.noHands = true; cam.pos.set(6 + Math.sin(a) * 19, y(6, 14) + 4.4 + Math.sin(t * 0.07) * 0.7, Math.cos(a) * 22); cam.look.set(-6, 3.4, -13);
@@ -237,7 +247,7 @@ let slow = 0, fast = 0, win = 0, frames = 0, fps = 60;
 function pace(dt) {
   win += dt; frames++; if (win < 1) return; fps = frames / win; win = frames = 0;
   if (fpsOn) hud.fps(`${Math.round(fps)} fps, ${view.renderer.info.render.calls} calls, ${(view.renderer.info.render.triangles / 1000).toFixed(0)}k tris, ${view.quality} x${view.dynamic.toFixed(2)}`);
-  if (settings.quality !== 'auto' || document.hidden || mode === 'tree') return;
+  if (settings.quality !== 'auto' || document.hidden || mode === 'shop') return;
   slow = fps < 44 ? slow + 1 : 0; fast = fps > 57 ? fast + 1 : 0;
   // First the far grass and a few pixels, then the lighter course. It never goes below three quarters, so it stays sharp.
   if ((slow >= 2 || (slow && fps < 28)) && view.dynamic > 0.76) { view.dynamic = Math.max(0.75, view.dynamic - (fps < 28 ? 0.25 : 0.1)); view.resize(); slow = 0; } else if (slow >= 3 && view.quality === 'medium') { view.setQuality('low', game); slow = 0; } else if (fast >= 12 && view.dynamic < 1) { view.dynamic = Math.min(1, view.dynamic + 0.07); view.resize(); fast = 0; }
@@ -247,11 +257,11 @@ function frame(now) {
   requestAnimationFrame(frame); if (manual) return; const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; const dt = Math.min(raw, 0.1); t += dt; tick(dt); pace(raw);
 }
 function tick(dt) {
-  if (mode === 'tree') { audio.update(dt, { player: game.player, using: false, stats: game.stats, tool, progress: 0, live: false }); return; }
+  if (mode === 'shop') { game.grubb.step(dt); atCounter(dt); counter.live(); if (draw) view.frame(dt, game, cam); audio.update(dt, { player: game.player, using: false, stats: game.stats, tool, progress: 0, live: false }); return; }
   if (mode === 'play') play(dt); else if (mode === 'title') idle(); else if (mode === 'show') runShow(dt); else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
   if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
   audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: view.toolKey === 'jet' ? 'jet' : leafModes(game.stats)[game.player.leafMode] ?? 'rake', surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.lost = { get game() { return game; }, view, input, cam, tick, api, K, tree, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
+if (new URLSearchParams(location.search).has('debug')) window.lost = { get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 14; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };

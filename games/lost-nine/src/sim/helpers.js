@@ -40,7 +40,7 @@ export function stepHelpers(game, dt) {
     if (s.roam && a.i % 2) { const away = all.filter((h) => h !== game.hole); if (away.length) return away[Math.floor(a.i / 2) % away.length]; }
     return here ? game.hole : null;
   };
-  const kinds = (h) => LESSONS.slice(0, s.kevinJobs).flat().filter((k) => (k === K.WEED || k === K.TALL ? h.def.tough <= s.grade && !h.def.path : k === K.MOSS ? !!h.def.path : true));
+  const kinds = (h) => LESSONS.slice(0, s.kevinJobs).flat().filter((k) => (k === K.WEED || k === K.TALL ? h.def.tough <= s.grade && !h.def.path : k === K.MOSS ? !!(h.def.path || h.def.grounds) : true));
   const left = (h, ks) => (ks.some((k) => MOW.includes(k)) && (h.jobs.weeds?.left > 0 || h.jobs.growth?.left > 0)) || (ks.includes(K.SAND) && h.jobs.sand?.left > 0) || (ks.includes(K.ALGAE) && h.jobs.pond?.left > 0) || (ks.includes(K.DIRT) && h.jobs.paths?.left > 0) || (ks.includes(K.BRAMBLE) && h.jobs.brambles?.left > 0);
 
   /** Pick somewhere to work. Nearby first, which is cheap; the whole hole only when that runs out. */

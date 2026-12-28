@@ -1,4 +1,5 @@
 import { K, S } from '../sim/hole.js';
+import { STALLS } from '../data/upgrades.js';
 
 const RGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const WOODS = RGB('#4c6b45'), ROUGH = RGB('#74884a'), TAR = RGB('#ded6c4'), MOSS = RGB('#a9a56f'), COL = { [S.FAIRWAY]: RGB('#93bd58'), [S.GREEN]: RGB('#c2e283'), [S.TEE]: RGB('#b2d474'), [S.FRINGE]: RGB('#83ab4e'), [S.BUNKER]: RGB('#f4e2b4'), [S.WATER]: RGB('#5fa9c4'), [S.PATH]: RGB('#d6cdb9') }, WILD = { [K.WEED]: RGB('#8f8f45'), [K.TALL]: RGB('#a39649'), [K.BRAMBLE]: RGB('#5d4a3c'), [K.SAND]: RGB('#8a8a48'), [K.ALGAE]: RGB('#6b8a35'), [K.DIRT]: RGB('#6b6245') };
@@ -10,7 +11,8 @@ export function drawMap(cv, game, ground) {
   const dpr = Math.min(devicePixelRatio, 2), cw = cv.clientWidth, ch = cv.clientHeight, c = cv.getContext('2d'); cv.width = cw * dpr; cv.height = ch * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0); const k = Math.min(cw / (W / 4), ch / (H / 4 + 26)), ox = (cw - W / 4 * k) / 2, oy = (ch - H / 4 * k) / 2, at = (x, z) => [ox + (x - x0) * k, oy + (z - z0) * k];
   c.fillStyle = '#4c6b45'; c.fillRect(0, 0, cw, ch); c.imageSmoothingQuality = 'high'; c.drawImage(off, ox, oy, W / 4 * k, H / 4 * k); c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const id in game.course.buildings) { const b = game.course.buildings[id], [x, y] = at(b.x - b.hw, b.z - b.hd); c.fillStyle = '#7b3f30'; c.beginPath(); if (b.round) c.arc(...at(b.x, b.z), b.hw * k, 0, 7); else c.roundRect(x, y, b.hw * 2 * k, b.hd * 2 * k, 1.5); c.fill(); }
-  { const [x, y] = at(...game.course.oak); c.fillStyle = '#2f5a2c'; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill(); c.strokeStyle = '#ffcf3c'; c.lineWidth = 2; c.stroke(); }
+  for (const id in game.course.stations) { const b = game.course.stations[id], [x, y] = at(b.x - b.hw, b.z - b.hd); c.fillStyle = STALLS[id].tint; c.fillRect(x, y, b.hw * 2 * k, b.hd * 2 * k); }
+  { const Y = game.course.yard, [x, y] = at(Y.x - 4.6, Y.z); c.fillStyle = '#ffcf3c'; c.strokeStyle = '#1c3d30'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 7, 0, 7); c.stroke(); c.fill(); }
   for (const d of game.course.holes) {
     const done = game.logOf(d.id).finished, g = d.spine[d.spine.length - 1], [gx, gy] = at(g[0], g[1]), mid = d.spine[Math.floor(d.spine.length / 2)], [x, y] = at(mid[0], mid[1]);
     c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, gy - 11); c.stroke(); c.fillStyle = done ? '#ffcf3c' : '#c8402f'; c.beginPath(); c.moveTo(gx, gy - 11); c.lineTo(gx + 9, gy - 8); c.lineTo(gx, gy - 5); c.fill();

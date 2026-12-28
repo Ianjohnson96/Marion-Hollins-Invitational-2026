@@ -79,7 +79,3 @@ export function tornado() {
 }
 /** Where bags are emptied on every hole. */
 export const bin = () => mesh([part(box(1.5, 0.9, 1.2, 0.03), '#8a6a48', { p: [0, 0.46, 0] }), ...[0.16, 0.42, 0.68, 0.92].flatMap((y) => [part(box(1.62, 0.17, 0.06), '#a8845c', { p: [0, y, 0.62] }), part(box(1.62, 0.17, 0.06), '#a8845c', { p: [0, y, -0.62] }), part(box(0.06, 0.17, 1.24), '#98744e', { p: [-0.78, y, 0] }), part(box(0.06, 0.17, 1.24), '#98744e', { p: [0.78, y, 0] })]), ...[[-0.76, -0.6], [0.76, -0.6], [-0.76, 0.6], [0.76, 0.6]].map(([x, z]) => part(box(0.11, 1.15, 0.11), '#6b4d36', { p: [x, 0.57, z] })), part(ball(0.68, 14, 8), '#5d6a34', { p: [0, 0.9, 0], s: [1, 0.5, 0.8] }), rod([0.4, 0.8, 0.1], [0.75, 2.0, 0.35], 0.025, '#b58a56'), ...[-0.08, 0, 0.08].map((x) => rod([0.4 + x, 0.85, 0.1], [0.36 + x, 0.55, 0.05], 0.012, '#aeb7ba', 4))]);
-/** The tree of upgrades: old, enormous, and hung with one lantern for every few things you own. */
-export function lanterns(n) {
-  const ps = []; for (let i = 0; i < n; i++) { const a = i * 2.4, r = 1.8 + ((i * 7) % 10) * 0.31, y = 3.2 + ((i * 13) % 11) * 0.27; ps.push([Math.cos(a) * r, y, Math.sin(a) * r, i]); } return ps;
-}

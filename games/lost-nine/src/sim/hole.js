@@ -19,7 +19,7 @@ export const JOBS = {
   sand: { name: 'Bunkers', kinds: [K.SAND], weight: 1.5 },
   pond: { name: 'Pond', kinds: [K.ALGAE], weight: 2.5 },
   paths: { name: 'Paths', kinds: [K.DIRT], weight: 2 },
-  growth: { name: 'Overgrowth', kinds: [K.MOSS], weight: 5 },
+  growth: { name: 'Overgrowth', lawn: 'The yard', kinds: [K.MOSS], weight: 5 },
   holes: { name: 'Potholes', types: ['pothole'], weight: 1.5 },
   logs: { name: 'Fallen trees', types: ['log'], weight: 1 },
   junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
@@ -98,6 +98,8 @@ function layoutOf(def) {
   const surface = new Uint8Array(n), kind = new Uint8Array(n), full = new Uint8Array(n), base = new Float32Array(n), dir = new Uint8Array(n);
   const [gx, gz, gr] = greenOf(def), pond = def.pond ?? null;
 
+  /** The floor of the maintenance yard: old concrete, under thirty years of grass. */
+  const inYard = (x, z) => { const y = def.yard; if (!y) return false; const r = 2.4, dx = Math.max(0, Math.abs(x - y.x) - y.hw + r), dz = Math.max(0, Math.abs(z - y.z) - y.hd + r); return Math.hypot(dx, dz) < r + (noise2(x * 0.6, z * 0.6, def.seed + 61) - 0.5) * 0.7; };
   const onPath = (x, z) => {
     let best = 1e9;
     for (const path of def.paths ?? []) for (let i = 0; i + 1 < path.length; i++) best = Math.min(best, segDist(x, z, ...path[i], ...path[i + 1])[0] - def.pathWidth);
@@ -126,11 +128,11 @@ function layoutOf(def) {
       if (def.grounds) { /* no tee, no green */ } else if (Math.hypot(x - gx, z - gz) < gr - 2.2) s = S.GREEN;
       else if (Math.abs(ax) < 2.6 && az > -3.2 && az < 4) s = S.TEE;
       if (pond && pondEdge(pond, x, z, def.seed) > 0) s = S.WATER;
-      else if (def.paths && onPath(x, z)) s = S.PATH;
-      else for (const b of def.bunkers ?? []) if (blobEdge(b, x, z, def.seed + 21) > 0) s = S.BUNKER;
+      const court = inYard(x, z); if (court || (def.paths && s !== S.WATER && onPath(x, z))) s = S.PATH;
+      else if (s !== S.WATER) for (const b of def.bunkers ?? []) if (blobEdge(b, x, z, def.seed + 21) > 0) s = S.BUNKER;
       surface[c] = s;
       if (s === S.WATER) kind[c] = K.ALGAE;
-      else if (s === S.PATH) kind[c] = K.DIRT;
+      else if (s === S.PATH) kind[c] = court ? K.MOSS : K.DIRT;
       else if (s === S.BUNKER) kind[c] = K.SAND;
       else {
         kind[c] = (def.brambles ?? []).some((q) => blobEdge(q, x, z, def.seed + 41) > 0) ? K.BRAMBLE : K.WEED;

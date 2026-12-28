@@ -1,4 +1,4 @@
-/** Line icons on a 24 x 24 grid, used by the tree (canvas) and the tool belt (SVG). */
+/** Line icons on a 24 x 24 grid, used by the yard's price lists and the tool belt. */
 export const ICONS = {
   mower: 'M3 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 17h6M15 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 14V11h9l3 3M15 11L20 4h2',
   blade: 'M4 20L18 6c2-2 3-3 2-4c-6 1-11 6-14 12zM4 20l3-1M9 11l4 4', width: 'M3 12h18M7 8l-4 4l4 4M17 8l4 4l-4 4M12 5v14', drop: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9 15a3 3 0 0 0 3 3',
@@ -18,6 +18,7 @@ export const ICONS = {
   tornado: 'M3 4h18M5 8h13M8 12h9M9 16h6M12 20h2', wave: 'M2 12c2-5 4-5 6 0s4 5 6 0s4-5 6 0M4 19c2-3 4-3 6 0s4 3 6 0', hat: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 8V5h4v3', signpost: 'M12 22V3M12 5h7l2 2.500l-2 2.500h-7M12 12H5l-2 2.500L5 17h7',
   gopher: 'M6 21v-9a6 6 0 0 1 12 0v9M6 8a2 2 0 1 1 3-2M18 8a2 2 0 1 0-3-2M9.500 11v1M14.500 11v1M11 14h2v3h-2zM3 21h18', factory: 'M3 21V9l6 4V9l6 4V4h4l1 17zM7 17h2M12 17h2', ball: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 9v.6M14 9v.6M12 12v.6M9 14v.6M15 14v.6',
   cart: 'M3 16h17M4 16V9h7l3 4h6v3M5 4h12M6 4v5M15 4v9M5 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0', seat: 'M6 4v11h12M6 15l-1 5M18 15l1 5M10 11h7a1.500 1.500 0 0 1 1 1.500V15M9 4H4', broom: 'M20 3l-9 9M8 10l6 6l-3 5c-4 0-7-3-8-7zM6 15l3 3', magnet: 'M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4',
+  phone: 'M6 3h4l2 5l-3 2c1 2.500 2.500 4 5 5l2-3l5 2v4c0 1.500-1.500 2.500-3 2.500C10 20 4 14 3.500 6C3.500 4.500 4.500 3 6 3z', plank: 'M3 8h18v3H3zM3 14h18v3H3zM6 8v9M18 8v9', turf: 'M3 14h11a4 4 0 1 0-4-4M3 14v3h18v-3M14 14h7M6 14v-2M9 14v-2', sprinkler: 'M12 21v-9M8 21h8M10 12h4V9h-4zM12 9V7M7 8C5 6 4 6 3 7M17 8c2-2 3-2 4-1M8 4C6 3 5 3 4 4M16 4c2-1 3-1 4 0', trowel: 'M14 10l7-7M10 7l7 7l-13 6z',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', flag: 'M6 22V3l12 4l-12 5',
 };
 export const svg = (id, size = 24) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[id] ?? ICONS.flag}"/></svg>`;

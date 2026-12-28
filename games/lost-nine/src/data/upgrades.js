@@ -1,5 +1,5 @@
 /**
- * The upgrade tree: the only place names, costs, effects and jokes are written.
+ * Everything the yard sells: the only place names, costs, effects and jokes are written.
  *
  * fx(stats, rank)  applies an owned rank to the stats object (see BASE).
  * show(rank)       says what a rank gives, in plain words. rank 0 is "before buying".
@@ -23,7 +23,7 @@ const m = (v, d = 1) => `${+v.toFixed(d)} m`;
 const x = (v) => `x${+v.toFixed(2)}`;
 const pct = (v) => `${Math.round(v * 100)}%`;
 
-/** The machines, in order. Everything about how each one is drawn and driven hangs off its number. */
+/** The machines, in order. How each one is drawn, driven and parked hangs off its number. */
 export const MOWERS = ['Rusty push mower', 'Petrol mower', 'Ride-on mower', 'Tractor and gang reels', 'Combine harvester', 'The Colossus'];
 
 /** @type {any[]} */
@@ -227,10 +227,10 @@ export const NODES = [
     show: (r) => `Streak lasts ${3 + r * 3} s when you stop`, fx: (s, r) => { s.comboHold += r * 3; } },
   { id: 'coins', name: 'Loose change', limb: 'club', req: 'streak', ranks: 3, cost: 42, growth: 4.5, icon: 'coin', joke: 'Decades of holes in pockets.',
     show: (r) => r ? `Coins turn up in the weeds (${r} in 400 patches)` : 'The weeds are just weeds', fx: (s, r) => { s.coins = r / 400; } },
-  { id: 'cuttings', name: 'Take cuttings', limb: 'club', req: 'streak', ranks: 1, cost: 340, big: true, icon: 'sprout', joke: 'A little oak at every tee. The big one is being very brave about it.',
-    show: (r) => r ? 'Buy upgrades at any tee as well as at the oak' : 'You buy upgrades at the oak', fx: (s) => { s.shopRange = 1; } },
-  { id: 'twig', name: 'A lucky twig', limb: 'club', req: 'cuttings', ranks: 1, cost: 12000, needs: 3, icon: 'leafcut', joke: 'The oak knows you took it.',
-    show: (r) => r ? 'Buy upgrades anywhere' : 'You go to the trees; the trees do not come to you', fx: (s) => { s.shopRange = 2; } },
+  { id: 'cuttings', name: 'Lockers at every tee', limb: 'club', req: 'streak', ranks: 1, cost: 340, big: true, icon: 'lock', joke: 'You put money in. Something comes out. It is Grubb, mostly.',
+    show: (r) => r ? 'Buy anything from the locker at any tee, as well as in the yard' : 'You walk back to the yard to buy things', fx: (s) => { s.shopRange = 1; } },
+  { id: 'twig', name: 'Grubb\'s telephone number', limb: 'club', req: 'cuttings', ranks: 1, cost: 12000, needs: 3, icon: 'phone', joke: 'He answers on the ninth ring. He counts them.',
+    show: (r) => r ? 'Buy anything, anywhere. Press Tab' : 'You go to the yard. The yard does not come to you', fx: (s) => { s.shopRange = 2; } },
   { id: 'lucky', name: 'Lucky eye', limb: 'club', req: 'coins', ranks: 2, cost: 110, growth: 4.5, icon: 'eye', joke: 'The other eye is ordinary.',
     show: (r) => `Lost things glint from ${m(6 + r * 8)}, and pay ${x(1 + r)}`, fx: (s, r) => { s.findRange += r * 8; s.findPay += r; } },
   { id: 'coffee', name: 'Strong coffee', limb: 'club', req: 'whistle', ranks: 3, cost: 230, growth: 4.6, icon: 'cup', joke: 'Can stand a spoon up. Has dissolved a spoon.',
@@ -253,4 +253,11 @@ export const NODES = [
     show: (r) => r ? 'Everything pays half as much again. Again.' : 'By appointment to nobody', fx: (s) => { s.income *= 1.5; } },
 ];
 
+/** The stations of the yard: the paint on the sign, and what it says when nobody has spent anything there. */
 export const LIMBS = { mowing: 'Mowing', leaves: 'Leaves', clearing: 'Clearing', hauling: 'Hauling', staff: 'Staff', carts: 'The carts', club: 'The club' };
+export const STALLS = {
+  mowing: { tint: '#4f9440', name: 'Mower bay', at: 'at the mower bay', note: 'Three walls and a leak.' }, leaves: { tint: '#d9792a', name: 'Leaf shed', at: 'at the leaf shed', note: 'It has leaves in it. Nobody brought them.' },
+  clearing: { tint: '#b8433a', name: 'Tool wall', at: 'at the tool wall', note: 'All of the outlines, none of the tools.' }, hauling: { tint: '#93683a', name: 'Compost heap', at: 'at the compost heap', note: 'It is warm. We do not know why it is warm.' },
+  staff: { tint: '#3f86b8', name: 'Kevin\'s charging dock', at: 'at Kevin\'s dock', note: 'One plug. It is sparking, but in a friendly way.' }, carts: { tint: '#7a66bf', name: 'Cart garage', at: 'at the cart garage', note: 'A tarpaulin, and something under the tarpaulin.' },
+  club: { tint: '#c99a1c', name: 'Club office', at: 'at the club office', note: 'The last meeting was in 1987. It is still going.' },
+};

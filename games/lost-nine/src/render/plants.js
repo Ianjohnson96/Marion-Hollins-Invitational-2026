@@ -279,16 +279,6 @@ export function createTrees(world) {
   }
   return { group, lod(cam, reach) { for (const t of tiles) { const d = Math.hypot(Math.max(0, Math.abs(cam.x - t.x) - FOREST / 2), Math.max(0, Math.abs(cam.z - t.z) - FOREST / 2)), g = (d < 14 ? near : d < 58 ? mid : far)[t.kind]; t.m.visible = t.kind === 4 ? d < 42 : d < reach; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 42 && t.kind !== 4; } }, foliage: mat, kinds: near };
 }
-/** The old oak on the lawn: one of a kind, broad enough to hang fifty lanterns in. */
-/** A trunk that spreads into roots, with a hollow twist to it. */
-const oldTrunk = (h, r) => {
-  const g = new THREE.CylinderGeometry(r * 0.62, r, h, 40, 22, true), p = g.attributes.position; g.translate(0, h / 2 - 0.12, 0);
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)) + y * 0.16, d = Math.hypot(p.getX(i), p.getZ(i)), low = Math.max(0, 1 - Math.max(0, y) / 1.15) ** 2.6, root = Math.max(0, Math.cos(a * 3 + 0.6) * 0.6 + Math.cos(a * 5 + 2) * 0.4) ** 1.2, k = d * (1 + 0.07 * Math.cos(a * 6 + y) + 0.05 * Math.cos(a * 9)) + low * (0.28 + root * 1.25); p.setX(i, Math.cos(a - y * 0.16) * k); p.setZ(i, Math.sin(a - y * 0.16) * k); if (y < 0.3) p.setY(i, y - low * 0.1); }
-  g.computeVertexNormals(); const n = g.attributes.normal; for (let j = 0; j <= 22; j++) { const a = j * 41, b = a + 40, v = [n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)], l = Math.hypot(...v) || 1; for (const i of [a, b]) n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
-  return part(g, '#6b5140');
-};
-const oakTrunk = (h, r, branches) => { const limbs = branches.map(([a, y, l]) => part(cyl(r * 0.16, r * 0.4, l, 9), '#6b5140', { p: [Math.cos(a) * l * 0.36, y + l * 0.34, Math.sin(a) * l * 0.36], r: [Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8] })); return mergeGeometries([oldTrunk(h, r), ...limbs]); };
-export const greatOak = () => whole(oakTrunk(4.4, 0.66, [[0.3, 2.3, 4.6], [1.5, 2.6, 4.2], [2.6, 2.2, 4.8], [3.8, 2.7, 4.3], [4.9, 2.3, 4.6], [5.8, 3, 3.6]]), foliage([[3.4, 5.2, 0.9, 2.2, 0.7], [1.1, 5.4, 3.3, 2.2, 0.7], [-2.5, 5.1, 2.5, 2.3, 0.7], [-3.5, 5.4, -0.9, 2.1, 0.7], [-0.9, 5.2, -3.4, 2.3, 0.7], [2.4, 5.5, -2.5, 2.2, 0.7], [0, 6.9, 0, 3, 0.75], [1.6, 7.9, 0.9, 1.9, 0.75], [-1.6, 7.8, -0.7, 2, 0.75]], 30, 0.8, 5));
 /** Leaves for the treehouse on the seventh. */
 export const beechCrown = () => whole(trunkOf(0.3, 0.05, []), foliage([[0, 9.4, 0, 3, 0.75], [2.9, 8.5, 0.8, 2.2, 0.7], [-2.6, 8.7, 1.2, 2.2, 0.7], [0.4, 8.6, -2.8, 2.3, 0.7], [0.9, 8.9, 2.8, 1.9, 0.7], [-1.4, 10.8, -0.6, 1.9, 0.8]], 30, 0.9, 9));
 export { foliage, leafTexture, trunkOf, whole };

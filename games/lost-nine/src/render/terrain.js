@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { canvasTexture, glc, patch } from './shared.js';
 import { makeRng } from '../sim/rng.js';
+import { YARD } from '../data/course.js';
 
 /** Short blades of grass, thousands of them, drawn once and laid over the whole course. Grey, so any turf can wear it. */
 const bladeTexture = () => {
@@ -67,6 +68,12 @@ const GROUND = /* glsl */`
     vec3 tar = mix(${glc('#aaa496')}, ${glc('#c2baa8')}, patchy * .7 + n2 * .3) * (.9 + .2 * grit); tar = mix(tar, ${glc('#d9c9a2')}, bloom * .28); tar = mix(tar, ${glc('#5f5b4c')}, crack * (.75 - .5 * bloom)); tar = mix(tar, ${glc('#8f8b80')}, step(.62, vnoise(xz * .33 + 41.)) * .4);
     vec3 moss = mix(${glc('#5a6a2c')}, ${glc('#7c8a3e')}, n2) * (.6 + .85 * blade); float over = smoothstep(.0, .22, c.h);
     col = mix(tar, moss, over * (.62 + .38 * smoothstep(.25, .6, n1 * .6 + n2 * .4)));
+  } else if (c.surf > 6.5 && c.own > 18.5 && abs(xz.x - ${(YARD.x - 0.5).toFixed(1)}) < ${(YARD.hw + 1).toFixed(1)} && abs(xz.y - ${YARD.z.toFixed(1)}) < ${(YARD.hd + 0.7).toFixed(1)}) {
+    // The yard: poured in slabs before the war, and dripped on ever since.
+    vec2 q = xz / 2.9 + vec2(.13, .41), id = floor(q), f = fract(q); float r = hash12(id + 5.), joint = smoothstep(.0, .02, min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) - .004), crack = smoothstep(.022, .0, abs(vnoise(xz * 1.1 + id * 7.) - .5)) * step(.55, r);
+    vec3 slab = mix(${glc('#a39d8e')}, ${glc('#bdb6a3')}, r * .7 + n1 * .3) * (.88 + .2 * n3 + .08 * hash12(floor(xz * 60.))); float oil = smoothstep(.66, .78, vnoise(xz * .55 + 31.)) * (.5 + .5 * n2);
+    slab = mix(slab, ${glc('#4f4a42')}, oil * .5); slab = mix(slab, ${glc('#5d6238')}, max(1. - joint, crack * .8) * .85); slab = mix(slab, slab * vec3(.9, 1., .82), smoothstep(.55, .8, vnoise(xz * .9 + 3.)) * .5);
+    vec3 moss = mix(${glc('#57682c')}, ${glc('#7a8a3c')}, n2) * (.6 + .85 * blade); col = mix(slab, moss, smoothstep(.0, .2, c.h) * (.6 + .4 * smoothstep(.25, .6, n1)));
   } else if (c.surf > 6.5) {
     vec2 q = xz * vec2(1.15, 1.6); q.x += step(.5, fract(q.y * .5)) * .5;
     vec2 id = floor(q), f = fract(q); float r = hash12(id);

@@ -1,11 +1,11 @@
 /**
- * Grafts: the one part of the tree you cannot have all of. Once a limb has enough levels on it, one of two
- * cuttings can be tied on for good or for now. Swapping costs nothing, but it has to be done at the oak.
+ * Specials: the one thing in the yard you cannot have all of. Once a station has enough levels fitted, Grubb will build
+ * one of two for it. Swapping costs nothing, but it has to be done at the station (or by whatever way you can buy there).
  */
-export const GRAFT_AT = 8;
+export const SPECIAL_AT = 8;
 
-/** Two for every limb. fx works on the finished stats, after every upgrade and repair. */
-export const GRAFTS = {
+/** Two for every station. fx works on the finished stats, after every upgrade and repair. */
+export const SPECIALS = {
   mowing: [
     { id: 'hare', name: 'The hare', icon: 'gauge', joke: 'It has places to be. All of them are grass.', text: 'All your mowers drive 20% faster', fx: (s) => { s.mowSpeed *= 1.2; } },
     { id: 'ruler', name: 'The ruler', icon: 'stripes', joke: 'Other lines have been told about these lines.', text: 'Straight mowing pays 30% more', fx: (s) => { s.straight += 0.3; } },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, toolsOwned } from '../src/sim/game.js';
-import { NODES } from '../src/data/tree.js';
+import { NODES } from '../src/data/upgrades.js';
 import { ALL_REPAIRS } from '../src/data/club.js';
 import { frontOf } from '../src/data/course.js';
 import { buy } from '../src/sim/upgrades.js';
@@ -28,9 +28,18 @@ it('keeps every hole as you left it', () => { const g = createGame(), h = g.hole
 it('needs a strong enough mower, and says so', () => { const g = createGame(), h = on(g, 3); go(g, 2, { z: 1, using: true, tool: 1 }); expect(h.progress('weeds')).toBe(0); expect(type(g, 'tough')[0]).toMatchObject({ need: 2 }); g.owned.engine = 1; g.refresh(); go(g, 3, { z: 1, yaw: 2, using: true, tool: 1 }); expect(h.progress('weeds')).toBeGreaterThan(0); });
 it('hands over tools as they are bought', () => { const g = createGame(); expect(toolsOwned(g)).toEqual([1, 2]); go(g, 1, { tool: 7, using: true }); expect(type(g, 'swing')).toHaveLength(0); expect(toolsOwned(rich())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); });
 it('a long pause or odd input does no harm', () => { const g = createGame(); g.step(30, { yaw: 0, z: 50, x: -50, using: true, tool: 1 }); expect(Number.isFinite(g.player.x + g.player.z + g.cash)).toBe(true); expect(g.player.speed).toBeLessThan(12); });
-it('sells upgrades at the oak, then at tees, then anywhere', () => {
-  const g = createGame(), [ox, oz] = g.course.oak; put(g, ox + 3, oz + 3); expect(g.shopAt().d).toBe(0); put(g, ...g.course.holes[4].tee); expect(g.shopAt().d).toBeGreaterThan(10);
-  g.owned.cuttings = 1; g.refresh(); expect(g.shopAt().d).toBe(0); put(g, ...g.course.holes[4].spine[3]); expect(g.shopAt().d).toBeGreaterThan(10); g.owned.twig = 1; g.refresh(); expect(g.shopAt().d).toBe(0);
+it('sells each kind of upgrade at its own station, then everything at tees, then anywhere', () => {
+  const g = createGame(); for (const limb in g.course.stations) { put(g, ...g.counter(limb)); expect(g.station()).toBe(limb); expect(g.shopAt(limb).d).toBe(0); go(g, 0.1); expect(g.action).toMatchObject({ id: 'shop', limb }); g.events.length = 0; g.step(0.05, { yaw: 0, interact: true }); expect(type(g, 'openshop')[0].limb).toBe(limb); }
+  put(g, ...g.counter('mowing')); expect(g.shopAt('club').d).toBeGreaterThan(5); put(g, ...g.course.holes[4].tee); expect(g.station()).toBeNull(); expect(g.shopAt().d).toBeGreaterThan(10);
+  g.owned.cuttings = 1; g.refresh(); expect(g.shopAt('leaves').d).toBe(0); put(g, ...g.course.holes[4].spine[3]); expect(g.shopAt().d).toBeGreaterThan(10); g.owned.twig = 1; g.refresh(); expect(g.shopAt('staff').d).toBe(0);
+});
+it('lets you reach every station on foot, and parks machines where they pin nobody', () => {
+  const g = rich(); g.player.tool = 2; expect(g.parked()).toHaveLength(6); expect(createGame().parked()).toEqual([]);
+  for (const limb in g.course.stations) { put(g, -2, -1); let t = 0; const [x, z] = g.counter(limb); while (t++ < 400 && g.station() !== limb) { const [ax, az] = g.world.around(g.player.x, g.player.z, x, z); g.step(0.05, { x: 0, z: 1, tool: 2, yaw: Math.atan2(g.player.x - ax, g.player.z - az) }); } expect(g.station(), limb).toBe(limb); }
+});
+it('has Grubb walk to where you are, talk about what you buy, and never stand in your way', () => {
+  const g = createGame(); g.cash = 1e6; put(g, ...g.counter('leaves')); go(g, 14); const [x, z] = g.counter('leaves'); expect(Math.hypot(g.grubb.x - x, g.grubb.z - z)).toBeLessThan(3.5);
+  buy(g, 'blade'); expect(g.grubb.say).toMatch(/hammer/); expect(g.grubb.sayFor).toBeGreaterThan(2); for (let i = 0; i < 40; i++) { put(g, g.grubb.x + 0.2, g.grubb.z); go(g, 0.3); expect(Math.hypot(g.grubb.x - g.player.x, g.grubb.z - g.player.z)).toBeGreaterThan(0.5); for (const b of g.world.boxes) expect(Math.abs(g.grubb.x - b.x) < b.hw - 0.2 && Math.abs(g.grubb.z - b.z) < b.hd - 0.2).toBe(false); }
 });
 it('building work costs money once, takes work, and changes something', () => {
   const g = createGame(); put(g, ...frontOf(g.course.buildings.barn)); go(g, 0.1); expect(g.action).toMatchObject({ id: 'repair', ok: false }); g.step(0.05, { yaw: 0, interact: true }); expect(g.sites).toEqual({});

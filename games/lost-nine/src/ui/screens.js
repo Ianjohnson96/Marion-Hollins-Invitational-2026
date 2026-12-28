@@ -3,7 +3,7 @@ import { REPAIRS } from '../data/club.js';
 import { drawMap } from './map.js';
 import { money, time } from './format.js';
 
-const KEYS = [['W A S D', 'walk'], ['Mouse or arrows', 'look'], ['Left button or Space', 'work'], ['E', 'use what is in front of you'], ['F or right button', 'keep the tool on'], ['1 to 8, or scroll', 'change tool'], ['Tab', 'upgrade tree'], ['M', 'map'], ['Shift', 'hurry, or drive the cart'], ['T', 'whistle for Gerald'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'walk'], ['Mouse or arrows', 'look'], ['Left button or Space', 'work'], ['E', 'use what is in front of you'], ['F or right button', 'keep the tool on'], ['1 to 8, or scroll', 'change tool'], ['Tab', 'upgrades'], ['M', 'map'], ['Shift', 'hurry, or drive the cart'], ['T', 'whistle for Gerald'], ['Esc', 'pause']];
 /** Title, pause, settings, map, club and the end. One at a time. */
 export function createScreens(root, api) {
   let el = null, back = null;
@@ -25,8 +25,8 @@ export function createScreens(root, api) {
     confirmNew(cancel) { open('sheet', `<div><h2>Start again?</h2><p>This lets the whole course grow back and hands the upgrades to Gerald. It cannot be undone.</p><div class="row"><button class="plain" data-do="no">Keep my game</button><button class="go" data-do="yes">Start a new game</button></div></div>`, { no: cancel, yes: () => api.newGame() }, cancel); el.querySelector('.plain').focus(); },
     pause() {
       const g = api.game();
-      open('sheet', `<div><h2>Tea break</h2><div class="row"><button class="go" data-do="play">Back to work</button><button class="plain" data-do="map">Map</button><button class="plain" data-do="club">The club</button><button class="plain" data-do="tree">Upgrade tree</button><button class="plain" data-do="settings">Settings</button><button class="plain" data-do="title">Title screen</button>${g.ended ? '<button class="plain" data-do="next">Start the next course</button>' : ''}</div><ul class="keys">${KEYS.map(([k, v]) => `<li><kbd>${k}</kbd> ${v}</li>`).join('')}</ul></div>`,
-        { play: () => api.play(), map: () => S.map(), club: () => S.club(), tree: () => api.tree(), settings: () => S.settings(() => S.pause()), title: () => api.toTitle(), next: () => S.next(() => S.pause()) }, () => api.play());
+      open('sheet', `<div><h2>Tea break</h2><div class="row"><button class="go" data-do="play">Back to work</button><button class="plain" data-do="map">Map</button><button class="plain" data-do="club">The club</button><button class="plain" data-do="shop">Upgrades</button><button class="plain" data-do="settings">Settings</button><button class="plain" data-do="title">Title screen</button>${g.ended ? '<button class="plain" data-do="next">Start the next course</button>' : ''}</div><ul class="keys">${KEYS.map(([k, v]) => `<li><kbd>${k}</kbd> ${v}</li>`).join('')}</ul></div>`,
+        { play: () => api.play(), map: () => S.map(), club: () => S.club(), shop: () => api.shop(), settings: () => S.settings(() => S.pause()), title: () => api.toTitle(), next: () => S.next(() => S.pause()) }, () => api.play());
     },
     settings(done) {
       const s = api.settings, range = (k, label, a, b, st) => `<label>${label}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`, tick = (k, label) => `<label>${label}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;

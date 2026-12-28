@@ -110,7 +110,7 @@ export const LETTERS = {
   ],
   19: [
     { at: 0.04, cheque: 12, text: 'We can hear something on the lawn. If it is burglars, the good silver is in the shed. If it is a groundskeeper, so is the mower.' },
-    { at: 0.18, cheque: 25, text: 'There is an oak on the lawn. It is very wise, and it does upgrades. We do not know how else to put this.' },
+    { at: 0.18, cheque: 25, text: 'There is a man in the yard. He was there when we closed. We did like to think somebody had told him.' },
     { at: 0.4, cheque: 60, text: 'We have seen daylight through the hedge. Two of us screamed.' },
     { at: 0.75, cheque: 400, text: 'The lawn is looking well. We are told there is also a golf course.' },
   ],

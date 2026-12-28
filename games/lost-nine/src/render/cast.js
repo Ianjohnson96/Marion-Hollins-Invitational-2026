@@ -23,7 +23,7 @@ export function createCast(view, scene, world) {
   return {
     heap: 0, trailer,
     /** Opening day: everybody out on the lawn, looking at the front door. */
-    party(game) { if (guests.length) return; for (let i = 0; i < 26; i++) { const a = (i / 26 - 0.5) * 2.6, r = 7 + (i % 4) * 1.7, o = add(golfer(i * 7 + 2)), x = 1.5 + Math.sin(a) * r, z = -16 + Math.cos(a) * r; if (Math.hypot(x - game.course.oak[0], z - game.course.oak[1]) < 2) continue; o.position.set(x, y(x, z), z); o.userData.at = [x, z]; guests.push(o); } },
+    party(game) { if (guests.length) return; for (let i = 0; i < 26; i++) { const a = (i / 26 - 0.5) * 2.6, r = 7 + (i % 4) * 1.7, o = add(golfer(i * 7 + 2)), x = 1.5 + Math.sin(a) * r, z = -16 + Math.cos(a) * r; o.position.set(x, y(x, z), z); o.userData.at = [x, z]; guests.push(o); } },
     frame(dt, game) {
       const t = view.t, p = game.player, s = game.stats, H = game.helpers, C = view.camera.position, P = view.particles, fx = view.fx, show = game.shows.now;
       // Gerald and his cart

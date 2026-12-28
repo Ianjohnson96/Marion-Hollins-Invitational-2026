@@ -1,6 +1,6 @@
-import { NODES, BASE } from '../data/tree.js';
+import { NODES, BASE, LIMBS } from '../data/upgrades.js';
 import { ALL_REPAIRS } from '../data/club.js';
-import { GRAFTS, GRAFT_AT } from '../data/grafts.js';
+import { SPECIALS, SPECIAL_AT } from '../data/specials.js';
 
 export const byId = new Map(NODES.map((n) => [n.id, n]));
 
@@ -8,14 +8,14 @@ export const byId = new Map(NODES.map((n) => [n.id, n]));
 export const cost = (node, rank) => Math.round(node.cost * (node.growth ?? 1) ** rank);
 
 /** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one. */
-export function deriveStats(owned, built = {}, courses = 0, grafts = {}) {
+export function deriveStats(owned, built = {}, courses = 0, specials = {}) {
   const s = { ...BASE };
   for (const n of NODES) if (owned[n.id]) n.fx(s, owned[n.id]);
   for (const r of ALL_REPAIRS) if (built[r.id]) r.fx(s);
   s.kevins += s.kevins ? s.interns + s.factory : 0;
   s.goats += s.goats ? s.interns : 0;
   s.drones += s.drones ? s.interns : 0;
-  for (const limb in GRAFTS) GRAFTS[limb].find((g) => g.id === grafts[limb])?.fx(s);
+  for (const limb in SPECIALS) SPECIALS[limb].find((g) => g.id === specials[limb])?.fx(s);
   // Each course already restored makes the next one a little quicker.
   s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25;
   return s;
@@ -49,16 +49,24 @@ export function buy(game, id) {
   if (!node || nodeState(game, node) !== 'ready') return false;
   const r = game.owned[id] ?? 0, price = cost(node, r);
   game.cash -= price; game.owned[id] = r + 1; game.refresh();
-  game.events.push({ type: 'buy', id, rank: r + 1, price, big: !!node.big && !r });
+  game.events.push({ type: 'buy', id, limb: node.limb, rank: r + 1, price, big: !!node.big && !r }); game.grubb?.sold(node, node.limb);
   return true;
 }
 
-/** Levels owned on a limb. */
-export const limbLevels = (game, limb) => NODES.reduce((a, n) => a + (n.limb === limb ? game.owned[n.id] ?? 0 : 0), 0);
-export const graftOpen = (game, limb) => !!GRAFTS[limb] && limbLevels(game, limb) >= GRAFT_AT;
+/** Levels bought at a station, and how many there are. */
+export const levels = (game, limb) => NODES.reduce((a, n) => a + (n.limb === limb ? game.owned[n.id] ?? 0 : 0), 0);
+export const LEVELS = Object.fromEntries(Object.keys(LIMBS).map((l) => [l, NODES.reduce((a, n) => a + (n.limb === l ? n.ranks : 0), 0)]));
+/** How done up a station is: 0 a wreck, 1 patched, 2 tidy, 3 the pride of the yard. */
+export function polish(game, limb) { const n = levels(game, limb), k = n / LEVELS[limb]; return !n ? 0 : k < 0.3 ? 1 : k < 0.75 ? 2 : 3; }
+export const specialOpen = (game, limb) => !!SPECIALS[limb] && levels(game, limb) >= SPECIAL_AT;
 
-/** Tie one of a limb's two cuttings on, in place of the other. @returns {boolean} */
-export function graft(game, limb, id) {
-  if (!graftOpen(game, limb) || game.grafts[limb] === id || !GRAFTS[limb].some((g) => g.id === id)) return false;
-  game.grafts[limb] = id; game.refresh(); game.events.push({ type: 'buy', id: `graft:${id}`, rank: 1, price: 0, big: true, graft: true }); return true;
+/** Fit one of a station's two specials, in place of the other. @returns {boolean} */
+export function fitSpecial(game, limb, id) {
+  if (!specialOpen(game, limb) || game.specials[limb] === id || !SPECIALS[limb].some((g) => g.id === id)) return false;
+  game.specials[limb] = id; game.refresh(); game.events.push({ type: 'buy', id: `special:${id}`, limb, rank: 1, price: 0, big: true }); game.grubb?.sold(null, limb); return true;
+}
+/** How many things you could buy this minute, by station, with one more for a special waiting to be chosen. */
+export function wants(game) {
+  const out = {}; for (const n of NODES) if (nodeState(game, n) === 'ready') out[n.limb] = (out[n.limb] ?? 0) + 1;
+  for (const l in SPECIALS) if (!game.specials[l] && specialOpen(game, l)) out[l] = (out[l] ?? 0) + 1; return out;
 }

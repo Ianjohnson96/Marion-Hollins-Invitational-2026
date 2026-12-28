@@ -96,17 +96,25 @@ function crosses(b, r, ax, az, bx, bz) {
   return t0 < t1;
 }
 
+/** Every corner a walker can turn at, how far each is from every other on foot, and which to make for first. */
+function cornersOf(boxes) {
+  const at = boxes.flatMap((b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [b.x + i * (b.hw + 0.8), b.z + j * (b.hd + 0.8)])).filter(([x, z]) => boxes.every((b) => Math.abs(x - b.x) > b.hw + 0.32 || Math.abs(z - b.z) > b.hd + 0.32)), n = at.length;
+  const far = at.map((a, i) => at.map((b, k) => (i === k ? 0 : boxes.some((q) => crosses(q, 0.2, ...a, ...b)) ? Infinity : Math.hypot(a[0] - b[0], a[1] - b[1])))), via = far.map((row) => row.map((_, k) => k));
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (far[i][k] + far[k][j] < far[i][j]) { far[i][j] = far[i][k] + far[k][j]; via[i][j] = via[i][k]; }
+  return { at, far, via };
+}
+
 /** Landmarks you cannot walk through, and how big round they are. */
 const SOLID = { boat: 2, boathouse: 2, junktower: 2, chapel: 2, treehouse: 1.3, windmill: 2.6, cider: 2.2, greenhouse: 2.4, flamingo: 0.6, bus: 1.9, volcano: 3.6, dinosaur: 1.5, saucer: 1.2, bigball: 1.4 };
 
 /** One course with its holes, its lawn and its cart paths, in whatever state the save says. */
 export function createWorld(course, saved = {}) {
-  const land = landOf(course), [ox, oz] = course.oak, B = Object.values(course.buildings);
+  const land = landOf(course), B = [...Object.values(course.buildings), ...Object.values(course.stations)];
   const holes = course.areas.map((d) => createHole(d, saved[d.id]?.grid ?? null));
   for (const h of holes) { h.y = land.y; h.leaves = createLeaves(h, saved[h.def.id]?.leaves ?? null); }
   // Things too big to walk through. Buildings are boxes; the rest are round.
-  const round = [[ox, oz, 1.05], ...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => SOLID[d.landmark]).map((d) => [d.mark[0], d.mark[1], SOLID[d.landmark]])];
-  const boxes = B.filter((b) => !b.round);
+  const round = [...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => SOLID[d.landmark]).map((d) => [d.mark[0], d.mark[1], SOLID[d.landmark]])];
+  const boxes = B.filter((b) => !b.round), corners = cornersOf(boxes);
   return {
     ...land, course, holes, round, boxes,
     byId: (n) => holes[n - 1],
@@ -114,17 +122,10 @@ export function createWorld(course, saved = {}) {
     at: (x, z) => holes.find((h) => h.inside(x, z)) ?? null,
     /** Where to step next to get from a to b without walking through a building. */
     around(ax, az, bx, bz, r = 0.15) {
-      for (const b of boxes) {
-        if (Math.hypot(ax - b.x, az - b.z) > 40 || !crosses(b, r, ax, az, bx, bz)) continue;
-        const w = b.hw + r + 0.8, d = b.hd + r + 0.8, corners = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([i, j]) => [b.x + i, b.z + j]); let best = null, bd = 1e9;
-        // Round one corner if that is enough, otherwise two.
-        corners.forEach((c, i) => {
-          if (crosses(b, r, ax, az, ...c)) return; const near = Math.hypot(c[0] - ax, c[1] - az);
-          for (const o of [c, corners[(i + 1) % 4], corners[(i + 3) % 4]]) { if (crosses(b, r, ...o, bx, bz)) continue; const q = near + Math.hypot(o[0] - c[0], o[1] - c[1]) + Math.hypot(bx - o[0], bz - o[1]); if (q < bd) { bd = q; best = near < 0.3 && o !== c ? o : c; } }
-        });
-        if (best) return best;
-      }
-      return [bx, bz];
+      if (!boxes.some((b) => Math.hypot(ax - b.x, az - b.z) < 40 && crosses(b, r, ax, az, bx, bz))) return [bx, bz];
+      const { at, far, via } = corners, clear = (px, pz, qx, qz) => !boxes.some((b) => crosses(b, 0.1, px, pz, qx, qz)), end = at.map((c) => (clear(c[0], c[1], bx, bz) ? Math.hypot(c[0] - bx, c[1] - bz) : Infinity)); let best = null, bd = Infinity;
+      at.forEach((c, i) => { const near = Math.hypot(c[0] - ax, c[1] - az); if (near >= bd || !clear(ax, az, ...c)) return; for (let k = 0; k < at.length; k++) { const q = near + far[i][k] + end[k]; if (q < bd) { bd = q; best = near < Math.max(0.35, r) ? (i === k ? [bx, bz] : at[via[i][k]]) : c; } } });
+      return best ?? [bx, bz];
     },
     /** Keep a walker of radius r out of trunks and walls. */
     collide(p, r = 0.3) {

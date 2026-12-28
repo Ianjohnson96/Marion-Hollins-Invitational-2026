@@ -7,7 +7,7 @@ const PI = Math.PI, WHITE = '#f2ecda', MINT = '#a9cdb0', OLD = '#b8ab8a', TILE =
 // Every building is drawn facing +z, standing on y = 0, in whatever state its repairs have reached. `has(id)` says which jobs are done.
 
 /** A pitched roof with its ridge along x, laid in rows. `holes` lets the weather in. */
-function pitched(w, d, y, h, col, { over = 0.45, holes = false, wall = OLD } = {}) {
+export function pitched(w, d, y, h, col, { over = 0.45, holes = false, wall = OLD } = {}) {
   const run = d / 2 + over, rise = h * run / (d / 2), L = Math.hypot(run, rise), a = Math.atan2(rise, run), out = [], y0 = y + h - rise;
   for (const s of [-1, 1]) {
     out.push(part(box(w + over * 2, 0.12, L, 0.02), col, { p: [0, y0 + rise / 2, s * run / 2], r: [s * a, 0, 0] }));
@@ -20,9 +20,9 @@ function pitched(w, d, y, h, col, { over = 0.45, holes = false, wall = OLD } = {
   for (const s of [-1, 1]) out.push(part(g, wall, { p: [s * w / 2 - 0.06, y, 0], r: [0, PI / 2, 0] }));
   return out;
 }
-const walls = (w, h, d, col, line = null) => [part(box(w, h, d, 0.04), col, { p: [0, h / 2, 0] }), ...(line ? Array.from({ length: Math.floor(h / 0.34) }, (_, i) => part(box(w + 0.05, 0.025, d + 0.05, 0.005), line, { p: [0, 0.3 + i * 0.34, 0] })) : []), part(box(w + 0.14, 0.3, d + 0.14, 0.03), '#9a958a', { p: [0, 0.15, 0] })];
-const pane = (x, y, z, w, h, open, trim = WHITE, tilt = 0) => [part(box(w + 0.18, h + 0.18, 0.08), trim, { p: [x, y, z] }), part(box(w, h, 0.1), open ? LIT : GLASS, { p: [x, y, z + 0.01] }), ...(open ? [part(box(0.05, h, 0.12), trim, { p: [x, y, z + 0.02] }), part(box(w, 0.05, 0.12), trim, { p: [x, y, z + 0.02] }), part(box(w + 0.3, 0.07, 0.2), trim, { p: [x, y - h / 2 - 0.1, z + 0.06] })] : [part(box(w + 0.4, 0.24, 0.06), '#9a7a52', { p: [x, y + h * 0.22, z + 0.1], r: [0, 0, 0.16 + tilt] }), part(box(w + 0.4, 0.24, 0.06), '#8a6a46', { p: [x, y - h * 0.22, z + 0.1], r: [0, 0, -0.12 + tilt] })])];
-const flowersIn = (x, y, z, w, n = 7) => [part(box(w, 0.2, 0.24, 0.03), WOOD, { p: [x, y, z] }), ...Array.from({ length: n }, (_, i) => part(ball(0.085, 8, 6), ['#e5452f', '#ffcf24', '#d86aa0', '#ffffff'][i % 4], { p: [x + (i / (n - 1) - 0.5) * w * 0.86, y + 0.17 + (i % 2) * 0.05, z + 0.03] })), part(box(w * 0.94, 0.1, 0.2, 0.04), '#4f8a3a', { p: [x, y + 0.11, z] })];
+export const walls = (w, h, d, col, line = null) => [part(box(w, h, d, 0.04), col, { p: [0, h / 2, 0] }), ...(line ? Array.from({ length: Math.floor(h / 0.34) }, (_, i) => part(box(w + 0.05, 0.025, d + 0.05, 0.005), line, { p: [0, 0.3 + i * 0.34, 0] })) : []), part(box(w + 0.14, 0.3, d + 0.14, 0.03), '#9a958a', { p: [0, 0.15, 0] })];
+export const pane = (x, y, z, w, h, open, trim = WHITE, tilt = 0) => [part(box(w + 0.18, h + 0.18, 0.08), trim, { p: [x, y, z] }), part(box(w, h, 0.1), open ? LIT : GLASS, { p: [x, y, z + 0.01] }), ...(open ? [part(box(0.05, h, 0.12), trim, { p: [x, y, z + 0.02] }), part(box(w, 0.05, 0.12), trim, { p: [x, y, z + 0.02] }), part(box(w + 0.3, 0.07, 0.2), trim, { p: [x, y - h / 2 - 0.1, z + 0.06] })] : [part(box(w + 0.4, 0.24, 0.06), '#9a7a52', { p: [x, y + h * 0.22, z + 0.1], r: [0, 0, 0.16 + tilt] }), part(box(w + 0.4, 0.24, 0.06), '#8a6a46', { p: [x, y - h * 0.22, z + 0.1], r: [0, 0, -0.12 + tilt] })])];
+export const flowersIn = (x, y, z, w, n = 7) => [part(box(w, 0.2, 0.24, 0.03), WOOD, { p: [x, y, z] }), ...Array.from({ length: n }, (_, i) => part(ball(0.085, 8, 6), ['#e5452f', '#ffcf24', '#d86aa0', '#ffffff'][i % 4], { p: [x + (i / (n - 1) - 0.5) * w * 0.86, y + 0.17 + (i % 2) * 0.05, z + 0.03] })), part(box(w * 0.94, 0.1, 0.2, 0.04), '#4f8a3a', { p: [x, y + 0.11, z] })];
 
 function clockFace(going) {
   const g = group(mesh([part(cyl(0.62, 0.62, 0.12, 28), '#3a4a42', { r: [PI / 2, 0, 0] }), part(cyl(0.54, 0.54, 0.14, 28), '#f7f2e2', { r: [PI / 2, 0, 0] }), ...Array.from({ length: 12 }, (_, i) => part(box(0.035, 0.1, 0.02, 0.004), '#26302b', { p: [Math.sin(i * PI / 6) * 0.45, Math.cos(i * PI / 6) * 0.45, 0.075], r: [0, 0, -i * PI / 6] }))]));

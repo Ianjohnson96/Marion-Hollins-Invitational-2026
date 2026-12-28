@@ -29,7 +29,7 @@ export function createGround(world) {
   const lw = world.w, lh = world.h, lie = new Uint16Array(lw * lh * 4), half = THREE.DataUtils.toHalfFloat;
   // Shade gathers under every tree and against every wall.
   const open = new Float32Array(lw * lh).fill(1), dark = (x, z, r, k) => { const a = x - world.x0, b = z - world.z0, n = Math.ceil(r); for (let j = Math.max(0, Math.floor(b - n)); j <= Math.min(lh - 1, b + n); j++) for (let i = Math.max(0, Math.floor(a - n)); i <= Math.min(lw - 1, a + n); i++) { const d = Math.hypot(i - a, j - b) / r; if (d < 1) open[j * lw + i] *= 1 - k * (1 - d * d) ** 1.5; } };
-  for (const t of world.trees) dark(t.x, t.z, [4.4, 3, 4.6, 3.4, 1.6][t.kind] * t.s, 0.62); dark(...course.oak, 6.5, 0.6); for (const id in course.buildings) { const b = course.buildings[id]; dark(b[0] ?? b.x, b[1] ?? b.z, 7.5, 0.6); }
+  for (const t of world.trees) dark(t.x, t.z, [4.4, 3, 4.6, 3.4, 1.6][t.kind] * t.s, 0.62); for (const id in course.buildings) { const b = course.buildings[id]; dark(b[0] ?? b.x, b[1] ?? b.z, 7.5, 0.6); }
   for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) { const o = (j * lw + i) * 4, x = world.x0 + i, z = world.z0 + j; lie[o] = half(world.y(x, z)); lie[o + 1] = half(world.edge(x, z)); lie[o + 2] = half(world.near(x, z)); lie[o + 3] = half(Math.max(0.08, open[j * lw + i])); }
   const land = new THREE.DataTexture(lie, lw, lh, THREE.RGBAFormat, THREE.HalfFloatType); land.minFilter = land.magFilter = THREE.LinearFilter;
   for (const t of [state, base, land]) t.needsUpdate = true;

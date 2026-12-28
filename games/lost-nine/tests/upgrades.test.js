@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { LIMBS, NODES } from '../src/data/tree.js';
+import { LIMBS, NODES, STALLS } from '../src/data/upgrades.js';
 import { ALL_REPAIRS, REPAIRS } from '../src/data/club.js';
 import { FINDS, FINISHED, LETTERS } from '../src/data/letters.js';
-import { COURSES, BUILDINGS } from '../src/data/course.js';
-import { GRAFTS, GRAFT_AT } from '../src/data/grafts.js';
-import { buy, byId, cost, deriveStats, graft, graftOpen, limbLevels, nodeState } from '../src/sim/upgrades.js';
+import { COURSES, BUILDINGS, STATIONS } from '../src/data/course.js';
+import { SPECIALS, SPECIAL_AT } from '../src/data/specials.js';
+import { buy, byId, cost, deriveStats, fitSpecial, levels, nodeState, polish, specialOpen, wants } from '../src/sim/upgrades.js';
 import { createGame } from '../src/sim/game.js';
 import { ICONS } from '../src/ui/icons.js';
 
@@ -33,13 +33,18 @@ it('has words for every hole and a place for every building', () => {
   for (const id in REPAIRS) { expect(BUILDINGS[id]).toBeTruthy(); const c = REPAIRS[id].jobs.map((j) => j.cost); expect([...c].sort((a, b) => a - b)).toEqual(c); }
 });
 
-it('lets each limb carry one graft of two, swapped freely, and each does something', () => {
-  const g = free(); expect(Object.keys(GRAFTS).sort()).toEqual(Object.keys(LIMBS).sort()); expect(graft(g, 'mowing', 'hare')).toBe(false);
+it('lets each station carry one special of two, swapped freely, and each does something', () => {
+  const g = free(); expect(Object.keys(SPECIALS).sort()).toEqual(Object.keys(LIMBS).sort()); expect(fitSpecial(g, 'mowing', 'hare')).toBe(false);
   for (let pass = 0; pass < 14; pass++) for (const n of NODES) while (nodeState(g, n) === 'ready') buy(g, n.id);
-  for (const limb in GRAFTS) {
-    expect(GRAFTS[limb]).toHaveLength(2); expect(limbLevels(g, limb)).toBeGreaterThan(GRAFT_AT); const seen = new Set([JSON.stringify(g.stats)]);
-    for (const q of GRAFTS[limb]) { expect(ICONS[q.icon], q.icon).toBeTruthy(); const cash = g.cash; expect(graft(g, limb, q.id)).toBe(true); expect(graft(g, limb, q.id)).toBe(false); expect(g.cash).toBe(cash); seen.add(JSON.stringify(g.stats)); }
-    expect(seen.size, limb).toBe(3); expect(graft(g, limb, 'nothing')).toBe(false);
+  for (const limb in SPECIALS) {
+    expect(SPECIALS[limb]).toHaveLength(2); expect(levels(g, limb)).toBeGreaterThan(SPECIAL_AT); const seen = new Set([JSON.stringify(g.stats)]);
+    for (const q of SPECIALS[limb]) { expect(ICONS[q.icon], q.icon).toBeTruthy(); const cash = g.cash; expect(fitSpecial(g, limb, q.id)).toBe(true); expect(fitSpecial(g, limb, q.id)).toBe(false); expect(g.cash).toBe(cash); seen.add(JSON.stringify(g.stats)); }
+    expect(seen.size, limb).toBe(3); expect(fitSpecial(g, limb, 'nothing')).toBe(false);
   }
 });
-it('opens a graft at the right level', () => { const g = free(); g.owned.blade = 2; g.owned.deck = 3; g.owned.grease = 2; expect(graftOpen(g, 'mowing')).toBe(false); g.owned.stripes = 1; expect(graftOpen(g, 'mowing')).toBe(true); expect(graftOpen(g, 'leaves')).toBe(false); });
+it('opens a special at the right level', () => { const g = free(); g.owned.blade = 2; g.owned.deck = 3; g.owned.grease = 2; expect(specialOpen(g, 'mowing')).toBe(false); g.owned.stripes = 1; expect(specialOpen(g, 'mowing')).toBe(true); expect(specialOpen(g, 'leaves')).toBe(false); });
+
+it('gives every kind of upgrade a station, which does itself up as you spend', () => {
+  expect(Object.keys(STATIONS).sort()).toEqual(Object.keys(LIMBS).sort()); expect(Object.keys(STALLS).sort()).toEqual(Object.keys(LIMBS).sort());
+  const g = free(); for (const l in LIMBS) expect(polish(g, l)).toBe(0); expect(wants(g).mowing).toBeGreaterThan(0); for (let pass = 0; pass < 14; pass++) for (const n of NODES) while (nodeState(g, n) === 'ready') buy(g, n.id); for (const l in LIMBS) expect(polish(g, l), l).toBe(3); expect(Object.values(wants(g)).reduce((a, b) => a + b, 0)).toBe(7);
+});
