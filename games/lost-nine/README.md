@@ -24,6 +24,9 @@ npm run build     # finished game in dist/
 `COURSES` in `src/data/course.js`. Starting the next course carries over a small, permanent bump to speed and cash. The tests check that everything
 on a hole can be reached and finished.
 
+Each hole also has repairs: sprinklers, bare ground to turf, bridges and fences that want planks, and a cup to cut. `src/sim/gags.js` sends something silly past
+every minute or so; it never costs the player anything. `src/sim/day.js` works out the time of day and showers from time played, for looks only.
+
 **How it is drawn:** `src/render/finish.js` is the last pass (glow, sunbeams, colour). `QUALITY` in `src/render/scene.js`
 holds the three picture settings; on Automatic the game steps down by itself if it runs slowly.
 

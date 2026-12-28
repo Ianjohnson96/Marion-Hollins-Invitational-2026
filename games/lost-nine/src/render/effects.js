@@ -26,6 +26,7 @@ export function createEffects(view) {
       if (e.kind === K.TALL && Math.random() < 0.5) P.add(e.x + rand(0.5), g + 0.9, e.z + rand(0.5), rand(0.6), 0.5, rand(0.6), { color: '#fffbe8', size: 0.05, kind: 1, life: 3.2, gravity: -0.05, drag: 0.6 });
       if (e.neat && Math.random() < 0.25) P.add(e.x + rand(w), g + 0.3, e.z + rand(w), 0, 0.9, 0, { color: '#fff2b0', size: 0.12, kind: 2, life: 0.6, gravity: 0 });
     },
+    stripe(e, game) { const p = game.player, sx = Math.sin(p.mowYaw), sz = Math.cos(p.mowYaw); for (let i = 0; i < 9 + e.n * 2; i++) { const o = Math.random() * 7; P.add(e.x + sx * o + rand(0.3), y(e.x, e.z) + 0.15, e.z + sz * o + rand(0.3), 0, 0.7 + Math.random() * 0.7, 0, { color: e.n > 5 ? '#ffd23c' : '#fff6c8', size: 0.1 + e.n * 0.012, kind: 2, life: 0.9, gravity: 0 }); } },
     patch(e) { if (Math.random() < 0.6) for (let i = 0; i < 3; i++) P.add(e.x + rand(0.8), y(e.x, e.z) + 0.15, e.z + rand(0.8), 0, 0.7 + Math.random() * 0.5, 0, { color: '#fff6c8', size: 0.13, kind: 2, life: 0.7, gravity: 0 }); },
     rake() { view.swing = 1; },
     burst(e) { view.mends.burst(e.x, e.z); }, twist(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 5, ['#6b4a2c', '#7ea33c', '#4b341f'], 1.4, 0.06); },

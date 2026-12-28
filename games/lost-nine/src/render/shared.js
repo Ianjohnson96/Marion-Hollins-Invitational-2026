@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LOOKS } from './looks.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /** Distance softens everything a little, and glows towards the sun. */
-const sunAt = (([az, el]) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return `vec3(${(Math.sin(a) * Math.cos(e)).toFixed(4)}, ${Math.sin(e).toFixed(4)}, ${(-Math.cos(a) * Math.cos(e)).toFixed(4)})`; })(LOOKS.morning.sun);
-export const HAZE = /* glsl */`vec4 hazeOf(vec3 to, vec3 fog, float near, float far) { float d = length(to), k = 1. - exp(-pow(max(d - near * .2, 0.) / (far * .62), 1.5)), s = max(dot(to / max(d, .01), ${sunAt}), 0.); return vec4(mix(fog * vec3(.86, .95, 1.06), vec3(1.25, 1.08, .8), pow(s, 5.) * .75), clamp(k, 0., .94)); }`;
+const hazeSun = new THREE.Vector3(0, 0.5, -0.8); hazeSun.clone = () => hazeSun; // Every material shares this one, so the glow can follow the sun
+export const HAZE = /* glsl */`uniform vec3 uHazeSun; vec4 hazeOf(vec3 to, vec3 fog, float near, float far) { float d = length(to), k = 1. - exp(-pow(max(d - near * .2, 0.) / (far * .62), 1.5)), s = max(dot(to / max(d, .01), uHazeSun), 0.); return vec4(mix(fog * vec3(.86, .95, 1.06), vec3(1.25, 1.08, .8), pow(s, 5.) * .75), clamp(k, 0., .94)); }`;
+for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms.fogColor) lib.uniforms.uHazeSun = { value: hazeSun };
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vFogTo;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogTo = mvPosition.xyz * mat3(viewMatrix);\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\n uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec3 vFogTo;\n ${HAZE}\n#endif`;
@@ -17,13 +17,13 @@ export const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r
 /** Shared by everything that reads the picture of the course on the graphics card (see ground.js). */
 export const gridUniforms = {
   uState: { value: null }, uFull: { value: null }, uLand: { value: null }, uGrid: { value: new THREE.Vector4(0, 0, 4, 0) }, uGridSize: { value: new THREE.Vector2(1, 1) }, uLandAt: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, /** how much room the machine takes */ uGirth: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
+  uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, /** how much room the machine takes */ uGirth: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uHazeSun: { value: hazeSun }, /** how wet the ground is after rain */ uWet: { value: 0 },
   /** A ring of light that runs out from here when a hole is finished: x, z, radius. */
   uWave: { value: new THREE.Vector3(0, 0, -99) }, /** 0 wild to 1 restored, by hole number */ uBloom: { value: new Array(40).fill(0) }, /** how much of a hole is being watered */ uLush: { value: new Array(40).fill(0) }, uPonds: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, -9)) },
 };
 
 export const GRID_GLSL = /* glsl */`
-uniform sampler2D uState, uFull, uLand; uniform vec4 uGrid, uLandAt; uniform vec2 uGridSize; uniform float uTime, uGirth, uBloom[40], uLush[40]; uniform vec3 uPlayer, uSunDir, uSunCol, uWave, uPonds[4];
+uniform sampler2D uState, uFull, uLand; uniform vec4 uGrid, uLandAt; uniform vec2 uGridSize; uniform float uTime, uGirth, uWet, uBloom[40], uLush[40]; uniform vec3 uPlayer, uSunDir, uSunCol, uWave, uPonds[4];
 struct Cell { float h; float dir; float kind; float surf; float full; float own; };
 Cell cellAt(vec2 xz) {
   ivec2 c = ivec2(floor((xz - uGrid.xy) * uGrid.z));
@@ -74,7 +74,8 @@ export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   return g;
 }
-export const box = (w, h, d, r = 0.03) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
+/** A block with softened edges. Small softening needs only one step: planks and posts are most of what is built here. */
+export const box = (w, h, d, r = 0.03) => { const e = Math.min(r, w / 2.01, h / 2.01, d / 2.01); return new RoundedBoxGeometry(w, h, d, e > 0.055 ? 2 : 1, e); };
 export const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n);
 export const ball = (r, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
 export const cap = (r, l, n = 10) => new THREE.CapsuleGeometry(r, l, 4, n);
@@ -109,6 +110,13 @@ export function mesh(parts, { shadow = true, material = propMaterial } = {}) {
   const m = new THREE.Mesh(mergeGeometries(parts), material);
   m.castShadow = shadow; m.receiveShadow = shadow;
   return m;
+}
+
+/** Melts everything painted that never moves again into one piece, so a parked machine is one drawing instead of forty. */
+export function still(g) {
+  g.updateMatrixWorld(true); const back = g.matrixWorld.clone().invert(), bits = [], gone = [];
+  g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.material !== propMaterial) return; for (let q = o; q && q !== g.parent; q = q.parent) if (!q.visible) return; let c = o.geometry.clone(); if (c.index) c = c.toNonIndexed(); for (const k in c.attributes) if (!['position', 'normal', 'color'].includes(k)) c.deleteAttribute(k); bits.push(c.applyMatrix4(back.clone().multiply(o.matrixWorld))); gone.push(o); });
+  if (bits.length < 2) return g; const all = mergeGeometries(bits); if (!all) return g; const one = new THREE.Mesh(all, propMaterial); one.castShadow = one.receiveShadow = true; for (const o of gone) { o.geometry.dispose(); if (o.children.length) o.geometry = new THREE.BufferGeometry(); else o.removeFromParent(); } g.add(one); return g;
 }
 
 export function canvasTexture(w, h, draw, { mip = true } = {}) {

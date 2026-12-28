@@ -13,6 +13,7 @@ import { landmark } from './landmarks.js';
 import { machine, cartView, RIDES } from './machines.js';
 import { bin } from './folk.js';
 import { createYard } from './yard.js';
+import { createWeather } from './weather.js';
 import { createCast } from './cast.js';
 import { createGagView } from './gags.js';
 import { createMends, shoulderPlanks } from './mends.js';
@@ -56,7 +57,7 @@ export class View {
   clear() {
     if (!this.scene) return; this.scene.remove(this.particles.mesh); this.ground?.dispose(); for (const p of this.ponds) p.dispose();
     this.scene.traverse((o) => { o.geometry?.dispose?.(); o.dispose?.(); for (const m of [o.material].flat()) if (m && m !== M.propMaterial) { m.map?.dispose(); m.dispose(); } });
-    this.scene.background = this.scene.environment = this.hand.environment = null; this.skyRT?.dispose();
+    this.weather?.dispose(); this.scene.environment = this.hand.environment = null; this.skyRT?.dispose();
   }
   load(game) {
     this.clear();
@@ -64,7 +65,7 @@ export class View {
     this.game = game; this.world = world;
     const [az, el] = look.sun.map((d) => d * Math.PI / 180), dir = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.exposure = look.exposure * 1.16;
-    this.skyRT = bakeSky(this.renderer, look, dir); scene.background = this.skyRT.texture; scene.environment = this.skyRT.texture; scene.environmentIntensity = 0.32; this.hand.environment = this.skyRT.texture; this.hand.environmentIntensity = 0.32; scene.fog = new THREE.Fog(look.fog, look.fogNear, look.fogFar);
+    this.skyRT = bakeSky(this.renderer, look, dir); scene.environment = this.skyRT.texture; scene.environmentIntensity = 0.32; this.hand.environment = this.skyRT.texture; this.hand.environmentIntensity = 0.32; scene.fog = new THREE.Fog(look.fog, look.fogNear, look.fogFar);
     this.sun.color.set(look.sunColor); this.sun.intensity = look.sunPower; this.hemi.color.set(look.sky); this.hemi.groundColor.set(look.ground); this.hemi.intensity = look.ambient;
     const sc = this.sun.shadow; sc.mapSize.set(q.shadow, q.shadow); sc.map?.dispose(); sc.map = null; Object.assign(sc.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 170 }); sc.camera.updateProjectionMatrix(); sc.bias = -0.0006; sc.normalBias = 0.05;
     scene.add(this.sun, this.sun.target, this.hemi);
@@ -73,6 +74,7 @@ export class View {
 
     this.ground = createGround(world); this.terrain = createTerrain(world); this.trees = createTrees(world); this.meadow = createMeadow(world, q.density); scene.add(this.terrain.group, this.trees.group, this.meadow.group, createBrambles(world));
     this.ponds = world.holes.filter((h) => h.def.pond).map((h) => { const p = createPond(h, look); scene.add(p.mesh, createPondPlants(h)); return p; });
+    this.weather = createWeather(this, scene, this.ponds); this.weather.frame(0, game.totals.time, true);
     this.leaves = world.holes.filter((h) => h.leaves.n).map((h) => { const m = createLeafMesh(h.leaves, h.def.leaves > 3000, q.leaf); h.leaves.moved = true; scene.add(m.mesh); return { ...m, h }; });
     scene.add(this.particles.mesh); this.particles.clear();
 
@@ -166,7 +168,8 @@ export class View {
     this.swayX = lerp(this.swayX ?? 0, clamp(cam.dx * -0.0012, -0.05, 0.05), 1 - Math.exp(-10 * dt)); this.swayY = lerp(this.swayY ?? 0, clamp(cam.dy * 0.0012, -0.05, 0.05), 1 - Math.exp(-10 * dt));
     u.uPlayer.value.set(p.x, 0, p.z); u.uGirth.value = lerp(u.uGirth.value, riding && !cam.free ? s.cutWidth : carting ? 1.6 : 0, 1 - Math.exp(-5 * dt));
 
-    // Light follows you
+    // Light follows you, and the day goes by
+    this.weather.frame(dt, this.clock ?? game.totals.time, !!cam.dry);
     const c = cam.free ? cam.look : camera.position, snap = 64 / q.shadow, lx = Math.round((c.x - Math.sin(p.yaw) * (cam.free ? 0 : 14)) / snap) * snap, lz = Math.round((c.z - Math.cos(p.yaw) * (cam.free ? 0 : 14)) / snap) * snap;
     this.sun.target.position.set(lx, 0, lz); this.sun.position.set(lx, 0, lz).addScaledVector(this.sunDir, 85); this.handSun.position.copy(this.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
 

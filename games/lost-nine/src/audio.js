@@ -10,7 +10,7 @@ export function createAudio() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ctx.destination);
     master = ctx.createGain(); master.connect(comp); fx = ctx.createGain(); fx.connect(master); music = ctx.createGain(); music.connect(master); setVolume(vol);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
-    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), roll: roll() };
+    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), roll: roll(), rain: rain() };
     nextNote = now() + 1.5;
   }
   function setVolume(v) { vol = { ...vol, ...v }; if (!ctx) return; fx.gain.setTargetAtTime(vol.fx, now(), 0.05); music.gain.setTargetAtTime(vol.music * 0.5, now(), 0.05); }
@@ -37,6 +37,7 @@ export function createAudio() {
     const en = src(0.5), eb = filt('bandpass', 190, 0.8), eg = gain(0.9); chain(en, eb, eg, eng); out.gain.value = 1; out.connect(fx);
     return { reel, eng, lfo, lp, set(f) { for (const [o, k] of [[a, 1], [c, 0.5], [d, 2], [ch, 0.5]]) o.frequency.setTargetAtTime(f * k, now(), 0.09); } };
   }
+  function rain() { const a = src(1), b = filt('highpass', 2600, 0.4), g = gain(0), c = src(0.7), d = filt('lowpass', 700, 0.5), h = gain(0.5); chain(a, b, g, fx); chain(c, d, h, g); return g; }
   function wind() { const n = src(0.35), b = filt('bandpass', 420, 0.6), g = gain(0.013); chain(n, b, g, fx); const l = osc('sine', 0.09), d = gain(0.007); l.connect(d); d.connect(g.gain); l.start(); return g; }
   function blower() { const g = gain(), n = src(1), b = filt('bandpass', 900, 0.7), w = osc('sawtooth', 210), wg = gain(0.09), lp = filt('lowpass', 900); chain(n, b, g, fx); chain(w, lp, wg, g); w.start(); return { g, b, w }; }
   function saw() { const g = gain(), a = osc('sawtooth', 82), b = osc('sawtooth', 123.7), lp = filt('lowpass', 1500, 2), m = gain(0.32), n = src(1.4), nb = filt('bandpass', 2600, 1), ng = gain(0.2); a.connect(m); b.connect(m); chain(m, lp, g, fx); chain(n, nb, ng, g); a.start(); b.start(); return { g, a, b }; }
@@ -77,6 +78,9 @@ export function createAudio() {
       if (live && p.speed > 0.7 && !(tool === 1 && s.ride) && !(p.cart > 0.5)) { stepAt -= dt * p.speed; if (stepAt < 0) { stepAt = 1.55; if (surface === 6) hiss(700, 1, 0.2, 0.16, { to: 260 }); else if (surface === 7) { hiss(900, 1.5, 0.08, 0.04); tone('sine', 150, 0.07, 0.04, { to: 80 }); } else hiss(430, 0.8, 0.09, 0.07, { to: 200 }); } }
       this.combo = combo;
     },
+    /** The mower coming to life: a pull on the cord, or the starter turning over. */
+    start(ride) { if (!ctx) return; const t = now(); if (ride) for (let i = 0; i < 4; i++) tone('sawtooth', 92 + i * 5, 0.07, 0.05, { t: t + i * 0.085, to: 70 }); else { hiss(900, 1.4, 0.16, 0.16, { to: 2600, a: 0.05 }); hiss(1500, 1.2, 0.08, 0.1, { t: t + 0.18, to: 700 }); } tone('sawtooth', 44, 0.1, 0.32, { t: t + (ride ? 0.36 : 0.24), to: 96, a: 0.05 }); },
+    rain(v) { if (ctx) to(loops.rain.gain, v * 0.05, 0.6); },
     roll(v) { if (ctx) to(loops.roll.gain, Math.min(0.12, v * 0.04), 0.03); },
     event(e, far = 0) {
       if (!ctx || far > 55 && !['holedone', 'boom'].includes(e.type)) return; const t = now(), soft = 1 / (1 + (far / 12) ** 2);
@@ -108,6 +112,7 @@ export function createAudio() {
         case 'munch': if (R() < 0.5) hiss(1300, 2, 0.06, 0.05); break;
         case 'mole': tone('square', 700, 0.05, 0.07, { to: 1300 }); tone('square', 1000, 0.05, 0.08, { t: t + 0.09, to: 1700 }); hiss(500, 0.8, 0.13, 0.14); break;
         case 'gopher': tone('square', 1100, 0.025, 0.05, { to: 1600 }); tone('square', 1200, 0.025, 0.06, { t: t + 0.08, to: 1800 }); break;
+        case 'stripe': [0, 7].forEach((k, i) => pluck(392 * 2 ** (([0, 2, 4, 7, 9, 12][e.n - 1] + k) / 12), 0.12, t + i * 0.07, fx, 0.6)); hiss(5200, 0.9, 0.05, 0.18, { to: 7600 }); break;
         case 'patch': if (t - (this.patchAt ?? 0) > 0.09) { this.patchAt = t; this.run = t - (this.patchLast ?? 0) < 1.4 ? Math.min(11, (this.run ?? 0) + 1) : 0; this.patchLast = t; pluck(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][this.run] / 12), 0.05, t, fx, 0.22); } break;
         case 'burst': hiss(2200, 0.5, 0.6, 1.5, { to: 900, a: 0.02 }); hiss(600, 0.7, 0.4, 0.9, { to: 200 }); tone('sine', 700, 0.25, 0.3, { to: 1500, a: 0.02 }); break;
         case 'wrench': tone('triangle', 1250 + R() * 200, 0.12, 0.05, { to: 900 }); tone('triangle', 1700, 0.08, 0.04, { t: t + 0.08, to: 1300 }); hiss(2600, 1.4, 0.12, 0.05); break;

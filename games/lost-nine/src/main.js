@@ -12,6 +12,7 @@ import { KEY, loadFrom, saveTo } from './sim/save.js';
 import { createPutt, puttBonus } from './sim/putting.js';
 import { KEVIN_NAMES } from './sim/helpers.js';
 import { clamp, lerp, smooth } from './sim/rng.js';
+import { dayAt, DRY_SAYS, SHOWER_SAYS } from './sim/day.js';
 import { MOWERS, NODES, STALLS } from './data/upgrades.js';
 import { REPAIRS } from './data/club.js';
 import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
@@ -106,6 +107,7 @@ function drain() {
     try { audio.event(e, far); } catch (err) { console.error(err); } // A bad sound must not stop the mowing.
     view.react(e, game);
     switch (e.type) {
+      case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
       case 'cash': if (e.why === 'bag') hud.float(`+${money(e.v)}`, 'big'); else if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
       case 'empty': if (e.lucky) hud.float('Double!', 'big'); game.seen.empty = 1; hud.hush('bag'); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
@@ -204,12 +206,12 @@ function prompts() {
   else if (a.id === 'mend') hud.action(a.need ? `This ${MENDS[a.what].name.slice(7)} needs planks<small>There is a stack nearby</small>` : a.what === 'cup' ? `${H}to cut the cup and plant the flag` : `${H}to mend the ${MENDS[a.what].name.slice(7)}`, a.need ? -1 : a.done);
   else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }
-const v3 = new THREE.Vector3(), clampY = (b) => Math.min(b, 0.34);
+const v3 = new THREE.Vector3(), clampY = (a, b) => Math.min(b, a < 0 ? -0.04 : 0.34); // Below the scorecard on the left, below the money on the right
 function toScreen(x, y, z) {
   v3.set(x, y, z).project(view.camera); const w = innerWidth, h = innerHeight; let a = v3.x, b = v3.y; const behind = v3.z > 1; if (behind) { a = -a; b = -1; }
-  const off = behind || Math.abs(a) > 0.86 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.86, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) { a = Math.sign(a || 1) * 0.9; b = -0.12; } else if (Math.abs(a) > 0.8) b = clampY(b); } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
+  const off = behind || Math.abs(a) > 0.86 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.86, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) { a = Math.sign(a || 1) * 0.86; b = -0.12; } else if (Math.abs(a) > 0.8) b = clampY(a, b); } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
 }
-let mendT = 0, toMend = /** @type {any} */ (null), messT = 0, mess = null, offers = {};
+let wasWet = false, mendT = 0, toMend = /** @type {any} */ (null), messT = 0, mess = null, offers = {};
 function markers(dt, shop, ready) {
   const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
@@ -240,7 +242,7 @@ function markers(dt, shop, ready) {
   game.helpers.kevins.forEach((k, i) => { if (!k.wild) over(k, k.big ? 3 : 0.9, KEVIN_NAMES[i % KEVIN_NAMES.length], 'name', k.big ? 9 : 3.2); }); hud.speech(says);
 }
 
-function setTool(n) { const own = toolsOwned(game); if (!own.includes(n)) return; if (n === tool && n === 2 && leafModes(game.stats).length > 1) game.player.leafMode = 1 - game.player.leafMode; if (n !== tool || n === 2) audio.ui('tap'); tool = n; }
+function setTool(n) { const own = toolsOwned(game); if (!own.includes(n)) return; if (n === tool && n === 2 && leafModes(game.stats).length > 1) game.player.leafMode = 1 - game.player.leafMode; if (n !== tool || n === 2) audio.ui('tap'); if (n === 1 && tool !== 1 && game.stats.engine) audio.start(game.stats.ride); tool = n; }
 function play(dt) {
   input.turnKeys(dt); const p = game.player, own = toolsOwned(game);
   for (let i = 1; i <= 8; i++) if (input.hit(`Digit${i}`) || input.hit(`Numpad${i}`)) setTool(i);
@@ -276,10 +278,12 @@ function frame(now) {
 }
 function tick(dt) {
   if (mode === 'shop') { game.grubb.step(dt); atCounter(dt); counter.live(); if (draw) view.frame(dt, game, cam); audio.update(dt, { player: game.player, using: false, stats: game.stats, tool, progress: 0, live: false }); return; }
+  cam.dry = mode === 'title' || mode === 'show'; const falling = view.weather.rain; audio.rain(mode === 'play' || mode === 'putt' ? falling : 0);
+  if (falling > 0.5 && !wasWet) { wasWet = true; if (mode === 'play') hud.post(`<b>A shower</b>${pick(SHOWER_SAYS)}`, 'news', 5); } else if (falling < 0.02 && wasWet) { wasWet = false; if (mode === 'play') hud.post(`<b>That was nice</b>${pick(DRY_SAYS)}`, 'news', 5); }
   if (mode === 'play') play(dt); else if (mode === 'title') idle(); else if (mode === 'show') runShow(dt); else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
   if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
   audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: view.toolKey === 'jet' ? 'jet' : leafModes(game.stats)[game.player.leafMode] ?? 'rake', surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.lost = { get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 14; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
+if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 14; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };

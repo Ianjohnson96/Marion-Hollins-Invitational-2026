@@ -31,6 +31,17 @@ function clear(game, x, z, r, run, extra = 1) {
   return out;
 }
 
+/** Metres of straight cutting that make one clean stripe, and how much of it is paid again for each stripe in a row. */
+export const STRIPE = 9, STRIPE_PAY = 0.03, STRIPE_MAX = 6, STRIPE_REST = 7;
+
+/** Counts clean stripes: straight, unbroken cutting. Turning round at the end is fine. There is nothing to lose. */
+function stripe(game, r, x, z) {
+  const p = game.player, now = game.time, q = game.stripes ??= { run: 0, value: 0, n: 0, last: -99, cut: -99, x, z }; if (r.cells) { if (now - q.cut > 0.7) { q.run = 0; q.value = 0; } q.cut = now; }
+  if (game.straight <= 0) { q.run = 0; q.value = 0; } else if (now - q.cut < 0.5) q.run += Math.min(1.5, Math.hypot(x - q.x, z - q.z));
+  q.x = x; q.z = z; q.value += r.value; if (q.run < STRIPE) return; if (now - q.last > STRIPE_REST + STRIPE / Math.max(1, p.speed)) q.n = 0;
+  q.n = Math.min(STRIPE_MAX, q.n + 1); q.last = now; const v = q.value * STRIPE_PAY * q.n; q.run = 0; q.value = 0; game.totals.stripes = (game.totals.stripes ?? 0) + 1; game.toBag(0, v); game.events.push({ type: 'stripe', x, z, n: q.n, v });
+}
+
 export function useTool(game, dt) {
   const p = game.player, s = game.stats, now = game.time;
   const skilled = (r, extra, x, z) => { game.toBag(r.units, r.value); game.earnCash(r.value * extra, 'skill', x, z); game.worked(); game.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: r.kind }); };
@@ -45,7 +56,7 @@ export function useTool(game, dt) {
     p.load = lerp(p.load, r.touched ? clamp(r.tall / r.touched + r.cells / r.touched, 0, 1) : blunt ? 1 : 0, 1 - Math.exp(-7 * dt));
     if (blunt && !r.cells) { game.blunt = blunt; if (now - (game.lastBlunt ?? -9) > 5) { game.lastBlunt = now; game.events.push({ type: 'tough', need: blunt }); } }
     if (s.swallow) swallow(game, x, z);
-    if (!r.cells) return;
+    stripe(game, r, x, z); if (!r.cells) return;
     game.worked(); game.totals.cells += r.cells; game.toBag(r.units * s.mulch * (r.kind === K.MOSS ? 0.3 : 1), r.value); // Moss squashes flat, and there is no bin on a path
     game.events.push({ type: 'cut', x, z, n: r.cells, tall: r.tall, kind: r.kind, neat: neat > 1 });
     if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);

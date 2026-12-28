@@ -107,6 +107,7 @@ const GROUND = /* glsl */`
   col += waveAt(xz) * vec3(.5, .42, .18);
   // Beyond the reach of real shadows the trees still throw soft ones.
   float thrown = 1. - .5 * smoothstep(.12, .6, shadeAt(xz + uSunDir.xz * 5.5)) * smoothstep(30., 44., eye);
+  col *= mix(vec3(1.), c.surf > 6.5 || (c.surf > 3.5 && c.surf < 5.5) ? vec3(.66, .68, .72) : vec3(.84, .9, .84), uWet);
   diffuseColor.rgb = col * thrown * cloudAt(xz);
 `;
 

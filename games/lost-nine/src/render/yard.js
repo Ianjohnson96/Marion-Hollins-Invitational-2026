@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ball, box, canvasTexture, cap, cyl, mesh, part, propMaterial, rod, torus } from './shared.js';
+import { ball, box, canvasTexture, cap, cyl, mesh, part, propMaterial, rod, still, torus } from './shared.js';
 import { bunting, flowersIn, pane, pitched, walls } from './buildings.js';
 import { cart, machine } from './machines.js';
 import { HELD, eye, group } from './models.js';
@@ -124,7 +124,7 @@ export function createYard(view, scene, world) {
     g.position.set(b.x, low(b), b.z); g.rotation.y = b.face * PI / 2;
     const sw = limb === 'staff' ? 3.0 : 2.5, s = group(mesh([part(box(sw + 0.1, 0.55, 0.06), lv ? '#4a3a2a' : '#6d5f4a', { p: [0, 0, -0.04] }), ...(limb === 'hauling' ? [-1, 1].map((q) => rod([q * 1.0, -1.9, -0.06], [q * 1.0, 0.2, -0.06], 0.05, POST[Math.min(2, lv)])) : [])]), plate(LIMBS.indexOf(limb), sw, 0.47)); s.position.set(0, limb === 'hauling' ? 2.05 : d.h - 0.02, limb === 'hauling' ? -depth + 0.1 : depth + 0.5); if (limb === 'club') s.position.set(0, 2.62, depth + 0.42); s.rotation.set(0.06, 0, lv ? 0 : limb.length % 2 ? 0.13 : -0.11); g.add(s);
     for (const t of d.tools ?? []) { const m = shadow(HELD[t.k]()); m.position.set(...t.p); m.rotation.set(...t.r); m.userData.tool = t.k; g.add(m); }
-    for (const [c, x, z] of d.cars ?? []) { const m = cart(c, false); m.position.set(x, 0, z); m.rotation.y = PI; g.add(m); }
+    for (const [c, x, z] of d.cars ?? []) { const m = still(cart(c, false)); m.position.set(x, 0, z); m.rotation.y = PI; g.add(m); }
     if (d.jar) { const m = tornado(); m.scale.setScalar(0.09); m.position.set(...d.jar); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 18), new THREE.MeshStandardMaterial({ color: '#dff0f0', transparent: true, opacity: 0.22, roughness: 0.1 })); glass.position.set(d.jar[0], d.jar[1] + 0.25, d.jar[2]); g.add(m, glass); g.userData.clive = m; }
     if (lv === 3) { const w = b.face % 2 ? b.hd : b.hw, f = bunting([-w, d.h - 0.35, depth + 0.5], [w, d.h - 0.35, depth + 0.5], 0.3); if (limb !== 'hauling') g.add(f); }
     g.userData.steam = d.steam; g.userData.smoke = d.smoke; root.add(g); return g;
@@ -147,8 +147,8 @@ export function createYard(view, scene, world) {
   const poles = [[-19.2, -5.4], [-19.0, 4.8], [-19.8, 11.6], [-14.8, 11.0], [-7.9, 10.8], [-4.5, 8.8], [gx, 2.8], [gx, -2.4], [-13.2, -9.6], [-19.2, -8.8], [-19.2, -5.4]].map(([x, z]) => new THREE.Vector3(x, y(x, z) + 3.15, z)), wire = [], bulbs = [];
   poles.slice(1).forEach((b, i) => { const a = poles[i], n = Math.max(3, Math.round(a.distanceTo(b) / 1.15)); for (let k = 0; k <= n; k++) { const q = a.clone().lerp(b, k / n); q.y -= Math.sin(k / n * PI) * 0.55; wire.push(q); if (k && k < n) bulbs.push(q); } });
   const COLS = ['#ffd98a', '#ff9d6c', '#ffe9b0', '#c8f0a8', '#a8dcf0'], cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(wire), new THREE.LineBasicMaterial({ color: '#2a2622' })), lights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial(), bulbs.length), O = new THREE.Object3D(); bulbs.forEach((b, i) => { O.position.copy(b); O.position.y -= 0.09; O.updateMatrix(); lights.setMatrixAt(i, O.matrix); lights.setColorAt(i, new THREE.Color(COLS[i % 5])); }); lights.count = 0; lights.frustumCulled = false; root.add(cable, lights);
-  const grubb = grubbBody(); root.add(grubb); const cupboards = new THREE.InstancedMesh(mesh(locker()).geometry, propMaterial, world.course.holes.length); { world.course.holes.forEach((d, i) => { const [x, z] = view.game.locker(d); O.position.set(x, y(x, z), z); O.rotation.set(0, d.turn + PI / 2 + 0.25, 0); O.updateMatrix(); cupboards.setMatrixAt(i, O.matrix); }); cupboards.castShadow = cupboards.receiveShadow = true; cupboards.computeBoundingSphere(); scene.add(cupboards); }
-  let look = 0, step = 0, say = 0;
+  const grubb = grubbBody(); root.add(grubb); const cupboards = new THREE.InstancedMesh(mesh(locker()).geometry, propMaterial, world.course.holes.length); const spots = world.course.holes.map((d) => { const [x, z] = view.game.locker(d); O.position.set(x, y(x, z), z); O.rotation.set(0, d.turn + PI / 2 + 0.25, 0); O.updateMatrix(); return { x, z, m: O.matrix.clone() }; }); cupboards.castShadow = cupboards.receiveShadow = true; cupboards.frustumCulled = false; cupboards.count = 0; scene.add(cupboards);
+  let look = 0, step = 0, say = 0, seen = 0;
   return {
     root, grubb, slots,
     /** Where to stand to see a station properly, and what to look at. `side` leaves room for the price list. */
@@ -162,11 +162,11 @@ export function createYard(view, scene, world) {
       const lv = Math.min(3, Math.round(sum / 7 * 1.15)); if (lv !== gateLv) { gateLv = lv; dressGate(lv); } lights.count = Math.min(bulbs.length, bought); cable.visible = bought > 0;
       const s = game.stats, now = game.parked(), top = s.ride ? s.ride + 1 : s.engine ? 1 : 0; bays.forEach(([x, z, yaw], i) => {
         const here = now.includes(i), wide = Math.min(s.cutWidth, [1.6, 2.2, 2.8, 5.2, 6.4, 9][i]), key = here ? `${wide.toFixed(1)}${i === top ? `${s.cup}${s.disco}` : ''}` : ''; if (parked[i]?.key === key) return; if (parked[i]?.g) drop(parked[i].g); let g = null;
-        if (here) { g = shadow(machine({ ...s, ride: Math.max(0, i - 1), engine: i > 0 ? Math.max(1, s.engine) : 0, cutWidth: wide, cup: i === top && s.cup, disco: i === top && s.disco })); g.position.set(x, y(x, z), z); g.rotation.set(0, yaw, 0, 'YXZ'); root.add(g); } parked[i] = { key, g };
+        if (here) { g = still(shadow(machine({ ...s, ride: Math.max(0, i - 1), engine: i > 0 ? Math.max(1, s.engine) : 0, cutWidth: wide, cup: i === top && s.cup, disco: i === top && s.disco }))); g.position.set(x, y(x, z), z); g.rotation.set(0, yaw, 0, 'YXZ'); root.add(g); } parked[i] = { key, g };
       });
     },
     frame(dt, game, C) {
-      const near = Math.hypot(C.x - YARD.x, C.z - YARD.z), t = view.t; root.visible = near < 120; cupboards.visible = game.stats.shopRange > 0; if (!root.visible) return; if ((look -= dt) < 0) { look = 0.3; this.dress(game); }
+      const near = Math.hypot(C.x - YARD.x, C.z - YARD.z), t = view.t; root.visible = near < 120; cupboards.visible = game.stats.shopRange > 0 && cupboards.count > 0; if ((seen -= dt) < 0) { seen = 0.4; let n = 0; for (const s of spots) if (Math.hypot(s.x - C.x, s.z - C.z) < 62) cupboards.setMatrixAt(n++, s.m); cupboards.count = n; cupboards.instanceMatrix.needsUpdate = true; } if (!root.visible) return; if ((look -= dt) < 0) { look = 0.3; this.dress(game); const c = near < 38; root.traverse((o) => { if (o.isMesh && o.material === propMaterial) o.castShadow = c; }); litter.visible = near < 75; for (const q of parked) if (q?.g) q.g.visible = near < 95; }
       for (const limb of LIMBS) { const S = slots[limb], U = S.g.userData; if (S.pop > 0) { S.pop = Math.max(0, S.pop - dt * 2.4); const k = Math.sin((1 - S.pop) * 9) * S.pop; S.g.scale.set(1 + k * 0.03, 1 - k * 0.06, 1 + k * 0.03); } for (const m of S.g.children) if (m.userData.tool) m.visible = near < 45 && (m.userData.tool !== view.toolKey || game.player.tool === 1); if (near < 50) { if (U.steam && Math.random() < dt * 2.2) view.smoke(S.g, U.steam); if (U.smoke && Math.random() < dt * 1.5) view.smoke(S.g, U.smoke); if (U.clive) { U.clive.rotation.y += dt * 9; U.clive.children[0].material.uniforms.t.value = t; } } }
       const q = game.grubb, U = grubb.userData, w = Math.min(1, q.pace), jump = Math.sin(q.jolt * PI) * 0.22; step += q.pace * dt * 4.6; say = q.sayFor > 0 ? say + dt : 0; grubb.visible = near < 80; if (!grubb.visible) return;
       grubb.position.set(q.x, y(q.x, q.z) + jump + Math.abs(Math.sin(step)) * 0.03 * w, q.z); grubb.rotation.set(0, q.yaw, Math.sin(step) * 0.05 * w); U.l.rotation.x = Math.sin(step) * 0.55 * w; U.r.rotation.x = -Math.sin(step) * 0.55 * w;
