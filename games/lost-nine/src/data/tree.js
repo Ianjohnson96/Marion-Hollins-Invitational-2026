@@ -1,0 +1,173 @@
+/**
+ * The upgrade tree: the only place names, costs, effects and jokes are written.
+ *
+ * fx(stats, rank)  applies an owned rank to the stats object (see BASE).
+ * show(rank)       says what a rank gives, in plain words. rank 0 is "before buying".
+ * hole             the hole that must be open first (default 1).
+ * cosmetic         changes nothing but the view.
+ */
+export const BASE = {
+  cutWidth: 1.2, cutPower: 0, drag: 0.5, mowSpeed: 0.82, engine: 0, ride: 0, straight: 0, mulch: 1, cup: false,
+  rakeReach: 2.3, rakeRate: 1.5, rakePull: 1, blower: false, blowReach: 5, blowForce: 9, vac: false, vacReach: 4.5, jet: false,
+  netReach: 3, netPay: 1.5, neighbour: 0.5,
+  snipPower: 0, snipReach: 0.95, chainsaw: false, sawReach: 0.8, sandWidth: 1, sandPower: 0, scoop: 1, scoopRate: 1.35, wade: 0.5,
+  washWidth: 0.9, washPower: 0, hammer: 1, hammerReach: 1.2, hammerRate: 1.5, dynamite: false, blast: 3.4, fuse: 12,
+  bag: 34, price: 1, walk: 3.3, throwRange: 3, gerald: 0, geraldSpeed: 2.6, secret: 0, cannon: false,
+  kevins: 0, kevinSpeed: 0.95, kevinWidth: 0.55, eyes: false, goats: 0, goatBite: 0.55, drones: 0, droneSpeed: 3, staff: 1, interns: 0,
+  comboMax: 1.5, comboRate: 1, comboHold: 3, coins: 0, findRange: 6, findPay: 1, rate: 1, fees: 0, letters: 1, income: 1,
+};
+
+const m = (v, d = 1) => `${+v.toFixed(d)} m`;
+const x = (v) => `x${+v.toFixed(2)}`;
+const pct = (v) => `${Math.round(v * 100)}%`;
+
+/** @type {any[]} */
+export const NODES = [
+  { id: 'root', name: 'Rusty mower', limb: 'trunk', req: null, ranks: 1, cost: 0, icon: 'mower', joke: 'Found in the shed. The shed was found under a hedge.', show: () => 'It mows, in the legal sense.', fx: () => {} },
+
+  // ---- Mowing
+  { id: 'blade', name: 'Sharpen the blade', limb: 'mowing', req: 'root', ranks: 2, cost: 14, growth: 9, icon: 'blade', joke: 'It turns out they are meant to have an edge.',
+    show: (r) => ['Tall weeds take two passes', 'Tall weeds take one pass', 'One pass, and they hardly slow you'][r], fx: (s, r) => { s.cutPower = 1; if (r > 1) s.drag = 0.85; } },
+  { id: 'deck', name: 'Wider deck', limb: 'mowing', req: 'blade', ranks: 4, cost: 26, growth: 2.7, icon: 'width', joke: 'Measured twice, cut once, welded several times.',
+    show: (r) => `Cut width ${m(1.2 + r * 0.35, 2)}`, fx: (s, r) => { s.cutWidth += r * 0.35; } },
+  { id: 'grease', name: 'Grease the wheels', limb: 'mowing', req: 'blade', ranks: 2, cost: 22, growth: 2.6, icon: 'drop', joke: 'Bacon grease. It was what we had.',
+    show: (r) => `Mowing speed ${pct(0.82 + r * 0.12)} of walking`, fx: (s, r) => { s.mowSpeed += r * 0.12; } },
+  { id: 'engine', name: 'Bolt on an engine', limb: 'mowing', req: 'grease', ranks: 1, cost: 160, icon: 'engine', joke: 'Previously part of a milk float.',
+    show: (r) => r ? 'Powered mower: faster, and no slowing in weeds' : 'You are the engine', fx: (s) => { s.engine = 1; s.mowSpeed += 0.2; s.drag = 1; } },
+  { id: 'throttle', name: 'More throttle', limb: 'mowing', req: 'engine', ranks: 3, cost: 210, growth: 2.6, icon: 'gauge', joke: 'The dial now has a 6.',
+    show: (r) => `Mower speed +${r * 10}%`, fx: (s, r) => { s.mowSpeed += r * 0.12; } },
+  { id: 'stripes', name: 'Striping roller', limb: 'mowing', req: 'deck', ranks: 3, cost: 60, growth: 3, icon: 'stripes', joke: 'Straight lines are their own reward. These also pay.',
+    show: (r) => r ? `+${r * 15}% while you hold a straight line` : 'No bonus for straight lines', fx: (s, r) => { s.straight = r * 0.15; } },
+  { id: 'mulch', name: 'Mulching kit', limb: 'mowing', req: 'stripes', ranks: 2, cost: 150, growth: 3, icon: 'leafcut', joke: 'The same grass, but less of it.',
+    show: (r) => `Clippings take ${pct(1 - r * 0.2)} of the bag space`, fx: (s, r) => { s.mulch = 1 - r * 0.2; } },
+  { id: 'cup', name: 'Cup holder', limb: 'mowing', req: 'engine', ranks: 1, cost: 50, icon: 'cup', cosmetic: true, joke: 'Does nothing. You will buy it anyway.',
+    show: (r) => r ? 'There is a cup of tea on your mower' : 'There is no cup of tea on your mower', fx: (s) => { s.cup = true; } },
+  { id: 'ride', name: 'Ride-on mower', limb: 'mowing', req: 'throttle', ranks: 1, cost: 2600, hole: 2, icon: 'tractor', joke: 'Sitting down on the job, officially.',
+    show: (r) => r ? 'You ride: faster, and 0.8 m wider' : 'You walk', fx: (s) => { s.ride = 1; s.cutWidth += 0.8; s.mowSpeed += 0.22; } },
+  { id: 'wings', name: 'Folding wings', limb: 'mowing', req: 'ride', ranks: 3, cost: 6500, growth: 2.4, hole: 3, icon: 'wings', joke: 'It does not fly. We checked, briefly.',
+    show: (r) => `+${m(r * 0.45, 2)} cut width`, fx: (s, r) => { s.cutWidth += r * 0.45; } },
+  { id: 'turbo', name: 'Turbo', limb: 'mowing', req: 'ride', ranks: 2, cost: 14000, growth: 3, hole: 4, icon: 'flame', joke: 'Voids a warranty that expired in 1974.',
+    show: (r) => `Ride-on speed +${r * 10}%`, fx: (s, r) => { s.mowSpeed += r * 0.15; } },
+  { id: 'combine', name: 'Combine harvester', limb: 'mowing', req: 'wings', ranks: 1, cost: 312000, hole: 8, icon: 'combine', joke: 'Nobody has asked where you got it.',
+    show: (r) => r ? 'A combine harvester. On a golf course.' : 'A sensible mower', fx: (s) => { s.ride = 2; s.cutWidth += 1.6; } },
+
+  // ---- Leaves
+  { id: 'rake', name: 'Wider rake', limb: 'leaves', req: 'root', ranks: 3, cost: 16, growth: 2.6, icon: 'rake', joke: 'Two rakes and some confident tape.',
+    show: (r) => `Rake reach ${m(2.3 + r * 0.45, 2)}`, fx: (s, r) => { s.rakeReach += r * 0.45; } },
+  { id: 'wrists', name: 'Stronger wrists', limb: 'leaves', req: 'rake', ranks: 2, cost: 30, growth: 2.8, icon: 'hand', joke: 'Raking is ninety percent forearm and ten percent regret.',
+    show: (r) => `${(1.5 * (1 + r * 0.35)).toFixed(1)} strokes a second`, fx: (s, r) => { s.rakeRate *= 1 + r * 0.35; } },
+  { id: 'blower', name: 'Leaf blower', limb: 'leaves', req: 'rake', ranks: 1, cost: 140, icon: 'blower', joke: 'Moves the problem. Loudly.',
+    show: (r) => r ? 'Blast leaves into the trailer, or off the course' : 'You rake, like an ancestor', fx: (s) => { s.blower = true; } },
+  { id: 'nozzle', name: 'Bigger nozzle', limb: 'leaves', req: 'blower', ranks: 3, cost: 150, growth: 2.6, icon: 'cone', joke: 'A traffic cone. Do not mention the roadworks.',
+    show: (r) => `Blower reach ${m(5 + r * 1.3)}`, fx: (s, r) => { s.blowReach += r * 1.3; } },
+  { id: 'backpack', name: 'Backpack motor', limb: 'leaves', req: 'blower', ranks: 2, cost: 240, growth: 2.8, icon: 'pack', joke: 'Warm in winter. Also in summer. Also right now.',
+    show: (r) => `Blower force +${r * 40}%`, fx: (s, r) => { s.blowForce *= 1 + r * 0.4; } },
+  { id: 'net', name: 'Trailer net', limb: 'leaves', req: 'blower', ranks: 2, cost: 170, growth: 3, icon: 'goal', joke: 'It used to be a football goal. They stopped scoring.',
+    show: (r) => `Leaves blown into the trailer pay ${x(1.5 + r * 0.5)}, caught from ${m(3 + r)}`, fx: (s, r) => { s.netReach += r; s.netPay += r * 0.5; } },
+  { id: 'neighbour', name: 'Understanding neighbour', limb: 'leaves', req: 'net', ranks: 1, cost: 420, icon: 'fence', joke: 'She likes leaves. We did not ask further.',
+    show: (r) => r ? 'Leaves blown into the woods pay in full' : 'Leaves blown into the woods pay half', fx: (s) => { s.neighbour = 1; } },
+  { id: 'vac', name: 'Reverse the blower', limb: 'leaves', req: 'nozzle', ranks: 1, cost: 1500, hole: 2, icon: 'vacuum', joke: 'There was a switch the whole time.',
+    show: (r) => r ? 'A leaf vacuum, straight into the bag (press 2 to swap)' : 'It only goes one way', fx: (s) => { s.vac = true; } },
+  { id: 'hose', name: 'Longer hose', limb: 'leaves', req: 'vac', ranks: 3, cost: 2600, growth: 2.5, hole: 3, icon: 'hose', joke: 'Borrowed from the fire station, spiritually.',
+    show: (r) => `Vacuum reach ${m(4.5 + r * 1.4)}`, fx: (s, r) => { s.vacReach += r * 1.4; } },
+  { id: 'jet', name: 'Decommissioned jet engine', limb: 'leaves', req: 'hose', ranks: 1, cost: 105000, hole: 7, icon: 'jet', joke: 'Decommissioned is a strong word.',
+    show: (r) => r ? 'All leaves in front of you, now. Hold on to something.' : 'A normal amount of wind', fx: (s) => { s.jet = true; s.blowReach += 9; s.blowForce *= 2.1; } },
+
+  // ---- Clearing
+  { id: 'loppers', name: 'Keener loppers', limb: 'clearing', req: 'root', ranks: 3, cost: 420, growth: 2.4, hole: 2, icon: 'loppers', joke: 'Keen in the sense of sharp. Also enthusiastic.',
+    show: (r) => ['Brambles take 4 snips', 'Brambles take 2 snips, logs fewer hits', 'Brambles take 2 snips, logs far fewer', 'Brambles take 1 snip'][r], fx: (s, r) => { s.snipPower = r; } },
+  { id: 'gloves', name: 'Thick gloves', limb: 'clearing', req: 'loppers', ranks: 3, cost: 520, growth: 2.4, hole: 2, icon: 'glove', joke: 'The brambles are still winning on points.',
+    show: (r) => `Cutting reach +${pct(r * 0.22)}`, fx: (s, r) => { s.snipReach *= 1 + r * 0.22; s.sawReach *= 1 + r * 0.22; } },
+  { id: 'chainsaw', name: 'Chainsaw', limb: 'clearing', req: 'gloves', ranks: 1, cost: 3400, hole: 2, icon: 'chainsaw', joke: 'Safety instructions are in Swedish. The pictures are clear.',
+    show: (r) => r ? 'Walk through brambles and logs' : 'Snip, snip, snip', fx: (s) => { s.chainsaw = true; } },
+  { id: 'sandrake', name: 'Wider sand rake', limb: 'clearing', req: 'root', ranks: 3, cost: 380, growth: 2.3, hole: 2, icon: 'sandrake', joke: 'For very calm people, or people who would like to be.',
+    show: (r) => `Sand rake width ${m(1 + r * 0.45, 2)}`, fx: (s, r) => { s.sandWidth += r * 0.45; } },
+  { id: 'tines', name: 'Deep tines', limb: 'clearing', req: 'sandrake', ranks: 1, cost: 1100, hole: 2, icon: 'fork', joke: 'Goes down to where the old scorecards are.',
+    show: (r) => r ? 'Bunkers take one pass' : 'Bunkers take two passes', fx: (s) => { s.sandPower = 1; } },
+  { id: 'bignet', name: 'Bigger pond net', limb: 'clearing', req: 'sandrake', ranks: 4, cost: 1500, growth: 2.2, hole: 3, icon: 'net', joke: 'A trampoline with ambition.',
+    show: (r) => `Scoop width ${m(2 * (1 + r * 0.32))}`, fx: (s, r) => { s.scoop += r * 0.32; } },
+  { id: 'waders', name: 'Waders', limb: 'clearing', req: 'bignet', ranks: 2, cost: 1900, growth: 2.4, hole: 3, icon: 'boot', joke: 'One leg leaks. They will not say which.',
+    show: (r) => `Wading speed ${pct(0.5 + r * 0.25)}`, fx: (s, r) => { s.wade += r * 0.25; } },
+  { id: 'hammer', name: 'Heavier hammer', limb: 'clearing', req: 'loppers', ranks: 4, cost: 5400, growth: 2.1, hole: 4, icon: 'hammer', joke: 'Therapy, by weight.',
+    show: (r) => `Hits as hard as ${1 + r} hammer${r ? 's' : ''}`, fx: (s, r) => { s.hammer += r; } },
+  { id: 'swing', name: 'Full backswing', limb: 'clearing', req: 'hammer', ranks: 2, cost: 7800, growth: 2.4, hole: 4, icon: 'swing', joke: 'The only golf lesson you will get here.',
+    show: (r) => `Hammer reach ${m(1.2 + r * 0.5)}, ${r * 25}% faster`, fx: (s, r) => { s.hammerReach += r * 0.5; s.hammerRate *= 1 + r * 0.25; } },
+  { id: 'lance', name: 'Wider washer lance', limb: 'clearing', req: 'bignet', ranks: 3, cost: 14000, growth: 2, hole: 6, icon: 'spray', joke: 'You will want to do the whole village.',
+    show: (r) => `Spray width ${m(0.9 + r * 0.4)}`, fx: (s, r) => { s.washWidth += r * 0.4; } },
+  { id: 'pressure', name: 'Unreasonable pressure', limb: 'clearing', req: 'lance', ranks: 2, cost: 24000, growth: 2, hole: 6, icon: 'gauge', joke: 'Removes dirt, moss, and the top layer of history.',
+    show: (r) => `Dirt takes ${3 - r} pass${r === 2 ? '' : 'es'}`, fx: (s, r) => { s.washPower = r; } },
+  { id: 'dynamite', name: 'Dynamite', limb: 'clearing', req: 'chainsaw', ranks: 1, cost: 42000, hole: 5, icon: 'dynamite', joke: 'Permit pending.',
+    show: (r) => r ? 'Clears everything nearby (press 8)' : 'Clearing remains quiet', fx: (s) => { s.dynamite = true; } },
+  { id: 'permit', name: 'The permit', limb: 'clearing', req: 'dynamite', ranks: 3, cost: 34000, growth: 1.9, hole: 5, icon: 'paper', joke: 'Backdated.',
+    show: (r) => `Blast ${m(3.4 + r * 0.9)}, ready every ${12 - r * 2.5} s`, fx: (s, r) => { s.blast += r * 0.9; s.fuse -= r * 2.5; } },
+
+  // ---- Hauling
+  { id: 'bag', name: 'Bigger bag', limb: 'hauling', req: 'root', ranks: 5, cost: 12, growth: 2.9, icon: 'bag', joke: 'Previously a duvet cover. Floral.',
+    show: (r) => `Bag holds ${Math.round(34 * 1.55 ** r)}`, fx: (s, r) => { s.bag *= 1.55 ** r; } },
+  { id: 'boots', name: 'Good boots', limb: 'hauling', req: 'bag', ranks: 3, cost: 24, growth: 2.8, icon: 'boot', joke: 'Left and right, this time.',
+    show: (r) => `Walking speed +${r * 11}%`, fx: (s, r) => { s.walk *= 1 + r * 0.11; } },
+  { id: 'compost', name: 'Better compost', limb: 'hauling', req: 'bag', ranks: 5, cost: 38, growth: 4.2, icon: 'sprout', joke: 'Aged. Turned. Spoken to.',
+    show: (r) => `Everything you clear pays ${x(1 + r * 0.25)}`, fx: (s, r) => { s.price += r * 0.25; } },
+  { id: 'arm', name: 'A good arm', limb: 'hauling', req: 'boots', ranks: 2, cost: 45, growth: 3, icon: 'throw', joke: 'County bag-throwing, under-twelves, third place.',
+    show: (r) => `Empty the bag from ${m(3 + r * 3)} away`, fx: (s, r) => { s.throwRange += r * 3; } },
+  { id: 'gerald', name: 'Hire Gerald', limb: 'hauling', req: 'boots', ranks: 1, cost: 120, icon: 'goat', joke: 'Goat. Haulage. Two references, both eaten.',
+    show: (r) => r ? 'Press T and Gerald brings the trailer to you' : 'The trailer stays where it is', fx: (s) => { s.gerald = 1; } },
+  { id: 'oats', name: 'Premium oats', limb: 'hauling', req: 'gerald', ranks: 3, cost: 90, growth: 2.8, icon: 'oats', joke: 'He can tell the difference. He has said so.',
+    show: (r) => `Gerald moves ${pct(1 + r * 0.45)} as fast`, fx: (s, r) => { s.geraldSpeed *= 1 + r * 0.45; } },
+  { id: 'follow', name: 'Promote Gerald', limb: 'hauling', req: 'oats', ranks: 1, cost: 900, hole: 2, icon: 'medal', joke: 'Senior Goat. More hay, same hat.',
+    show: (r) => r ? 'Gerald follows you with the trailer' : 'Gerald waits to be whistled for', fx: (s) => { s.gerald = 2; } },
+  { id: 'secret', name: 'Secret ingredient', limb: 'hauling', req: 'compost', ranks: 3, cost: 130, growth: 4, icon: 'flask', joke: 'Please stop asking.',
+    show: (r) => r ? `${r * 10}% chance a bag pays double` : 'Bags pay what they pay', fx: (s, r) => { s.secret = r * 0.1; } },
+  { id: 'cannon', name: 'Compost cannon', limb: 'hauling', req: 'follow', ranks: 1, cost: 51000, hole: 5, icon: 'cannon', joke: 'Gerald has been issued a helmet.',
+    show: (r) => r ? 'A full bag fires itself at the trailer, from anywhere' : 'You carry the bag, on foot, like a peasant', fx: (s) => { s.cannon = true; } },
+
+  // ---- Staff
+  { id: 'kevin', name: 'Kevin', limb: 'staff', req: 'root', ranks: 4, cost: 95, growth: 3.4, icon: 'robot', joke: 'A robot mower. The next one is also Kevin.',
+    show: (r) => `${r || 'No'} Kevin${r === 1 ? '' : 's'}`, fx: (s, r) => { s.kevins = r; } },
+  { id: 'brakes', name: 'Remove Kevin\'s brakes', limb: 'staff', req: 'kevin', ranks: 3, cost: 130, growth: 3, icon: 'gauge', joke: 'He never used them.',
+    show: (r) => `Kevins move ${pct(1 + r * 0.35)} as fast`, fx: (s, r) => { s.kevinSpeed *= 1 + r * 0.35; } },
+  { id: 'eyes', name: 'Googly eyes', limb: 'staff', req: 'kevin', ranks: 1, cost: 60, icon: 'eyes', joke: 'Morale. His, mostly.',
+    show: (r) => r ? 'Kevins have eyes, and work 10% faster' : 'Kevins stare at nothing', fx: (s) => { s.eyes = true; s.kevinSpeed *= 1.1; } },
+  { id: 'grin', name: 'Wider Kevins', limb: 'staff', req: 'brakes', ranks: 3, cost: 260, growth: 3, icon: 'width', joke: 'Big-boned.',
+    show: (r) => `Kevins cut ${m(0.55 + r * 0.22, 2)}`, fx: (s, r) => { s.kevinWidth += r * 0.22; } },
+  { id: 'susan', name: 'Assistant goats', limb: 'staff', req: 'eyes', ranks: 3, cost: 190, growth: 4, icon: 'goat', joke: 'Susan, Brian and The Other Brian. They eat tall weeds, and brambles.',
+    show: (r) => `${r || 'No'} goat${r === 1 ? '' : 's'} grazing`, fx: (s, r) => { s.goats = r; } },
+  { id: 'appetite', name: 'Healthy appetite', limb: 'staff', req: 'susan', ranks: 2, cost: 700, growth: 3.4, hole: 2, icon: 'bite', joke: 'One of them ate the clipboard. Attendance is now unknown.',
+    show: (r) => `Goats eat ${pct(1 + r * 0.45)} as much`, fx: (s, r) => { s.goatBite *= 1 + r * 0.22; } },
+  { id: 'drone', name: 'Leaf drones', limb: 'staff', req: 'kevin', ranks: 3, cost: 240, growth: 4, icon: 'drone', joke: 'They hum. It is never the same tune.',
+    show: (r) => `${r || 'No'} drone${r === 1 ? '' : 's'} fetching leaves${r ? ' and pond weed' : ''}`, fx: (s, r) => { s.drones = r; } },
+  { id: 'batteries', name: 'Better batteries', limb: 'staff', req: 'drone', ranks: 2, cost: 620, growth: 3, hole: 2, icon: 'battery', joke: 'The remote from the clubhouse no longer works.',
+    show: (r) => `Drones fly ${pct(1 + r * 0.4)} as fast`, fx: (s, r) => { s.droneSpeed *= 1 + r * 0.4; } },
+  { id: 'lunch', name: 'Packed lunches', limb: 'staff', req: 'grin', ranks: 2, cost: 2400, growth: 3.4, hole: 3, icon: 'lunch', joke: 'Kevin does not eat. Kevin likes to be asked.',
+    show: (r) => `All staff work ${pct(1 + r * 0.2)} as hard`, fx: (s, r) => { s.staff += r * 0.2; } },
+  { id: 'interns', name: 'Interns', limb: 'staff', req: 'lunch', ranks: 2, cost: 38000, growth: 2.4, hole: 6, icon: 'people', joke: 'Paid. In experience. We are told that is being looked into.',
+    show: (r) => r ? `+${r} Kevin, goat and drone` : 'No interns', fx: (s, r) => { s.interns = r; } },
+  { id: 'union', name: 'Union rep', limb: 'staff', req: 'interns', ranks: 1, cost: 132000, hole: 7, icon: 'megaphone', joke: 'It is Kevin.',
+    show: (r) => r ? 'All staff work half as hard again' : 'Morale is described as "present"', fx: (s) => { s.staff += 0.5; } },
+
+  // ---- Clubhouse
+  { id: 'streak', name: 'Hot streak', limb: 'clubhouse', req: 'root', ranks: 4, cost: 20, growth: 4, icon: 'flame', joke: 'You are in the zone. The zone is a field.',
+    show: (r) => `Keep working for up to ${x(1.5 + r * 0.25)} pay`, fx: (s, r) => { s.comboMax += r * 0.25; } },
+  { id: 'whistle', name: 'Whistle while you work', limb: 'clubhouse', req: 'streak', ranks: 2, cost: 40, growth: 3.2, icon: 'note', joke: 'One tune. You know half of it.',
+    show: (r) => `Streak builds ${pct(1 + r * 0.6)} as fast`, fx: (s, r) => { s.comboRate += r * 0.6; } },
+  { id: 'memory', name: 'Long memory', limb: 'clubhouse', req: 'whistle', ranks: 2, cost: 90, growth: 3, icon: 'clock', joke: 'You also remember every slight.',
+    show: (r) => `Streak lasts ${3 + r * 2} s when you stop`, fx: (s, r) => { s.comboHold += r * 2; } },
+  { id: 'coins', name: 'Loose change', limb: 'clubhouse', req: 'streak', ranks: 3, cost: 32, growth: 3.6, icon: 'coin', joke: 'Decades of holes in pockets.',
+    show: (r) => r ? `Coins turn up in the weeds (${r} in 400 patches)` : 'The weeds are just weeds', fx: (s, r) => { s.coins = r / 400; } },
+  { id: 'lucky', name: 'Lucky eye', limb: 'clubhouse', req: 'coins', ranks: 2, cost: 60, growth: 3.4, icon: 'eye', joke: 'The other eye is ordinary.',
+    show: (r) => `Lost things glint from ${m(6 + r * 7)}, and pay ${x(1 + r * 0.75)}`, fx: (s, r) => { s.findRange += r * 7; s.findPay += r * 0.75; } },
+  { id: 'coffee', name: 'Strong coffee', limb: 'clubhouse', req: 'whistle', ranks: 3, cost: 110, growth: 3.6, icon: 'cup', joke: 'Can stand a spoon up. Has dissolved a spoon.',
+    show: (r) => `Hand tools ${r * 12}% faster`, fx: (s, r) => { s.rate += r * 0.12; } },
+  { id: 'biscuits', name: 'Biscuits for the Committee', limb: 'clubhouse', req: 'lucky', ranks: 2, cost: 150, growth: 3.4, icon: 'biscuit', joke: 'Not a bribe. A bribe would be the good biscuits.',
+    show: (r) => `Committee cheques pay ${x(1 + r * 0.5)}`, fx: (s, r) => { s.letters += r * 0.5; } },
+  { id: 'fees', name: 'Green fees', limb: 'clubhouse', req: 'biscuits', ranks: 4, cost: 700, growth: 2.9, hole: 2, icon: 'ticket', joke: 'People are paying to play here. Please act normal.',
+    show: (r) => r ? `Finished holes bring in a steady ${x(r)} income` : 'Finished holes are free to visit', fx: (s, r) => { s.fees = r; } },
+  { id: 'gifts', name: 'Gift shop', limb: 'clubhouse', req: 'fees', ranks: 2, cost: 14000, growth: 3, hole: 4, icon: 'gift', joke: 'Tea towels featuring Gerald. He gets nothing.',
+    show: (r) => `Everything pays ${pct(1 + r * 0.12)}`, fx: (s, r) => { s.income += r * 0.12; } },
+  { id: 'trophy', name: 'A suspicious trophy', limb: 'clubhouse', req: 'gifts', ranks: 1, cost: 156000, hole: 8, icon: 'trophy', joke: 'It has someone else\'s name on it.',
+    show: (r) => r ? 'Everything pays half as much again' : 'The cabinet is empty', fx: (s) => { s.income += 0.5; } },
+];
+
+export const LIMBS = {
+  mowing: 'Mowing', leaves: 'Leaves', clearing: 'Clearing', hauling: 'Hauling', staff: 'Staff', clubhouse: 'Clubhouse',
+};
