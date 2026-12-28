@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const MAX = 1400;
+const MAX = 2200;
 /** One pool for everything small that flies: clippings, dust, water, sparks, snow, confetti. */
 export function createParticles() {
   const geo = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1);

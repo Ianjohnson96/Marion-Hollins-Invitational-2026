@@ -1,4 +1,5 @@
 import { NODES, LIMBS } from '../data/tree.js';
+import { ALL_REPAIRS } from '../data/club.js';
 import { cost, nodeState } from '../sim/upgrades.js';
 import { path2d, svg } from './icons.js';
 import { money } from './format.js';
@@ -8,8 +9,8 @@ import { makeRng } from '../sim/rng.js';
  * The upgrade tree is an actual tree. Buying things puts its leaves back.
  * Limbs fan out from the trunk; every upgrade is a knot on a branch.
  */
-const LIMB_TINT = { trunk: '#d9b45a', mowing: '#7fb241', leaves: '#e2902f', clearing: '#c4504a', hauling: '#b98a4a', staff: '#4d97c9', clubhouse: '#e6b727' };
-const ORDER = ['clearing', 'leaves', 'mowing', 'clubhouse', 'hauling', 'staff'];
+const LIMB_TINT = { trunk: '#d9b45a', mowing: '#7fb241', leaves: '#e2902f', clearing: '#c4504a', hauling: '#b98a4a', staff: '#4d97c9', club: '#e6b727' };
+const ORDER = ['clearing', 'leaves', 'mowing', 'club', 'hauling', 'staff'];
 
 function layout() {
   const kids = new Map(NODES.map((n) => [n.id, []]));
@@ -31,15 +32,17 @@ function layout() {
   return at;
 }
 
-export function createTree(root, { game, onBuy, onClose, sound }) {
+export function createTree(root, { game, shop, onBuy, onClose, sound }) {
   const at = layout(), el = document.createElement('section');
   el.className = 'tree'; el.tabIndex = -1; el.hidden = true; el.setAttribute('aria-label', 'Upgrade tree');
   el.innerHTML = `<canvas></canvas><header><h2>The upgrade tree</h2><p class="purse"></p></header><aside aria-live="polite"></aside><button class="back" type="button">Back to work <kbd>Tab</kbd></button><p class="help">Drag to look around, scroll to zoom. Arrow keys and Enter work too.</p>`;
   root.append(el);
   const cv = el.querySelector('canvas'), c = cv.getContext('2d'), side = el.querySelector('aside'), purse = el.querySelector('.purse');
-  let view = { x: 0, y: -300, k: 0.8 }, goal = null, hover = null, pick = 'blade', drag = null, t = 0, raf = 0, sprout = new Map(), last = 0, W = 0, H = 0;
+  let view = { x: 0, y: -300, k: 0.8 }, goal = null, hover = null, pick = NODES[1].id, drag = null, t = 0, raf = 0, sprout = new Map(), last = 0, W = 0, H = 0;
   const g = () => game();
-  const stateOf = (n) => nodeState(g().owned, n, g().open, g().cash);
+  /** What a closed knot is waiting for: a short tag, and the long version. */
+  const gate = (n) => { if ((n.needs ?? 0) > g().done) return [`${n.needs} hole${n.needs > 1 ? 's' : ''}`, `Opens when ${n.needs} hole${n.needs > 1 ? 's are' : ' is'} restored`]; const j = ALL_REPAIRS.find((q) => q.id === n.repair); return ['Repairs', `Needs building work first: ${j?.name}`]; };
+  const stateOf = (n) => nodeState(g(), n);
   const shown = (p) => { const s = stateOf(p.n); return s !== 'bud' ? 2 : p.n.req && stateOf(at.get(p.n.req).n) !== 'bud' ? 1 : 0; };
 
   function fit(jump) {
@@ -92,30 +95,30 @@ export function createTree(root, { game, onBuy, onClose, sound }) {
     const vis = shown(p); if (!vis) { c.fillStyle = '#85705e'; c.beginPath(); c.arc(p.x, p.y, 6, 0, 7); c.fill(); return; }
     const s = stateOf(p.n), own = g().owned[p.n.id] ?? 0, sel = p.n.id === pick, hot = p.n.id === hover;
     if (vis === 1) { c.fillStyle = '#7d8f4a'; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.beginPath(); c.ellipse(0, -5, 9, 15, 0, 0, 7); c.fill(); c.fillStyle = LIMB_TINT[p.n.limb]; c.beginPath(); c.ellipse(0, -13, 5.500, 8, 0, 0, 7); c.fill(); c.restore(); if (sel || hot) ring(p, 24, '#fff', 3); return; }
-    const pulse = s === 'ready' ? Math.sin(t * 3.4) * 1.6 : 0, r = 29 + pulse + (hot || sel ? 3 : 0);
+    const pulse = s === 'ready' ? Math.sin(t * 3.4) * 1.6 : 0, r = (p.n.big ? 35 : 29) + pulse + (hot || sel ? 3 : 0);
     c.fillStyle = 'rgba(30,40,25,.28)'; c.beginPath(); c.arc(p.x + 2, p.y + 5, r, 0, 7); c.fill();
     c.fillStyle = s === 'full' ? LIMB_TINT[p.n.limb] : s === 'ready' ? '#fffdf2' : s === 'poor' ? '#dfe3d2' : '#a9ad9d'; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
     ring(p, r, s === 'ready' ? '#c8402f' : s === 'full' ? '#fff6d8' : own ? LIMB_TINT[p.n.limb] : '#8c917c', s === 'ready' ? 4.5 : 3.5);
     if (p.n.ranks > 1) for (let i = 0; i < p.n.ranks; i++) { const a = Math.PI / 2 + (i - (p.n.ranks - 1) / 2) * -0.34; c.fillStyle = i < own ? '#24513a' : 'rgba(60,70,50,.3)'; c.beginPath(); c.arc(p.x + Math.cos(a) * (r - 7), p.y + Math.sin(a) * (r - 7), 3, 0, 7); c.fill(); }
     c.save(); c.translate(p.x - 14.4, p.y - (p.n.ranks > 1 ? 18 : 14.4)); c.scale(1.2, 1.2); c.strokeStyle = s === 'gated' ? '#5d6153' : s === 'poor' ? '#6d7563' : s === 'full' ? '#20301f' : '#24513a'; c.lineWidth = 1.8; c.lineCap = c.lineJoin = 'round'; c.stroke(path2d(p.n.icon)); c.restore();
-    if (s === 'gated') tag(p, `Hole ${p.n.hole}`, '#4c5548', '#eef1e4', r); else if (s !== 'full') tag(p, money(cost(p.n, own)), s === 'ready' ? '#c8402f' : '#6c7562', '#fffdf2', r);
+    if (s === 'gated') tag(p, gate(p.n)[0], '#4c5548', '#eef1e4', r); else if (s !== 'full') tag(p, money(cost(p.n, own)), s === 'ready' ? '#c8402f' : '#6c7562', '#fffdf2', r);
     if (sel || hot) { ring(p, r + 6, '#ffffff', 3); }
   }
   const ring = (p, r, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.stroke(); };
   function tag(p, text, bg, fg, r) { c.font = '700 15px "Familjen Grotesk Variable", sans-serif'; const w = c.measureText(text).width + 14; c.fillStyle = bg; c.beginPath(); c.roundRect(p.x - w / 2, p.y + r - 4, w, 21, 5); c.fill(); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, p.x, p.y + r + 7.500); }
 
   function panel() {
-    const n = at.get(hover ?? pick)?.n; purse.textContent = `${money(g().cash)} to spend`; if (!n) return;
+    const n = at.get(hover ?? pick)?.n; purse.textContent = `${money(g().cash)} to spend${shop() > 0 ? `. You are ${Math.round(shop())} m from the ${g().stats.shopRange ? 'nearest oak' : 'oak'}, so this is only looking.` : ''}`; if (!n) return;
     const s = stateOf(n), own = g().owned[n.id] ?? 0, vis = shown(at.get(n.id));
     if (vis < 2) { side.innerHTML = `<p class="limb">${LIMBS[n.limb]}</p><h3>A closed bud</h3><p class="fx">Buy ${at.get(n.req).n.name.replace(/^./, (x) => x)} to open it.</p>`; return; }
-    const price = cost(n, own), can = s === 'ready';
+    const price = cost(n, own), can = s === 'ready', near = shop() <= 0;
     side.innerHTML = `<p class="limb">${n.limb === 'trunk' ? 'Where it began' : LIMBS[n.limb]}${n.ranks > 1 ? `, level ${own} of ${n.ranks}` : ''}</p><h3>${svg(n.icon, 34)}<span>${n.name}</span></h3><p class="joke">${n.joke}</p>
       <dl>${own || s === 'full' ? `<dt>Now</dt><dd>${n.show(own)}</dd>` : `<dt>Now</dt><dd>${n.show(0)}</dd>`}${s === 'full' ? '' : `<dt>Next</dt><dd class="next">${n.show(own + 1)}</dd>`}</dl>
-      ${s === 'full' ? '<p class="done">All yours</p>' : s === 'gated' ? `<p class="done wait">Opens at hole ${n.hole}</p>` : `<button type="button" class="buy" ${can ? '' : 'disabled'}>${can ? `Buy for ${money(price)}` : `${money(price - g().cash)} short of ${money(price)}`}</button>`}`;
+      ${s === 'full' ? '<p class="done">All yours</p>' : s === 'gated' ? `<p class="done wait">${gate(n)[1]}</p>` : `<button type="button" class="buy" ${can && near ? '' : 'disabled'}>${can ? (near ? `Buy for ${money(price)}` : `${money(price)}. Buy it at the oak`) : `${money(price - g().cash)} short of ${money(price)}`}</button>`}`;
     side.querySelector('.buy')?.addEventListener('click', () => purchase(n.id));
   }
   function purchase(id) {
-    const n = at.get(id)?.n; if (!n) return; pick = id;
+    const n = at.get(id)?.n; if (!n) return; pick = id; if (shop() > 0) { if (stateOf(n) === 'ready') sound('no'); panel(); return; }
     if (stateOf(n) === 'ready' && onBuy(id)) { sprout.set(id, (sprout.get(id) ?? 0) * 0.6); fit(); } else if (stateOf(n) !== 'full') sound('no'); panel();
   }
   const pos = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };

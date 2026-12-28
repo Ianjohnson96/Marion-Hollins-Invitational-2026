@@ -3,8 +3,8 @@ import { part, box, cyl, ball, cap, torus, rod, mesh, canvasTexture, propMateria
 import { makeRng } from '../sim/rng.js';
 
 const PI = Math.PI;
-const group = (...kids) => { const g = new THREE.Group(); g.add(...kids); return g; };
-const eye = (x, y, z, r, look = 0.55) => [part(ball(r, 12, 10), '#ffffff', { p: [x, y, z] }), part(ball(r * 0.52, 10, 8), '#1c1a1c', { p: [x + r * 0.12, y - r * 0.1, z - r * look * 1.15] })];
+export const group = (...kids) => { const g = new THREE.Group(); g.add(...kids); return g; };
+export const eye = (x, y, z, r, look = 0.55) => [part(ball(r, 12, 10), '#ffffff', { p: [x, y, z] }), part(ball(r * 0.52, 10, 8), '#1c1a1c', { p: [x + r * 0.12, y - r * 0.1, z - r * look * 1.15] })];
 
 export function sign(lines, { w = 1.5, h = 0.8, bg = '#24513a', fg = '#f3efd8', size = 40, post = 1.15, tilt = 0.05 } = {}) {
   const tex = canvasTexture(512, Math.round(512 * h / w), (c, W, H) => {
@@ -60,18 +60,6 @@ export function trailer() {
   return g;
 }
 
-export function kevin(n) {
-  const col = ['#3f8fc4', '#d8593a', '#e0ad2f', '#7a58b0', '#4c9c6a', '#c65a8a'][n % 6];
-  const body = mesh([
-    part(ball(0.34, 20, 10), col, { p: [0, 0.17, 0], s: [0.98, 0.55, 1.18] }), part(cyl(0.36, 0.38, 0.09, 22), '#2f3336', { p: [0, 0.1, 0], s: [0.95, 1, 1.15] }), part(box(0.3, 0.05, 0.16), '#20262b', { p: [0, 0.29, -0.2], r: [0.5, 0, 0] }),
-    part(cyl(0.012, 0.012, 0.26, 6), '#2f3336', { p: [0.14, 0.42, 0.2] }), part(ball(0.032), '#ff5a3c', { p: [0.14, 0.56, 0.2] }), part(box(0.1, 0.03, 0.3), '#f5f1e2', { p: [0, 0.355, 0.05] }),
-    ...[-1, 1].map((s) => part(cyl(0.15, 0.15, 0.09, 14), '#232527', { p: [s * 0.33, 0.14, 0.16], r: [0, 0, PI / 2] })),
-  ]);
-  const eyes = mesh([...eye(-0.12, 0.36, -0.22, 0.085), ...eye(0.12, 0.38, -0.22, 0.1)]); eyes.visible = false;
-  const scarf = mesh([part(torus(0.3, 0.05), '#c8402f', { p: [0, 0.27, -0.02], r: [PI / 2, 0, 0], s: [1, 1.15, 1] }), part(box(0.1, 0.05, 0.3), '#c8402f', { p: [0.24, 0.26, 0.32] })]); scarf.visible = false;
-  const g = group(body, eyes, scarf); g.userData = { eyes, scarf }; return g;
-}
-
 export function drone() {
   const body = mesh([part(ball(0.2, 14, 10), '#f0ede2', { s: [1.1, 0.62, 1.1] }), part(ball(0.07), '#2a2e33', { p: [0, -0.02, -0.19] }), part(ball(0.03), '#79d6f0', { p: [0, -0.01, -0.25] }),
     ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, b]) => [rod([a * 0.1, 0.02, b * 0.1], [a * 0.3, 0.05, b * 0.3], 0.018, '#c8402f'), part(cyl(0.03, 0.03, 0.06, 8), '#2f3336', { p: [a * 0.3, 0.07, b * 0.3] })]), part(torus(0.13, 0.012), '#8a7a62', { p: [0, -0.22, 0], r: [PI / 2, 0, 0] })]);
@@ -80,14 +68,6 @@ export function drone() {
   const g = group(body, sack, ...props); g.userData = { props, sack }; return g;
 }
 
-export function gopher() {
-  const g = group(mesh([
-    part(cap(0.16, 0.26), '#8f6238', { p: [0, 0.24, 0] }), part(cap(0.11, 0.18), '#d9b382', { p: [0, 0.2, -0.075] }), part(ball(0.06), '#8f6238', { p: [-0.12, 0.5, 0] }), part(ball(0.06), '#8f6238', { p: [0.12, 0.5, 0] }),
-    ...eye(-0.065, 0.43, -0.135, 0.037), ...eye(0.065, 0.43, -0.135, 0.037), part(ball(0.03), '#3a2620', { p: [0, 0.37, -0.18] }), part(box(0.055, 0.06, 0.02, 0.005), '#fffdf0', { p: [0, 0.315, -0.165] }),
-    part(cap(0.035, 0.09, 6), '#7d5430', { p: [-0.14, 0.24, -0.09], r: [0.9, 0, 0.4] }), part(cap(0.035, 0.09, 6), '#7d5430', { p: [0.14, 0.24, -0.09], r: [0.9, 0, -0.4] }),
-    part(ball(0.1, 12, 6), '#c8402f', { p: [0, 0.535, 0], s: [1, 0.45, 1] }), part(cyl(0.012, 0.012, 0.03, 6), '#f5f1e2', { p: [0, 0.59, 0] }), part(box(0.12, 0.014, 0.08, 0.005), '#c8402f', { p: [0, 0.525, -0.1] }),
-  ])); return g;
-}
 export const molehill = () => { const r = makeRng(9); return mesh([part(ball(0.46, 14, 8), '#5b4026', { s: [1, 0.62, 1] }), ...Array.from({ length: 22 }, () => { const a = r() * 6.28, d = 0.2 + r() * 0.38; return part(new THREE.DodecahedronGeometry(0.05 + r() * 0.07, 0), ['#6d4c2e', '#4b341f', '#7d5a38'][Math.floor(r() * 3)], { p: [Math.cos(a) * d, 0.26 * (1 - d * d * 2.4) + 0.02, Math.sin(a) * d] }); })]); };
 
 export function object(type) {
@@ -101,7 +81,6 @@ export function object(type) {
     case 'tv': return mesh([part(box(0.95, 0.75, 0.55, 0.07), '#6f4a2d', { p: [0, 0.55, 0] }), part(box(0.6, 0.5, 0.05, 0.08), '#1f2b2e', { p: [-0.1, 0.57, -0.27] }), part(box(0.22, 0.1, 0.02, 0.02), '#5e7f86', { p: [-0.22, 0.7, -0.3], r: [0, 0, 0.4] }), part(cyl(0.05, 0.05, 0.05, 12), '#d8c08a', { p: [0.34, 0.72, -0.28], r: [PI / 2, 0, 0] }), part(cyl(0.05, 0.05, 0.05, 12), '#d8c08a', { p: [0.34, 0.56, -0.28], r: [PI / 2, 0, 0] }), rod([0, 0.92, 0], [-0.3, 1.45, 0.05], 0.012, '#c3cacd', 5), rod([0, 0.92, 0], [0.24, 1.38, 0], 0.012, '#c3cacd', 5), ...[-0.36, 0.36].map((x) => rod([x, 0.2, 0], [x * 1.15, 0, 0], 0.03, '#4a3220'))]);
     case 'bath': return mesh([part(new THREE.LatheGeometry([[0.05, 0.12], [0.36, 0.14], [0.47, 0.34], [0.5, 0.62], [0.56, 0.64], [0.56, 0.6], [0.51, 0.57]].map(([a, b]) => new THREE.Vector2(a, b)), 22), '#f1f3ee', { s: [1.7, 1, 0.95] }), part(new THREE.CircleGeometry(0.47, 20), '#5b6a3a', { p: [0, 0.5, 0], r: [-PI / 2, 0, 0], s: [1.68, 0.94, 1] }), ...[[-0.5, -0.24], [0.5, -0.24], [-0.5, 0.24], [0.5, 0.24]].map(([x, z]) => part(ball(0.08), '#c99a3a', { p: [x, 0.08, z] })), rod([0.86, 0.62, 0], [0.86, 0.86, 0], 0.025, '#c99a3a'), rod([0.86, 0.86, 0], [0.7, 0.84, 0], 0.025, '#c99a3a'), part(ball(0.09), '#ffcf24', { p: [-0.3, 0.57, 0.1] }), part(ball(0.055), '#ffcf24', { p: [-0.3, 0.68, 0.05] }), part(new THREE.ConeGeometry(0.025, 0.05, 6), '#e8772a', { p: [-0.3, 0.67, -0.02], r: [-PI / 2, 0, 0] })]);
     case 'gnome': return mesh([part(cyl(0.12, 0.17, 0.3, 14), '#3a6ea8', { p: [0, 0.2, 0] }), part(ball(0.12), '#eec39a', { p: [0, 0.42, 0] }), part(new THREE.ConeGeometry(0.135, 0.36, 14), '#c8402f', { p: [0, 0.65, 0.01], r: [0.1, 0, 0] }), part(ball(0.12), '#ffffff', { p: [0, 0.36, -0.06], s: [0.95, 0.95, 0.7] }), part(ball(0.032), '#e59a7c', { p: [0, 0.43, -0.125] }), ...eye(-0.045, 0.465, -0.095, 0.02), ...eye(0.045, 0.465, -0.095, 0.02), part(box(0.1, 0.06, 0.16), '#3a2620', { p: [-0.07, 0.04, -0.04] }), part(box(0.1, 0.06, 0.16), '#3a2620', { p: [0.07, 0.04, -0.04] }), rod([0.17, 0.3, -0.05], [0.42, 0.75, -0.3], 0.012, '#a8814e', 5)]);
-    case 'snowman': return mesh([part(ball(0.48, 18, 14), '#f6fafd', { p: [0, 0.42, 0] }), part(ball(0.34, 18, 14), '#f6fafd', { p: [0, 1.0, 0] }), part(ball(0.24, 18, 14), '#f6fafd', { p: [0, 1.46, 0] }), part(new THREE.ConeGeometry(0.045, 0.28, 8), '#e8772a', { p: [0, 1.45, -0.34], r: [-PI / 2, 0, 0] }), ...eye(-0.085, 1.54, -0.2, 0.03, 0.2), ...eye(0.085, 1.54, -0.2, 0.03, 0.2), part(torus(0.24, 0.05), '#24513a', { p: [0, 1.25, 0], r: [PI / 2, 0, 0] }), part(cyl(0.19, 0.19, 0.22, 16), '#26262a', { p: [0, 1.77, 0.02], r: [0.08, 0, 0] }), part(cyl(0.3, 0.3, 0.03, 18), '#26262a', { p: [0, 1.67, 0.01], r: [0.08, 0, 0] }), rod([0.3, 1.05, 0], [0.82, 1.36, -0.1], 0.022, '#5d4230'), rod([-0.3, 1.05, 0], [-0.8, 0.86, -0.15], 0.022, '#5d4230'), ...[0.92, 1.05].map((y) => part(ball(0.03), '#26262a', { p: [0, y, -0.34] }))]);
     default: return molehill();
   }
 }
@@ -117,27 +96,13 @@ export function flag(n) {
   const g = group(pole, f); g.userData = { f, mat }; return g;
 }
 
-export function clubhouse() {
-  const wall = '#e4d9bd', wood = '#5f7f6b', roof = '#7a4a38';
-  const g = group(mesh([
-    part(box(9, 3.1, 5.4, 0.05), wall, { p: [0, 1.55, 0] }), ...Array.from({ length: 9 }, (_, i) => part(box(9.06, 0.03, 5.46, 0.01), '#cfc3a3', { p: [0, 0.35 + i * 0.32, 0] })),
-    part(new THREE.CylinderGeometry(0.01, 4.2, 2.3, 4, 1), roof, { p: [0, 4.2, 0], r: [0, PI / 4, 0], s: [1.66, 1, 1.08] }), part(box(0.8, 1.7, 0.8), '#9a5a44', { p: [2.6, 4.7, 0.3] }), part(box(0.95, 0.14, 0.95), '#7d4836', { p: [2.6, 5.55, 0.3] }),
-    part(box(9.4, 0.16, 2), '#8a6a4a', { p: [0, 0.16, 3.6] }), part(box(9.5, 0.12, 2.3), roof, { p: [0, 2.95, 3.6], r: [0.12, 0, 0] }), ...[-4.4, -1.6, 1.6, 4.4].map((x) => part(cyl(0.08, 0.1, 2.7, 10), '#f0e9d4', { p: [x, 1.5, 4.45] })),
-    part(box(1.3, 2.25, 0.12), wood, { p: [0, 1.3, 2.74] }), part(ball(0.06), '#d8b24a', { p: [0.48, 1.25, 2.83] }),
-    ...[-3, 3].flatMap((x) => [part(box(1.6, 1.3, 0.1), '#f0e9d4', { p: [x, 1.75, 2.72] }), part(box(1.4, 1.1, 0.12), '#2f4a50', { p: [x, 1.75, 2.73] }), part(box(1.75, 0.2, 0.09), '#9a7a52', { p: [x, 1.95, 2.83], r: [0, 0, 0.16] }), part(box(1.75, 0.2, 0.09), '#8a6a46', { p: [x, 1.5, 2.83], r: [0, 0, -0.12] })]),
-    ...[-0.35, 0.35].map((s) => part(box(1.7, 0.2, 0.08), '#9a7a52', { p: [0, 1.4 + s, 2.86], r: [0, 0, s * 0.6] })),
-  ]));
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.55 })); glow.position.set(-3, 1.75, 2.8); g.add(glow);
-  const s = sign([['Fernhollow Golf Club', 1.05], ['Closed for a fortnight', 0.7]], { w: 3.4, h: 0.9, post: 0, tilt: -0.03, size: 44 }); s.position.set(0, 3.55, 4.62); s.children[0].visible = false; g.add(s);
-  return g;
-}
 export const bench = () => mesh([...[0, 1, 2].map((i) => part(box(1.5, 0.045, 0.12), '#8a6242', { p: [0, 0.45, -0.15 + i * 0.15] })), ...[0, 1].map((i) => part(box(1.5, 0.12, 0.045), '#8a6242', { p: [0, 0.68 + i * 0.17, 0.23], r: [0.15, 0, 0] })), ...[-0.62, 0.62].map((x) => part(box(0.07, 0.9, 0.42), '#2f3f38', { p: [x, 0.42, 0.06], s: [1, 1, 1] }))]);
 export const teeMarker = (c) => mesh([part(ball(0.11), c, { p: [0, 0.09, 0] })]);
 export function post() { return mesh([part(cyl(0.06, 0.075, 1.05, 8), '#77604a', { p: [0, 0.5, 0], r: [0.06, 0, 0.05] }), part(cyl(0.075, 0.075, 0.07, 8), '#efe8d2', { p: [-0.02, 0.92, 0.05], r: [0.06, 0, 0.05] })]); }
 export { propMaterial };
 
 // ---- Tools. Held tools hang from the camera; the mower lives on the ground in front of you.
-const STEEL = '#aeb7ba', GRIP = '#2c2a2a', WOOD = '#b58a56', RED = '#c8402f', YEL = '#e8b22c';
+export const STEEL = '#aeb7ba', GRIP = '#2c2a2a', WOOD = '#b58a56', RED = '#c8402f', YEL = '#e8b22c';
 export function mower(kind) {
   const spin = new THREE.Group();
   if (kind === 'push') {
@@ -146,16 +111,8 @@ export function mower(kind) {
   }
   if (kind === 'power') return Object.assign(group(mesh([part(box(1, 0.2, 0.72, 0.09), '#3c8a4c', { p: [0, 0.23, 0] }), part(box(0.94, 0.08, 0.66, 0.03), '#2c6638', { p: [0, 0.12, 0] }), part(cyl(0.2, 0.23, 0.2, 18), '#2d2f31', { p: [0, 0.42, -0.02] }), part(cyl(0.21, 0.21, 0.05, 18), RED, { p: [0, 0.54, -0.02] }), part(box(0.18, 0.13, 0.16), YEL, { p: [0.27, 0.4, 0.08] }), part(cyl(0.035, 0.035, 0.16, 8), STEEL, { p: [-0.28, 0.41, 0.05], r: [PI / 2, 0, 0] }), ...[[-0.5, -0.27], [0.5, -0.27], [-0.5, 0.29], [0.5, 0.29]].flatMap(([x, z]) => [part(cyl(0.125, 0.125, 0.08, 16), '#262728', { p: [x, 0.125, z], r: [0, 0, PI / 2] }), part(cyl(0.05, 0.05, 0.09, 10), YEL, { p: [x, 0.125, z], r: [0, 0, PI / 2] })]), part(box(0.55, 0.36, 0.42, 0.12), '#3b3f3d', { p: [0, 0.42, 0.56], r: [-0.25, 0, 0] }), rod([-0.34, 0.3, 0.3], [-0.32, 1.02, 1.12], 0.02, STEEL), rod([0.34, 0.3, 0.3], [0.32, 1.02, 1.12], 0.02, STEEL), rod([-0.32, 1.02, 1.12], [0.32, 1.02, 1.12], 0.026, GRIP)]), spin), { userData: { spin, shake: 0.004, deck: 1.1 } });
   if (kind === 'ride') return Object.assign(group(mesh([part(box(0.78, 0.36, 0.95, 0.12), '#c8402f', { p: [0, 0.6, -0.72] }), part(box(0.8, 0.05, 0.75, 0.02), '#8f2c20', { p: [0, 0.79, -0.72] }), part(box(0.5, 0.2, 0.05), '#26282a', { p: [0, 0.6, -1.2] }), part(ball(0.075), '#fff2c0', { p: [-0.29, 0.66, -1.18] }), part(ball(0.075), '#fff2c0', { p: [0.29, 0.66, -1.18] }), part(cyl(0.03, 0.03, 0.42, 8), STEEL, { p: [0.3, 0.98, -0.88] }), part(box(0.62, 0.1, 1, 0.03), '#3a3d3f', { p: [0, 0.36, 0] }), part(box(1.5, 0.16, 0.8, 0.08), YEL, { p: [0, 0.22, -0.28] }), ...[-0.44, 0.44].flatMap((x) => [part(cyl(0.2, 0.2, 0.15, 16), '#232425', { p: [x, 0.2, -0.92], r: [0, 0, PI / 2] }), part(cyl(0.09, 0.09, 0.16, 10), '#f2ead2', { p: [x, 0.2, -0.92], r: [0, 0, PI / 2] })]), rod([0, 0.6, -0.3], [0, 0.98, -0.12], 0.03, '#26282a'), part(torus(0.2, 0.022), '#1f2022', { p: [0, 1.0, -0.1], r: [PI / 2 - 0.45, 0, 0] }), part(box(0.34, 0.02, 0.03), '#1f2022', { p: [0, 1.0, -0.1], r: [-0.45, 0, 0] })]), spin), { userData: { spin, shake: 0.006, deck: 0 } });
-  return Object.assign(group(mesh([part(box(2.6, 1.0, 1.4, 0.12), '#d9a320', { p: [0, 0.95, -0.7] }), part(box(2.62, 0.12, 1.42, 0.03), '#2f6b42', { p: [0, 0.72, -0.7] }), part(box(2.2, 0.14, 0.3, 0.05), '#f2ead2', { p: [0, 1.48, -1.2] }), ...[-1, 1].flatMap((s) => [part(ball(0.1), '#fff2c0', { p: [s * 1, 1.3, -1.42] }), part(cyl(0.55, 0.55, 0.36, 20), '#232425', { p: [s * 1.4, 0.55, -0.4], r: [0, 0, PI / 2] }), part(cyl(0.24, 0.24, 0.38, 12), '#d9a320', { p: [s * 1.4, 0.55, -0.4], r: [0, 0, PI / 2] })]), rod([1.05, 1.3, -1.0], [1.05, 1.95, -1.05], 0.035, STEEL), rod([0, 1.1, -0.35], [0, 1.52, -0.12], 0.035, '#26282a'), part(torus(0.22, 0.025), '#1f2022', { p: [0, 1.54, -0.1], r: [PI / 2 - 0.5, 0, 0] })]), Object.assign(spin, {})), { userData: { spin, axis: 'x', shake: 0.008, deck: 0, header: true } });
+  return null;
 }
-/** The cutting head is built to the width you own, so a wider deck is a wider deck. */
-export function deckGuide(width, kind) {
-  if (kind === 'combine') { const p = [part(box(width, 0.5, 0.5, 0.06), '#c8402f', { p: [0, 0.4, 0.25] }), ...[-1, 1].map((s) => part(new THREE.ConeGeometry(0.16, 1, 4), '#2f6b42', { p: [s * width / 2, 0.35, -0.35], r: [-PI / 2, 0, 0] }))]; return mesh(p); }
-  const base = kind === 'ride' ? 1.5 : 1; if (width <= base + 0.15) return new THREE.Group();
-  const side = (width - base) / 2, col = kind === 'push' ? '#7d5642' : kind === 'power' ? '#3c8a4c' : YEL;
-  return mesh([-1, 1].flatMap((s) => [part(box(side, 0.12, 0.42, 0.04), col, { p: [s * (base / 2 + side / 2), 0.2, kind === 'ride' ? -0.28 : 0] }), part(cyl(0.07, 0.07, 0.05, 12), '#262728', { p: [s * (base / 2 + side), 0.08, kind === 'ride' ? -0.28 : 0.1], r: [0, 0, PI / 2] })]));
-}
-export function reel(width) { return mesh([...[0, 1, 2, 3, 4, 5].flatMap((i) => [part(box(width * 0.94, 0.05, 0.05), YEL, { p: [0, Math.sin(i * PI / 3) * 0.42, Math.cos(i * PI / 3) * 0.42] })]), part(cyl(0.05, 0.05, width * 0.95, 8), '#7d5642', { r: [0, 0, PI / 2] }), ...[-0.45, 0, 0.45].flatMap((k) => [0, 1, 2].map((i) => part(box(0.04, 0.84, 0.03), RED, { p: [k * width, 0, 0], r: [i * PI / 3, 0, 0] })))]); }
 export const teacup = () => mesh([part(cyl(0.05, 0.038, 0.08, 16), '#f7f4ea', { p: [0, 0.04, 0] }), part(cyl(0.044, 0.044, 0.004, 16), '#8a5a2c', { p: [0, 0.079, 0] }), part(torus(0.024, 0.007), '#f7f4ea', { p: [0.058, 0.042, 0] }), part(cyl(0.052, 0.052, 0.01, 16), '#c8402f', { p: [0, 0.055, 0] }), part(cyl(0.075, 0.06, 0.012, 16), '#f7f4ea', { p: [0, 0, 0] })]);
 
 const hands = (...ps) => ps.map(([x, y, z]) => part(cap(0.036, 0.045, 10), '#d9a85c', { p: [x, y, z], r: [0.3, 0, 1.2] }));

@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { ball, box, cap, cyl, mesh, part, rod, torus } from './shared.js';
+import { GRIP, STEEL, WOOD, group, mower as small, teacup } from './models.js';
+
+const PI = Math.PI, RED = '#c8402f', YEL = '#e8b22c', GREEN = '#2f6b42', CREAM = '#f2ead2', TYRE = '#232425';
+/** By `stats.ride`, with an engine or not on foot: where your eyes are, how far forward you sit, how much it shakes. */
+export const RIDES = [
+  { kind: 'push', eye: 1.62, back: 0 }, { kind: 'ride', eye: 1.72, back: 0.35 }, { kind: 'gang', eye: 2.35, back: 0.4 }, { kind: 'combine', eye: 3.1, back: 0.5 }, { kind: 'colossus', eye: 6.4, back: 0.6 },
+];
+const wheel = (x, y, z, r, w, hub) => [part(cyl(r, r, w, 22), TYRE, { p: [x, y, z], r: [0, 0, PI / 2] }), part(cyl(r * 0.46, r * 0.46, w + 0.03, 14), hub, { p: [x, y, z], r: [0, 0, PI / 2] }), ...Array.from({ length: 12 }, (_, i) => part(box(w * 1.02, r * 0.09, r * 0.17, 0.005), '#1a1b1c', { p: [x, y + Math.sin(i * PI / 6) * r, z + Math.cos(i * PI / 6) * r], r: [-i * PI / 6, 0, 0] }))];
+const steering = (y, z, r = 0.21) => [rod([0, y - 0.45, z - 0.24], [0, y, z], 0.03, '#26282a'), part(torus(r, 0.024), '#1f2022', { p: [0, y, z], r: [PI / 2 - 0.5, 0, 0] }), part(box(r * 1.8, 0.02, 0.03), '#1f2022', { p: [0, y, z], r: [-0.5, 0, 0] })];
+/** A cylinder of blades as wide as asked. */
+const reel = (w, r, bars, col, spokes = RED) => mesh([...Array.from({ length: bars }, (_, i) => part(box(w * 0.98, r * 0.13, r * 0.13, 0.01), col, { p: [0, Math.sin(i / bars * 2 * PI) * r, Math.cos(i / bars * 2 * PI) * r], r: [-i / bars * 2 * PI, 0, 0.03] })), part(cyl(r * 0.14, r * 0.14, w, 8), '#5d6266', { r: [0, 0, PI / 2] }), ...Array.from({ length: Math.max(2, Math.round(w / (r * 3))) + 1 }, (_, k, n = Math.max(2, Math.round(w / (r * 3)))) => [0, 1, 2].map((i) => part(box(0.05, r * 1.95, r * 0.09, 0.01), spokes, { p: [(k / n - 0.5) * w * 0.96, 0, 0], r: [i * PI / 3, 0, 0] }))).flat()]);
+
+function gang(w) {
+  const n = Math.max(3, Math.round(w / 1.7)), one = w / n, spins = [], g = group(mesh([
+    part(box(0.72, 0.5, 1.5, 0.12), '#2f7d4a', { p: [0, 1.12, -1.15] }), part(box(0.76, 0.06, 1.3, 0.02), CREAM, { p: [0, 1.39, -1.12] }), part(box(0.5, 0.34, 0.05), '#26282a', { p: [0, 1.1, -1.92] }), ...[-0.25, 0.25].map((x) => part(ball(0.09), '#fff2c0', { p: [x, 1.28, -1.9] })),
+    rod([0.26, 1.35, -1.5], [0.26, 2.15, -1.5], 0.045, STEEL), part(cyl(0.07, 0.05, 0.08, 10), '#5d6266', { p: [0.26, 2.17, -1.5] }), part(box(1.0, 0.12, 0.9, 0.04), '#3a3d3f', { p: [0, 0.82, 0] }), ...steering(1.72, -0.18),
+    ...[-0.85, 0.85].flatMap((x) => [...wheel(x, 0.78, 0.25, 0.78, 0.34, YEL), part(box(0.46, 0.06, 1.0, 0.02), '#2f7d4a', { p: [x, 1.63, 0.25] })]), ...[-0.55, 0.55].flatMap((x) => wheel(x, 0.42, -1.45, 0.42, 0.2, YEL)),
+    rod([-w / 2 + 0.2, 0.62, -1.95], [w / 2 - 0.2, 0.62, -1.95], 0.045, YEL), ...Array.from({ length: n + 1 }, (_, i) => rod([(i - n / 2) * one, 0.62, -1.95], [(i - n / 2) * one, 0.28, -2.25], 0.035, YEL)), ...[-0.3, 0.3].map((x) => rod([x, 0.85, -1.7], [x, 0.62, -1.95], 0.04, STEEL)),
+  ]));
+  for (let i = 0; i < n; i++) { const r = reel(one * 0.92, 0.27, 6, STEEL); r.position.set((i - (n - 1) / 2) * one, 0.3, -2.3); g.add(r); spins.push([r, 1]); g.add(mesh([part(cyl(0.31, 0.31, one * 0.9, 14), i % 2 ? RED : '#2f7d4a', { p: [r.position.x, 0.44, -2.2], r: [0, 0, PI / 2], s: [0.75, 1, 1] })])); }
+  return Object.assign(g, { userData: { spins, shake: 0.007, cup: [0.34, 1.42, -0.62], pipe: [0.26, 2.25, -1.5], puff: 0.2 } });
+}
+function combine(w) {
+  const r = reel(w, 0.62, 6, YEL); r.position.set(0, 0.95, -2.95);
+  const g = group(mesh([
+    part(box(2.6, 1.0, 1.4, 0.12), '#d9a320', { p: [0, 1.1, -0.75] }), part(box(2.62, 0.14, 1.42, 0.03), GREEN, { p: [0, 0.82, -0.75] }), part(box(2.2, 0.14, 0.3, 0.05), CREAM, { p: [0, 1.64, -1.25] }), ...steering(1.95, -0.16),
+    ...[-1, 1].flatMap((s) => [...wheel(s * 1.55, 0.95, -0.35, 0.95, 0.46, '#d9a320'), part(ball(0.12), '#fff2c0', { p: [s * 1, 1.5, -1.46] }), rod([s * 1.18, 1.6, -1.25], [s * 1.3, 3.75, -1.0], 0.035, '#2a2d2e'), part(box(0.16, 0.26, 0.05), '#2a2d2e', { p: [s * 1.5, 2.95, -1.25] }), part(box(0.13, 0.22, 0.02), '#9fc4d0', { p: [s * 1.5, 2.95, -1.22] })]),
+    part(box(2.9, 0.1, 1.9, 0.04), GREEN, { p: [0, 3.8, -0.1] }), part(box(0.9, 0.7, 1.3, 0.05), '#c08f1c', { p: [0, 0.85, -1.9], r: [-0.35, 0, 0] }),
+    part(box(w, 0.7, 0.16, 0.04), RED, { p: [0, 0.62, -2.35] }), part(box(w, 0.08, 0.9, 0.02), '#8f2c20', { p: [0, 0.22, -2.7] }), part(cyl(0.16, 0.16, w * 0.98, 10), STEEL, { p: [0, 0.42, -2.6], r: [0, 0, PI / 2] }),
+    ...Array.from({ length: Math.round(w * 4) }, (_, i, n = Math.round(w * 4)) => part(new THREE.ConeGeometry(0.03, 0.26, 4), STEEL, { p: [((i + 0.5) / n - 0.5) * w, 0.2, -3.25], r: [-PI / 2, 0, 0] })), ...[-1, 1].map((s) => part(new THREE.ConeGeometry(0.2, 1.3, 4), GREEN, { p: [s * w / 2, 0.45, -3.2], r: [-PI / 2, 0, 0] })),
+  ]), r);
+  return Object.assign(g, { userData: { spins: [[r, 0.7]], shake: 0.009, cup: [0.65, 1.72, -1.2], pipe: [1.3, 4, -0.6], puff: 0.32 } });
+}
+/** Everything the shed had left, all at once. */
+function colossus(w) {
+  const r = reel(w, 1.15, 8, YEL), r2 = reel(w, 0.55, 6, STEEL); r.position.set(0, 1.7, -5.0); r2.position.set(0, 0.62, -4.0);
+  const g = group(mesh([
+    part(box(3.2, 1.9, 4.2, 0.2), '#a8322a', { p: [0, 3.55, -2.6] }), part(box(3.26, 0.16, 4.26, 0.04), YEL, { p: [0, 3.0, -2.6] }), part(box(3.0, 0.1, 4.0, 0.04), '#c8402f', { p: [0, 4.53, -2.6] }), part(box(2.4, 1.1, 0.08), '#26282a', { p: [0, 3.65, -4.72] }), ...Array.from({ length: 7 }, (_, i) => part(box(0.08, 1.1, 0.12, 0.01), STEEL, { p: [-1.05 + i * 0.35, 3.65, -4.75] })),
+    ...[-1, 1].flatMap((s) => [part(ball(0.32, 18, 12), '#fff2c0', { p: [s * 1.25, 4.35, -4.6] }), part(torus(0.33, 0.05), STEEL, { p: [s * 1.25, 4.35, -4.72] }), rod([s * 1.15, 4.5, -3.4], [s * 1.15, 7.3, -3.4], 0.2, STEEL, 14), part(cyl(0.3, 0.22, 0.3, 14), '#5d6266', { p: [s * 1.15, 7.4, -3.4] }), ...[0, 1, 2].map((i) => part(torus(0.22, 0.03), RED, { p: [s * 1.15, 5.3 + i * 0.7, -3.4], r: [PI / 2, 0, 0] })), ...wheel(s * 2.7, 2.05, -0.8, 2.05, 1.0, YEL), ...wheel(s * 2.2, 1.15, -3.5, 1.15, 0.7, YEL), part(box(1.2, 0.12, 3.2, 0.05), '#a8322a', { p: [s * 2.65, 4.2, -0.7] }), rod([s * 1.7, 5.0, -1.1], [s * 1.75, 8.1, -0.8], 0.06, YEL)]),
+    part(box(4.2, 0.16, 3.0, 0.06), YEL, { p: [0, 8.15, 0.2] }), ...steering(5.35, -0.45, 0.34), part(box(3.2, 0.7, 0.5, 0.1), '#5c4330', { p: [0, 4.75, -1.0] }), ...[-0.9, -0.5, 0.5, 0.9].map((x, i) => part(cyl(0.12, 0.12, 0.04, 16), i % 2 ? '#f5f1e2' : YEL, { p: [x, 4.95, -0.73], r: [PI / 2, 0, 0] })),
+    // The figurehead is a gnome. He has a clear view.
+    part(cyl(0.16, 0.24, 0.42, 14), '#3a6ea8', { p: [0, 4.8, -4.3] }), part(ball(0.17), '#eec39a', { p: [0, 5.12, -4.3] }), part(new THREE.ConeGeometry(0.2, 0.55, 14), YEL, { p: [0, 5.46, -4.29], r: [0.1, 0, 0] }), part(ball(0.17), '#ffffff', { p: [0, 5.04, -4.39], s: [0.95, 0.95, 0.7] }),
+    ...[-1, 1].flatMap((s) => [rod([s * 1.2, 2.6, -4.4], [s * w * 0.32, 1.7, -4.95], 0.13, '#3a3d3f'), part(box(0.22, 2.2, 2.2, 0.08), YEL, { p: [s * (w / 2 + 0.1), 1.35, -4.6] }), part(new THREE.ConeGeometry(0.3, 1.6, 4), RED, { p: [s * (w / 2 + 0.1), 0.8, -6.4], r: [-PI / 2, 0, 0] })]),
+    part(box(w, 1.6, 0.2, 0.06), '#a8322a', { p: [0, 1.6, -3.55] }), part(box(w, 0.1, 2.0, 0.03), '#7d2620', { p: [0, 0.12, -4.4] }),
+  ]), r, r2);
+  return Object.assign(g, { userData: { spins: [[r, 0.45], [r2, 1.6]], shake: 0.014, cup: [1.3, 5.12, -0.9], pipe: [1.15, 7.6, -3.4], pipe2: [-1.15, 7.6, -3.4], puff: 0.75 } });
+}
+function deckWings(width, kind) {
+  const base = kind === 'ride' ? 1.5 : 1; if (width <= base + 0.15) return null; const side = (width - base) / 2, col = kind === 'push' ? '#7d5642' : kind === 'power' ? '#3c8a4c' : YEL, z = kind === 'ride' ? -0.28 : 0;
+  return mesh([-1, 1].flatMap((s) => [part(box(side, 0.13, 0.46, 0.04), col, { p: [s * (base / 2 + side / 2), 0.2, z] }), part(box(side, 0.02, 0.3, 0.005), CREAM, { p: [s * (base / 2 + side / 2), 0.275, z] }), part(cyl(0.08, 0.08, 0.06, 12), '#262728', { p: [s * (base / 2 + side), 0.08, z + 0.1], r: [0, 0, PI / 2] })]));
+}
+
+/** The machine for these stats, with whatever has been added to it. */
+export function machine(s) {
+  const kind = s.ride ? RIDES[s.ride].kind : s.engine ? 'power' : 'push', w = s.cutWidth, g = kind === 'gang' ? gang(w) : kind === 'combine' ? combine(w) : kind === 'colossus' ? colossus(w) : small(kind), u = g.userData;
+  if (!u.spins) { u.spins = u.spin && u.axis === 'x' ? [[u.spin, 1]] : []; const d = deckWings(w, kind); if (d) g.add(d); u.cup = kind === 'ride' ? [0.3, 0.82, -0.5] : [0.2, 1.05, 1.1]; u.pipe = kind === 'ride' ? [0.3, 1.2, -0.9] : [0, 0.6, 0]; u.puff = 0.14; }
+  if (s.cup) { const c = teacup(); c.position.set(...u.cup); if (kind === 'colossus') c.scale.setScalar(2.2); g.add(c); }
+  if (s.disco) { const big = s.ride > 3 ? 2 : 1, m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * big, 2), new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.9, roughness: 0.18, flatShading: true, emissive: '#6f7f9f' })); m.position.set(0, kind === 'colossus' ? 7.7 : kind === 'combine' ? 3.55 : kind === 'gang' ? 2.3 : 1.35, kind === 'colossus' ? -2.2 : -1.3); g.add(m); u.disco = m; }
+  u.kind = kind; return g;
+}
+
+/** What you see from the driving seat of the golf cart. */
+export function cartView() {
+  return mesh([part(box(1.2, 0.34, 0.6, 0.12), '#f2ead2', { p: [0, 0.62, -1.15] }), part(box(1.24, 0.08, 0.5, 0.03), '#2f6b42', { p: [0, 0.8, -1.05] }), part(box(1.2, 0.1, 0.3, 0.04), '#4a4d4c', { p: [0, 0.9, -0.72] }), rod([-0.58, 0.85, -0.85], [-0.55, 1.98, -0.55], 0.022, STEEL), rod([0.58, 0.85, -0.85], [0.55, 1.98, -0.55], 0.022, STEEL), part(box(1.3, 0.06, 1.7, 0.03), '#f2ead2', { p: [0, 2.0, 0.1] }),
+    rod([-0.25, 0.8, -0.8], [-0.25, 1.1, -0.52], 0.02, '#26282a'), part(torus(0.17, 0.02), '#1f2022', { p: [-0.25, 1.12, -0.5], r: [PI / 2 - 0.6, 0, 0] }), part(cyl(0.05, 0.04, 0.12, 12), '#f7f4ea', { p: [0.3, 1.0, -0.72] }), ...[-0.4, 0.4].map((x) => part(ball(0.08), '#fff2c0', { p: [x, 0.62, -1.45] })), ...[-0.52, 0.52].flatMap((x) => wheel(x, 0.24, -1.0, 0.24, 0.16, CREAM))]);
+}
+/** The whole cart, from outside: golfers drive them, and park them in ponds. */
+export function cart(col = '#f2ead2', bags = true) {
+  return mesh([part(box(1.15, 0.24, 2.1, 0.08), col, { p: [0, 0.42, 0] }), part(box(1.15, 0.4, 0.5, 0.12), col, { p: [0, 0.68, -0.85] }), part(box(1.17, 0.06, 2.12, 0.02), '#2f6b42', { p: [0, 0.4, 0] }), part(box(1.0, 0.12, 0.45, 0.05), '#5c4330', { p: [0, 0.72, 0.15] }), part(box(1.0, 0.5, 0.1, 0.05), '#5c4330', { p: [0, 1.0, 0.42], r: [0.15, 0, 0] }), ...[[-0.53, -0.7], [0.53, -0.7], [-0.53, 0.75], [0.53, 0.75]].map(([x, z]) => rod([x, 0.6, z], [x * 0.96, 1.82, z * 0.9], 0.022, STEEL)), part(box(1.25, 0.06, 1.75, 0.03), col, { p: [0, 1.84, 0.02] }), ...steering(1.12, -0.42, 0.16), ...[[-0.52, -0.72], [0.52, -0.72], [-0.52, 0.72], [0.52, 0.72]].flatMap(([x, z]) => wheel(x, 0.22, z, 0.22, 0.15, '#d8d2c0')),
+    ...(bags ? [-0.25, 0.25].flatMap((x, i) => [part(cyl(0.13, 0.11, 0.8, 10), i ? '#3a6ea8' : RED, { p: [x, 0.95, 0.9], r: [0.15, 0, 0] }), ...[0, 1, 2].map((k) => rod([x + (k - 1) * 0.06, 1.3, 0.95], [x + (k - 1) * 0.09, 1.62, 1.0], 0.01, STEEL, 5))]) : [])]);
+}
+export { WOOD, GRIP };

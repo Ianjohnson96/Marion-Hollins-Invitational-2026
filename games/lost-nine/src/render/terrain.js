@@ -1,37 +1,35 @@
 import * as THREE from 'three';
-import { gridUniforms, GRID_GLSL, glc, patch } from './shared.js';
-import { WATER_Y, CELL } from '../sim/hole.js';
+import { glc, patch } from './shared.js';
 
-const spread = (from, to, inner, outer, reach) => {
-  const a = [];
-  for (let v = from - reach; v < from; v += outer) a.push(v);
-  for (let v = from; v <= to; v += inner) a.push(v);
-  for (let v = to + outer; v <= to + reach; v += outer) a.push(v);
-  return a;
-};
+const SIZE = 40, N = SIZE + 1;
 
 const GROUND = /* glsl */`
   vec2 xz = vWorld.xz;
+  float n2 = vnoise(xz * 5.), n1 = vnoise(xz * .9), n3 = vnoise(xz * 22.);
   vec2 jit = vec2(vnoise(xz * 11.), vnoise(xz * 11. + 40.)) - .5;
   Cell c = cellAt(xz + jit * .2);
-  float n1 = vnoise(xz * .9), n2 = vnoise(xz * 5.), n3 = vnoise(xz * 22.);
   vec3 vdir = normalize(vec3(vWorld.x - cameraPosition.x, 0., vWorld.z - cameraPosition.z));
   vec2 mow = vec2(-sin(c.dir), -cos(c.dir));
-  float along = dot(mow, vdir.xz);
-  vec3 col;
-  float left = c.full > 0. ? c.h / c.full : 0.;
-  vec3 forest = mix(${glc('#66733a')}, ${glc('#838c48')}, n1 * .7 + n2 * .3);
-  forest = mix(forest, ${glc('#8a5a2c')}, uAutumn * (.35 + .5 * n2));
-  forest = mix(forest, ${glc('#e9f0f6')}, uSnow * smoothstep(.12, .4, n1 + .35));
+  float along = dot(mow, vdir.xz), left = c.full > 0. ? c.h / c.full : 0., bloom = uBloom[int(c.own)];
+  vec3 col, forest = mix(${glc('#5f6d38')}, ${glc('#808a48')}, n1 * .6 + n2 * .4);
+  // Last year's leaves, thicker under the trees.
+  float litter = smoothstep(.5, .75, vnoise(xz * 2.3) * .6 + n3 * .4); forest = mix(forest, mix(${glc('#8d6a3a')}, ${glc('#6b4e2e')}, n3), litter * .6);
   if (c.surf < .5) col = forest;
+  else if (c.surf > 7.5) {
+    vec3 dirt = mix(${glc('#a58b62')}, ${glc('#c4ab7e')}, n2 * .5 + n3 * .5); float wear = smoothstep(.62, .35, vnoise(xz * 1.7));
+    col = mix(mix(forest, ${glc('#7d8a48')}, .5), dirt, .35 + .65 * wear); col = mix(col, ${glc('#8a7550')}, step(.9, hash12(floor(xz * 9.))) * .35);
+  }
   else if (c.surf > 4.5 && c.surf < 5.5) {
     float perp = dot(xz, vec2(mow.y, -mow.x)) + (n2 - .5) * .03;
     float line = smoothstep(.15, .85, abs(fract(perp * 6.) - .5) * 2.);
     vec3 clean = mix(${glc('#e2c892')}, ${glc('#f6e6bf')}, line * .8 + n3 * .2);
     vec3 dirty = mix(${glc('#8f7d4e')}, ${glc('#6d7a37')}, smoothstep(.35, .7, n2 + n1 * .3));
     col = mix(clean, dirty, smoothstep(.05, .95, left));
-  } else if (c.surf > 5.5 && c.surf < 6.5) col = mix(${glc('#4a4a32')}, ${glc('#6f6a48')}, n2);
-  else if (c.surf > 6.5) {
+  } else if (c.surf > 5.5 && c.surf < 6.5) {
+    // The bed: silt, stones, and light wandering over it.
+    float cx = vnoise(xz * 2.6 + uTime * .25), cy = vnoise(xz * 2.6 - uTime * .2 + 9.); float light = smoothstep(.12, .0, abs(cx - cy));
+    col = mix(${glc('#5a5236')}, ${glc('#8b7f56')}, n2 * .6 + n3 * .4) * (1. + light * .55);
+  } else if (c.surf > 6.5) {
     vec2 q = xz * vec2(1.15, 1.6); q.x += step(.5, fract(q.y * .5)) * .5;
     vec2 id = floor(q), f = fract(q); float r = hash12(id);
     float gap = smoothstep(0., .07, min(min(f.x, 1. - f.x) / 1.4, min(f.y, 1. - f.y)));
@@ -43,94 +41,46 @@ const GROUND = /* glsl */`
     vec3 soil = mix(${glc('#5c5a2c')}, ${glc('#6f7a35')}, n2);
     bool green = c.surf > 1.5 && c.surf < 2.5; bool tee = c.surf > 2.5 && c.surf < 3.5; bool fringe = c.surf > 3.5 && c.surf < 4.5;
     vec3 turf = green ? ${glc('#9cc05c')} : tee ? ${glc('#93b955')} : fringe ? ${glc('#6f8f45')} : ${glc('#86ad4c')};
-    turf = mix(turf, ${glc('#a89a3c')}, uAutumn * .22);
-    float stripe = green ? smoothstep(-.25, .25, along) * .3 - .15 : fringe ? 0. : smoothstep(-.3, .3, along) * .42 - .21;
+    float stripe = green ? smoothstep(-.25, .25, along) * .34 - .17 : fringe ? 0. : smoothstep(-.3, .3, along) * .46 - .23;
     turf *= 1. + stripe; turf *= .9 + .14 * n1 + .1 * n3;
-    turf = mix(turf, turf * vec3(1.1, 1.06, .85), uWarm);
+    // A finished hole has been fed and watered, and looks it.
+    turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), bloom);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
   }
+  // Mud at the water's edge.
+  for (int i = 0; i < 2; i++) { float d = distance(xz, uPonds[i].xy) - uPonds[i].z * 1.3; if (d < 0.) { float wet = smoothstep(.2, -.05, vWorld.y + (n2 - .5) * .12); col = mix(col, mix(${glc('#5b4a30')}, ${glc('#7b6844')}, n3), wet * (c.surf > 5.5 && c.surf < 6.5 ? .35 : .8)); } }
+  col += waveAt(xz) * vec3(.5, .42, .18);
   diffuseColor.rgb = col;
 `;
 
-export function createTerrain(hole) {
-  const w = hole.W * CELL, h = hole.H * CELL;
-  const xs = spread(hole.x0, hole.x0 + Math.ceil(w), 1, 5, 90), zs = spread(hole.z0, hole.z0 + Math.ceil(h), 1, 5, 90);
-  const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = (j * nx + i) * 3;
-    pos[k] = xs[i]; pos[k + 2] = zs[j]; pos[k + 1] = hole.farY(xs[i], zs[j]);
-    if (i + 1 < nx && j + 1 < nz) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const mat = patch(new THREE.MeshLambertMaterial(), {
+/** One set of triangles per level of detail, with a skirt round the edge to hide the joins. */
+function levels() {
+  const rim = [];
+  for (let i = 0; i < N; i++) rim.push(i); for (let j = 1; j < N; j++) rim.push(j * N + N - 1); for (let i = N - 2; i >= 0; i--) rim.push((N - 1) * N + i); for (let j = N - 2; j > 0; j--) rim.push(j * N);
+  return { rim, sets: [1, 2, 4, 8].map((s) => {
+    const ix = []; for (let j = 0; j < SIZE; j += s) for (let i = 0; i < SIZE; i += s) { const a = j * N + i, b = a + s, c = a + s * N, d = c + s; ix.push(a, c, b, b, c, d); }
+    const on = rim.map((v, k) => [v, N * N + k]).filter(([v]) => (v % N) % s === 0 && Math.floor(v / N) % s === 0);
+    for (let k = 0; k < on.length; k++) { const [a, x] = on[k], [b, y] = on[(k + 1) % on.length]; ix.push(a, b, x, b, y, x); }
+    return new THREE.BufferAttribute(new Uint16Array(ix), 1);
+  }) };
+}
+
+export function createTerrain(world) {
+  const { rim, sets } = levels(), group = new THREE.Group(), chunks = [];
+  const mat = patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
     key: 'ground', vertexHead: 'varying vec3 vWorld;', fragmentHead: 'varying vec3 vWorld;',
-    vertex: { begin_vertex: '#include <begin_vertex>\n vWorld = position;' },
-    fragment: { color_fragment: GROUND },
+    vertex: { begin_vertex: '#include <begin_vertex>\n vWorld = position;' }, fragment: { color_fragment: GROUND, normal_fragment_begin: 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;' },
   });
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
-  return m;
-}
-
-/** Real, ploughable snow: a fine sheet lifted by the grid. */
-export function createSnow(hole) {
-  const step = 0.5, vx = new Map(), pos = [], idx = [];
-  const at = (i, j) => { const k = i * 4096 + j; let v = vx.get(k); if (v === undefined) { v = pos.length / 3; const x = hole.x0 + i * step, z = hole.z0 + j * step; pos.push(x, hole.y(x, z), z); vx.set(k, v); } return v; };
-  for (let j = 0; j < hole.H / 2; j++) for (let i = 0; i < hole.W / 2; i++) {
-    const x = hole.x0 + (i + 0.5) * step, z = hole.z0 + (j + 0.5) * step;
-    if (hole.edge(x, z) < -0.6) continue;
-    const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); idx.push(a, c, b, b, c, d);
+  for (let z = world.z0; z < world.z0 + world.h - 1; z += SIZE) for (let x = world.x0; x < world.x0 + world.w - 1; x += SIZE) {
+    const P = new Float32Array((N * N + rim.length) * 3), Q = new Float32Array(P.length);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = (j * N + i) * 3, px = x + i, pz = z + j; P[k] = px; P[k + 1] = world.y(px, pz); P[k + 2] = pz;
+      const nx = world.y(px - 1, pz) - world.y(px + 1, pz), nz = world.y(px, pz - 1) - world.y(px, pz + 1), l = Math.hypot(nx, 2, nz); Q[k] = nx / l; Q[k + 1] = 2 / l; Q[k + 2] = nz / l;
+    }
+    rim.forEach((v, k) => { const o = (N * N + k) * 3; for (let a = 0; a < 3; a++) { P[o + a] = P[v * 3 + a]; Q[o + a] = Q[v * 3 + a]; } P[o + 1] -= 2.5; });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setIndex(sets[0]); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); chunks.push({ g, x: x + SIZE / 2, z: z + SIZE / 2 });
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const mat = patch(new THREE.MeshLambertMaterial({ color: '#ffffff' }), {
-    key: 'snow', vertexHead: 'varying vec3 vWorld, vSn; varying float vH; float sh(vec2 p){ Cell c = cellAt(p); return c.kind > 6.5 ? c.h : (c.surf < .5 ? .3 : 0.); }', fragmentHead: 'varying vec3 vWorld, vSn; varying float vH;',
-    vertex: { begin_vertex: `vec3 transformed = position; vec2 p = position.xz + .02;
-      vH = (sh(p) * 2. + sh(p + vec2(.25, 0)) + sh(p - vec2(.25, 0)) + sh(p + vec2(0, .25)) + sh(p - vec2(0, .25))) / 6.; 
-      transformed.y += vH - .035; vWorld = transformed;
-      vSn = normalize(normal * 1.2 + vec3(sh(p - vec2(.5, 0)) - sh(p + vec2(.5, 0)), 0., sh(p - vec2(0, .5)) - sh(p + vec2(0, .5))));` },
-    fragment: {
-      normal_fragment_begin: '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(vSn, 0.)).xyz);',
-      color_fragment: `if (vH < .045) discard; float n = vnoise(vWorld.xz * 1.4), s = hash12(floor(vWorld.xz * 60.));
-        diffuseColor.rgb = mix(${glc('#dbe7f4')}, ${glc('#ffffff')}, smoothstep(.05, .5, vH) * .7 + n * .3) + step(.992, s) * .35;`,
-    },
-  });
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false;
-  return m;
-}
-
-export function createWater(hole, look) {
-  const [x, z, r] = hole.def.pond;
-  const g = new THREE.CircleGeometry(r + 1.2, 48); g.rotateX(-Math.PI / 2); g.translate(x, WATER_Y, z);
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, fog: false,
-    uniforms: { ...gridUniforms, top: { value: new THREE.Color(look.top) }, hor: { value: new THREE.Color(look.horizon) }, fogC: { value: new THREE.Color(look.fog) }, fogR: { value: new THREE.Vector2(look.fogNear, look.fogFar) } },
-    vertexShader: 'varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: GRID_GLSL + /* glsl */`
-      varying vec3 vWorld; uniform vec3 top, hor, fogC; uniform vec2 fogR;
-      void main(){
-        vec2 xz = vWorld.xz; vec2 jit = vec2(vnoise(xz * 3. + uTime * .05), vnoise(xz * 3. + 30.)) - .5;
-        Cell c = cellAt(xz + jit * .5);
-        float t = uTime; vec2 q = xz * 1.7;
-        vec2 rip = vec2(vnoise(q + vec2(t * .5, 0.)) - vnoise(q + vec2(t * .5 + .3, 0.)), vnoise(q * 1.3 - vec2(0., t * .4)) - vnoise(q * 1.3 - vec2(0., t * .4 + .3)));
-        float pd = distance(xz, uPlayer.xz); rip += normalize(xz - uPlayer.xz + .001) * sin(pd * 9. - t * 7.) * .12 * smoothstep(3.5, .4, pd) * step(uPlayer.y, .55);
-        vec3 N = normalize(vec3(rip.x * .55, 1., rip.y * .55)), V = normalize(cameraPosition - vWorld), R = reflect(-V, N);
-        float fr = .12 + .88 * pow(1. - max(dot(N, V), 0.), 3.);
-        vec3 sky = mix(hor, top, pow(clamp(R.y, 0., 1.), .6));
-        vec3 deep = ${glc('#1d4a50')};
-        vec3 col = mix(deep, sky, fr) + uSunCol * pow(max(dot(R, uSunDir), 0.), 220.) * 3.;
-        float a = mix(.72, 1., fr);
-        if (c.kind > 4.5 && c.kind < 5.5 && c.h > .01) {
-          float n = vnoise(xz * 1.1), m = vnoise(xz * 34.), l = vnoise(xz * 5. + n * 3.);
-          col = mix(${glc('#5f7a3a')}, ${glc('#93a650')}, n * .6 + m * .4); col = mix(col, ${glc('#4c6636')}, smoothstep(.5, .9, l) * .55); col *= .62 + .5 * max(uSunDir.y, .35); a = 1.;
-        }
-        float f = smoothstep(fogR.x, fogR.y, distance(cameraPosition, vWorld)); col = mix(col, fogC, f);
-        gl_FragColor = vec4(col, a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const m = new THREE.Mesh(g, mat); m.renderOrder = 2;
-  return m;
+  return { group, lod(cam) { for (const c of chunks) { const d = Math.max(Math.abs(cam.x - c.x), Math.abs(cam.z - c.z)) - SIZE / 2, k = d < 14 ? 0 : d < 60 ? 1 : d < 130 ? 2 : 3; if (c.g.index !== sets[k]) c.g.setIndex(sets[k]); } } };
 }
