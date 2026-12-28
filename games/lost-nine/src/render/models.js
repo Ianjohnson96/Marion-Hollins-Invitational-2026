@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { part, box, cyl, ball, cap, torus, rod, mesh, canvasTexture, propMaterial } from './shared.js';
 import { makeRng } from '../sim/rng.js';
+import { HAND } from './handtools.js';
 
 const PI = Math.PI;
 export const group = (...kids) => { const g = new THREE.Group(); g.add(...kids); return g; };
@@ -153,6 +154,7 @@ export const teacup = () => mesh([part(cyl(0.05, 0.038, 0.08, 16), '#f7f4ea', { 
 
 const hands = (...ps) => ps.map(([x, y, z]) => part(cap(0.036, 0.045, 10), '#d9a85c', { p: [x, y, z], r: [0.3, 0, 1.2] }));
 export const HELD = {
+  ...HAND,
   wrench: () => mesh([part(box(0.05, 0.03, 0.42, 0.01), '#c8402f', { p: [0, 0, 0] }), part(box(0.13, 0.05, 0.12, 0.015), '#aeb6ba', { p: [0, 0, -0.26] }), part(box(0.04, 0.055, 0.1), '#2b2e30', { p: [0.015, 0, -0.32] }), part(cyl(0.03, 0.03, 0.09, 10), '#e0ad2f', { p: [0, 0, -0.15], r: [0, 0, PI / 2] }), ...hands([0, 0, 0.14])]),
   cutter: () => mesh([part(cyl(0.022, 0.022, 0.9, 10), '#8c9498', { p: [0, 0.1, 0] }), rod([-0.26, 0.55, 0], [0.26, 0.55, 0], 0.024, WOOD), part(cyl(0.085, 0.085, 0.34, 18), '#c3cbce', { p: [0, -0.45, 0] }), part(cyl(0.09, 0.09, 0.05, 18), '#c8402f', { p: [0, -0.3, 0] }), part(cyl(0.08, 0.075, 0.08, 16), '#6f9a3a', { p: [0, -0.64, 0] }), ...hands([-0.18, 0.55, 0], [0.18, 0.55, 0])]),
   rake: () => mesh([rod([0, 0, 0.55], [0, 0, -1.5], 0.018, WOOD), part(box(0.72, 0.03, 0.04), '#4c6f58', { p: [0, 0, -1.5] }), ...Array.from({ length: 11 }, (_, i) => rod([(i - 5) * 0.024, 0, -1.36], [(i - 5) * 0.076, -0.1, -1.68], 0.007, '#5f8a6c', 5)), ...hands([0, 0, 0.2], [0, 0, -0.35])]),

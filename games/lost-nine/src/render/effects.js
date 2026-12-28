@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { K } from '../sim/hole.js';
+import { pour } from '../ui/format.js';
 
 const rand = (a = 1) => (Math.random() - 0.5) * 2 * a, any = (l) => l[Math.floor(Math.random() * l.length)];
 const BITS = { [K.WEED]: ['#7ea33c', '#a9b654', '#5f8a30'], [K.TALL]: ['#c4b064', '#a5aa4c', '#7ea33c'], [K.BRAMBLE]: ['#4f7f33', '#6b3b34', '#b3283c'], [K.SAND]: ['#e8d29a', '#c9ac6a', '#7f9138'], [K.MOSS]: ['#7c8a3e', '#5a6a2c', '#aaa496'] };
@@ -16,8 +17,16 @@ export function createEffects(view) {
     confetti(x, z, n = 70, r = 4) { for (let i = 0; i < n; i++) P.add(x + rand(r), y(x, z) + 0.3 + Math.random(), z + rand(r), rand(1.4), 2.4 + Math.random() * 3.4, rand(1.4), { color: PARTY[i % 5], size: 0.1, kind: i % 3 ? 0 : 2, life: 1.9, gravity: 3 }); },
     splash(x, z, n = 14, v = 2) { for (let i = 0; i < n; i++) P.add(x + rand(0.4), -0.1, z + rand(0.4), rand(1.3), v * (0.6 + Math.random()), rand(1.3), { color: '#cfeaf2', size: 0.05 + Math.random() * 0.04, kind: 1, life: 0.6, gravity: 9 }); for (const p of view.ponds) p.splash(x, z); },
   };
+  const LEAFY = ['#4c7a30', '#5f8e38', '#74a043', '#3f6a2b'], CHIPS = ['#d9b482', '#e8cc9a', '#6b4d36'];
+  /** Bits jump up off the ground and towards your hands. */
+  const toYou = (x, h, z, n, cols, size) => { const c = view.camera.position; for (let i = 0; i < n; i++) { const T = 0.42 + Math.random() * 0.22, dy = c.y - 0.75 - h; P.add(x + rand(0.12), h, z + rand(0.12), (c.x - x) * 0.72 / T + rand(0.5), dy / T + 3.5 * T, (c.z - z) * 0.72 / T + rand(0.5), { color: any(cols), size: size * (0.7 + Math.random() * 0.6), life: T, gravity: 7, drag: 0 }); } };
   const on = {
     cut(e, game) {
+      if (e.hand) {
+        if (e.hand !== 'trimmer') view.swing = 1; if (!e.n) return; const bits = BITS[e.kind] ?? BITS[1], g = y(e.x, e.z);
+        fx.burst(e.x, g + 0.18, e.z, Math.min(9, 2 + e.n * 0.5), bits, e.hand === 'scythe' ? 3.4 : 2, 0.05); if (e.hand !== 'trimmer' || Math.random() < 0.4) toYou(e.x, g + 0.2, e.z, Math.min(5, 1 + e.n / 6), e.hand === 'gilt' ? ['#ffd23c', '#fff0a8'] : bits, 0.055);
+        return;
+      }
       const p = game.player, s = game.stats, mowing = p.tool === 1, big = mowing ? s.ride : 0, bits = BITS[e.kind] ?? BITS[1], n = Math.min(12 + big * 7, 2 + e.n * 0.35), sx = -Math.sin(p.mowYaw), sz = -Math.cos(p.mowYaw), w = mowing ? s.cutWidth * 0.5 : 0.6, g = y(e.x, e.z);
       if (mowing) view.bite = Math.min(1, (view.bite ?? 0) + 0.25 + (e.tall ? 0.2 : 0));
       for (let i = 0; i < n; i++) { const o = rand(w); P.add(e.x - sz * o + rand(0.15), g + 0.15 + Math.random() * 0.3, e.z + sx * o + rand(0.15), -sx * (0.6 + Math.random() * 1.6) + rand(1.1), 1.6 + Math.random() * (2.3 + big * 0.6), -sz * (0.6 + Math.random() * 1.6) + rand(1.1), { color: any(bits), size: 0.05 + Math.random() * (0.06 + big * 0.02), life: 0.5 + Math.random() * 0.5 }); }
@@ -29,6 +38,10 @@ export function createEffects(view) {
     stripe(e, game) { const p = game.player, sx = Math.sin(p.mowYaw), sz = Math.cos(p.mowYaw); for (let i = 0; i < 9 + e.n * 2; i++) { const o = Math.random() * 7; P.add(e.x + sx * o + rand(0.3), y(e.x, e.z) + 0.15, e.z + sz * o + rand(0.3), 0, 0.7 + Math.random() * 0.7, 0, { color: e.n > 5 ? '#ffd23c' : '#fff6c8', size: 0.1 + e.n * 0.012, kind: 2, life: 0.9, gravity: 0 }); } },
     patch(e) { if (Math.random() < 0.6) for (let i = 0; i < 3; i++) P.add(e.x + rand(0.8), y(e.x, e.z) + 0.15, e.z + rand(0.8), 0, 0.7 + Math.random() * 0.5, 0, { color: '#fff6c8', size: 0.13, kind: 2, life: 0.7, gravity: 0 }); },
     rake() { view.swing = 1; },
+    grab(e) { view.swing = 1; if (e.n) toYou(e.x, y(e.x, e.z) + 0.1, e.z, Math.min(9, 2 + e.n), ['#d8571f', '#e8952a', '#b83a22', '#c9862f'], 0.1); },
+    chop(e) { const g = y(e.x, e.z), bush = e.what === 'bush'; fx.burst(e.x, g + (bush ? 0.55 : 0.4), e.z, bush ? 9 : 7, bush ? LEAFY : CHIPS, 2.8, 0.07); },
+    scrub(e, game) { if (Math.random() < 0.75) P.add(e.x + rand(game.stats.washWidth * 0.5), y(e.x, e.z) + 0.05, e.z + rand(0.15), rand(0.4), 0.4 + Math.random() * 0.6, rand(0.4), { color: e.n && Math.random() < 0.5 ? '#8a7a52' : '#f4fbff', size: 0.035 + Math.random() * 0.05, kind: 1, life: 0.6, gravity: 1.2, alpha: 0.85 }); },
+    combo(e, game) { fx.confetti(game.player.x, game.player.z, 50); },
     burst(e) { view.mends.burst(e.x, e.z); }, twist(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 5, ['#6b4a2c', '#7ea33c', '#4b341f'], 1.4, 0.06); },
     mended(e) { const g = y(e.x, e.z); fx.stars(e.x, g + 0.6, e.z, 10); fx.puff(e.x, g + 0.3, e.z, 3, '#e8dcbc', 0.8); },
     turf(e) { for (let i = 0; i < 2; i++) P.add(e.x + rand(0.5), y(e.x, e.z) + 0.1, e.z + rand(0.5), rand(0.8), 1.2, rand(0.8), { color: any(['#6b4a2c', '#7ea33c', '#4b341f']), size: 0.05, life: 0.5, gravity: 7 }); },
@@ -46,12 +59,13 @@ export function createEffects(view) {
     },
     swing(e) { view.swing = 1; if (e.hit) { view.shake = Math.max(view.shake, 0.16); view.later = { t: 0.16, x: e.x, z: e.z }; } },
     quake(e) { view.shake = Math.max(view.shake, 0.4); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, x = e.x + Math.cos(a) * 0.8, z = e.z + Math.sin(a) * 0.8; P.add(x, y(x, z) + 0.1, z, Math.cos(a) * e.r * 1.8, 0.8, Math.sin(a) * e.r * 1.8, { color: '#cdbd9a', size: 0.4, kind: 1, life: 0.6, gravity: 0, grow: 1, alpha: 0.4 }); } },
-    broke(e) { fx.burst(e.x, y(e.x, e.z) + 0.5, e.z, e.what === 'mole' ? 14 : 34, RUBBLE[e.what] ?? RUBBLE.log, 4.4, 0.13); fx.puff(e.x, y(e.x, e.z) + 0.3, e.z, 7, '#cdbd9a'); view.shake = Math.max(view.shake, 0.22); },
+    broke(e) { if (e.what === 'bush' || e.what === 'sapling') { const g = y(e.x, e.z); view.bushes.fell(e); fx.burst(e.x, g + 0.6, e.z, 30, LEAFY, 3.6, 0.11); toYou(e.x, g + 0.5, e.z, 9, LEAFY, 0.1); if (e.what === 'sapling') { fx.burst(e.x, g + 0.3, e.z, 10, CHIPS, 3, 0.08); view.shake = Math.max(view.shake, 0.14); } return; } fx.burst(e.x, y(e.x, e.z) + 0.5, e.z, e.what === 'mole' ? 14 : 34, RUBBLE[e.what] ?? RUBBLE.log, 4.4, 0.13); fx.puff(e.x, y(e.x, e.z) + 0.3, e.z, 7, '#cdbd9a'); view.shake = Math.max(view.shake, 0.22); },
     boom(e) { const g = y(e.x, e.z); view.shake = 1; fx.burst(e.x, g + 0.3, e.z, 90, ['#5b4026', '#7ea33c', '#c4b064', '#3a2a1a'], 10, 0.12); for (let i = 0; i < 26; i++) P.add(e.x + rand(0.8), g + 0.4, e.z + rand(0.8), rand(5), 2 + Math.random() * 6, rand(5), { color: i % 3 ? '#ffb648' : '#fff0b8', size: 0.9, kind: 1, life: 0.35 + Math.random() * 0.2, gravity: 0, grow: 3 }); fx.puff(e.x, g + 0.8, e.z, 24, '#8d8272', 3.5); },
     empty(e) {
       const g = y(e.x, e.z), far = e.how !== 'hand', c = view.camera.position; view.cast.heap = 1;
       if (far) for (let i = 0; i < 40; i++) { const T = 0.75 + Math.random() * 0.25; P.add(c.x + rand(0.3), c.y - 0.5, c.z + rand(0.3), (e.x - c.x) / T + rand(0.6), (g + 1 - c.y + 0.5) / T + 3.5 * T, (e.z - c.z) / T + rand(0.6), { color: any(['#7ea33c', '#a9b654', '#b9853a', '#5d4a28']), size: 0.12, life: T, gravity: 7, drag: 0 }); }
-      for (let i = 0; i < 24; i++) P.add(e.x + rand(0.4), g + 1.2 + Math.random() * 0.6, e.z + rand(0.5), rand(0.7), Math.random() * 1.6, rand(0.7), { color: any(['#7ea33c', '#a9b654', '#b9853a', '#5d4a28']), size: 0.09, life: 0.8, gravity: 8 }); fx.stars(e.x, g + 1.3, e.z, 10, 2.8);
+      for (let i = 0; i < 24; i++) P.add(e.x + rand(0.4), g + 1.2 + Math.random() * 0.6, e.z + rand(0.5), rand(0.7), Math.random() * 1.6, rand(0.7), { color: any(['#7ea33c', '#a9b654', '#b9853a', '#5d4a28']), size: 0.09, life: 0.8, gravity: 8 });
+      view.coins = { ...pour(e.v), t: 0, sent: 0, x: e.x, z: e.z };
     },
     cash(e) { if (!e.x || !['coin', 'net', 'ball', 'goose', 'bonk', 'cone', 'sorry', 'thanks', 'caught', 'fee', 'fare', 'loop'].includes(e.why)) return; if (Math.hypot(e.x - view.camera.position.x, e.z - view.camera.position.z) < 60) fx.stars(e.x, y(e.x, e.z) + 0.6, e.z, { net: 1, coin: 6, cone: 2, fee: 5, fare: 4, loop: 16 }[e.why] ?? 9, 2.6, '#ffd23c', 0.15); },
     find(e) { for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; P.add(e.x, y(e.x, e.z) + 0.7, e.z, Math.cos(a) * 2.3, 1.6 + Math.random() * 2, Math.sin(a) * 2.3, { color: '#fff0a8', size: 0.18, kind: 2, life: 1.2, gravity: 2.4 }); } },
@@ -68,5 +82,14 @@ export function createEffects(view) {
     pulled(e) { fx.splash(e.x, e.z, 50, 4); }, bonked() { view.shake = Math.max(view.shake, 0.12); }, whiff(e) { fx.burst(e.x, y(e.x, e.z) + 0.1, e.z, 9, ['#7ea33c', '#5b4026'], 3); },
     thud(e) { fx.puff(e.x, y(e.x, e.z) + 0.2, e.z, 5, '#cdbd9a'); }, ball(e) { fx.stars(e.x, y(e.x, e.z) + 0.3, e.z, 5, 2, '#ffffff', 0.12); },
   };
-  return { ...fx, react(e, game) { on[e.type]?.(e, game); } };
+  return {
+    ...fx, react(e, game) { on[e.type]?.(e, game); },
+    /** A sold load comes back as coins, for as long as it was worth. */
+    frame(dt) {
+      const q = view.coins; if (!q) return; q.t += dt; const c = view.camera.position, g = y(q.x, q.z), due = Math.min(q.coins, Math.ceil(q.t / q.secs * q.coins)), f = [-Math.sin(view.camera.rotation.y), -Math.cos(view.camera.rotation.y)];
+      const near = Math.hypot(q.x - c.x, q.z - c.z) < 9, ox = near ? q.x : c.x + f[0] * 4, oz = near ? q.z : c.z + f[1] * 4, oy = near ? g + 1.2 : c.y - 1.6;
+      for (; q.sent < due; q.sent++) { const T = 0.55 + Math.random() * 0.2; P.add(ox + rand(0.3), oy, oz + rand(0.3), (c.x + f[0] * 0.7 - ox) / T + rand(0.5), (c.y - 0.45 - oy) / T + 4 * T, (c.z + f[1] * 0.7 - oz) / T + rand(0.5), { color: any(['#ffd23c', '#ffe27a', '#f4b72c']), size: 0.11 + Math.random() * 0.05, kind: 1, life: T, gravity: 8, drag: 0, alpha: 1 }); if (q.sent % 3 === 0) P.add(ox + rand(0.4), oy + 0.2, oz + rand(0.4), rand(0.8), 1.6, rand(0.8), { color: '#fff6c8', size: 0.15, kind: 2, life: 0.6, gravity: 2 }); }
+      if (q.sent >= q.coins) view.coins = null;
+    },
+  };
 }

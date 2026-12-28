@@ -23,7 +23,9 @@ import * as M from './models.js';
 import { MENDS, S, WATER_Y, greenOf } from '../sim/hole.js';
 import { REPAIRS } from '../data/club.js';
 import { byId } from '../sim/upgrades.js';
-import { leafModes } from '../sim/game.js';
+import { byHand, look } from '../data/ladders.js';
+import { SWING, poseHand } from './handtools.js';
+import { createBushes } from './bushes.js';
 import { clamp, lerp } from '../sim/rng.js';
 import { money } from '../ui/format.js';
 
@@ -96,7 +98,7 @@ export class View {
     // One beech big enough to live in
     const giant = (list, geo, col) => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
     { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) giant([[...d.mark, 1]], beechCrown(), '#dd8a30'); }
-    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
+    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.bushes = createBushes(scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
     this.cart = cartView(); this.cart.visible = false; scene.add(this.cart);
@@ -124,23 +126,24 @@ export class View {
   syncTools(game) {
     const p = game.player, s = game.stats, key = `${s.ride}${s.engine}${s.cutWidth.toFixed(2)}${s.cup}${s.disco}`;
     if (key !== this.mowerKey) { if (this.mower) { this.scene.remove(this.mower); this.mower.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== M.propMaterial) o.material.dispose(); }); } this.mower = machine(s); this.mowerKey = key; this.scene.add(this.mower); }
-    const id = p.tool === 1 ? '' : p.tool === 2 ? (leafModes(s)[p.leafMode] === 'vac' ? 'vac' : s.jet ? 'jet' : s.blower ? 'blower' : 'rake') : p.tool === 3 ? (s.chainsaw ? 'chainsaw' : 'loppers') : ['', '', '', '', 'sandrake', 'net', 'washer', 'hammer', 'dynamite'][p.tool], show = game.rolling ? '' : game.hammering ? 'hammer' : game.mending ? (MENDS[game.mending.type].wood ? 'hammer' : game.mending.type === 'cup' ? 'cutter' : 'wrench') : id;
+    const id = look(game, p.tool).key, show = game.rolling ? '' : game.hammering ? 'hammer' : game.mending ? (MENDS[game.mending.type].wood ? 'hammer' : game.mending.type === 'cup' ? 'cutter' : 'wrench') : id;
     if (show !== this.toolKey) { for (const k in this.held) this.held[k].visible = false; if (show) { if (!this.held[show]) { this.held[show] = M.HELD[show](); this.held[show].traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.rig.add(this.held[show]); } this.held[show].visible = true; } this.toolKey = show; this.draw = 0; }
   }
 
   animateHeld(game, dt, using) {
     if (game.arms && !this.planks) { this.planks = shoulderPlanks(); this.planks.traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.rig.add(this.planks); this.plankIn = 0; }
     if (this.planks) { this.planks.visible = !!game.arms && !game.mending; if (!game.arms) this.plankIn = 0; else { this.plankIn = Math.min(1, this.plankIn + dt * 4); const b = Math.sin(this.bob * 0.5) * 0.012 * Math.min(1, game.player.speed / 3); this.planks.position.set(-0.36 + this.swayX * 2, -0.3 - (1 - this.plankIn) * 0.5 + b, -0.75); this.planks.rotation.set(0.06 + b, 0.05 + this.swayX * 3, 0.1); } }
-    const id = this.toolKey, p = game.player; this.draw = Math.min(1, (this.draw ?? 0) + dt * 5); this.swing = Math.max(0, this.swing - dt * (id === 'hammer' ? 2.7 * game.stats.rate : 3.2)); this.kick *= Math.exp(-9 * dt);
+    const id = this.toolKey, p = game.player; this.draw = Math.min(1, (this.draw ?? 0) + dt * 5); this.swing = Math.max(0, this.swing - dt * (id === 'hammer' ? 2.7 * game.stats.rate : (SWING[id] ?? 3.2) * Math.max(1, game.stats.rate * (id === 'scythe' || id === 'shears' || id === 'scissors' ? game.stats.handRate : 1)))); this.kick *= Math.exp(-9 * dt);
     if (!id || !this.held[id]) return; const h = this.held[id], sw = this.swing, e = 1 - this.draw, bob = Math.sin(this.bob) * 0.012 * Math.min(1, p.speed / 3), bob2 = Math.abs(Math.cos(this.bob)) * 0.014 * Math.min(1, p.speed / 3);
     const jig = using ? rand(0.0035) : 0;
     const pose = (x, y, z, rx, ry = 0, rz = 0) => { h.position.set(x + bob + this.swayX, y - bob2 - e * 0.5 + this.swayY + jig, z); h.rotation.set(rx, ry, rz); };
-    if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.36 - k * 0.08, -0.85 + (id === 'rake' ? k * 0.42 : 0) - (using ? 0.1 : 0), -0.3 - k * 0.12, 0.34, 0); }
+    if (poseHand(id, h, { sw, using, t: this.t, pose, jig })) return;
+    if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.3 - k * 0.03, -0.92 + (id === 'rake' ? k * 0.36 : 0) - (using ? 0.1 : 0), -0.12 - k * 0.06, 0.34, 0); }
     else if (id === 'blower' || id === 'vac') pose(0.3, -0.36, -0.72 + this.kick * 0.06, using ? -0.12 : -0.22, 0.09);
     else if (id === 'jet') pose(0.06, -0.66 + (using ? rand(0.008) : 0), -0.95 + (using ? 0.08 : 0), 0.06);
     else if (id === 'loppers') { pose(0.1, -0.33, -1.0, 0.12, 0.08, 0.3); const o = 0.28 * (1 - Math.sin(sw * Math.PI)); h.userData.a.rotation.y = o; h.userData.b.rotation.y = -o; }
     else if (id === 'chainsaw') { pose(0.26, -0.34 + (using ? rand(0.004) : 0), -0.72 - (using ? 0.1 : 0), using ? 0.02 : 0.1, 0.13, using ? 0.35 : 0.1); h.userData.bar.position.z = using ? rand(0.006) : 0; }
-    else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.33 - k * 0.12, -0.9 + k * 0.3, -0.2 - k * 0.16, 0.34, 0); }
+    else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.29 - k * 0.07, -0.95 + k * 0.25, -0.1 - k * 0.12, 0.34, 0); }
     else if (id === 'washer') pose(0.27, -0.29, -0.62 + (using ? rand(0.004) : 0), -0.02, 0.16);
     else if (id === 'hammer') { const k = sw > 0.62 ? (1 - sw) / 0.38 : sw / 0.62, a = sw > 0.62 ? lerp(0.35, -1.75, 1 - (sw - 0.62) / 0.38) : lerp(0.35, -1.75, sw / 0.62); pose(0.42 - k * 0.2, -0.5 + k * 0.1, -1.15 - k * 0.18, a * (sw > 0 ? 1 : 1), 0, -0.22 * (1 - k)); if (sw <= 0) h.rotation.x = 0.35; }
     else if (id === 'wrench') pose(0.16 + Math.sin(this.t * 9) * 0.03, -0.24, -0.72, -0.5, 0.5 + Math.sin(this.t * 9) * 0.45, 0.2);
@@ -155,10 +158,10 @@ export class View {
     u.uTime.value = t; this.ground.sync(this.renderer); this.syncTools(game);
     if ((this.look2 = (this.look2 ?? 0) - dt) < 0) { this.look2 = 0.25; this.dressClub(game); }
     // Camera
-    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting, ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
+    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting && !byHand(game), ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
     this.bob += p.speed * dt * (riding || carting ? 0.9 : 2.55); const amp = (cam.calm ? 0 : 1) * Math.min(1, p.speed / 3) * (riding || carting ? 0.012 : 0.034);
     const g0 = floor(p.x, p.z), wet = game.surfaceAt(p.x, p.z) === S.WATER; this.groundY = lerp(this.groundY ?? g0, g0, 1 - Math.exp(-14 * dt)); if (Math.abs(this.groundY - g0) > 2) this.groundY = g0;
-    this.shake = Math.max(0, this.shake - dt * 1.9); const sh = cam.calm ? 0 : this.shake * this.shake * 0.09 + (cam.using && p.tool === 1 ? this.bite * 0.0035 * (1 + s.ride * 0.5) : 0);
+    this.shake = Math.max(0, this.shake - dt * 1.9); const sh = cam.calm ? 0 : this.shake * this.shake * 0.09 + (cam.using && p.tool === 1 && !byHand(game) ? this.bite * 0.0035 * (1 + s.ride * 0.5) : 0);
     if (cam.free) { camera.position.copy(cam.pos); camera.lookAt(cam.look); }
     else {
       camera.position.set(p.x + Math.cos(p.yaw) * Math.sin(this.bob * 0.5) * amp * 0.6 + rand(sh), this.groundY + this.eyeH + Math.abs(Math.sin(this.bob * 0.5 + 0.8)) * amp + rand(sh), p.z - Math.sin(p.yaw) * Math.sin(this.bob * 0.5) * amp * 0.6 + rand(sh));
@@ -174,7 +177,7 @@ export class View {
     this.sun.target.position.set(lx, 0, lz); this.sun.position.set(lx, 0, lz).addScaledVector(this.sunDir, 85); this.handSun.position.copy(this.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
 
     // Machine
-    const mow = this.mower, on = p.tool === 1 && !cam.free && !carting && !game.hammering && !game.mending && !game.rolling, using = cam.using, sin = Math.sin(p.mowYaw), cos = Math.cos(p.mowYaw), d = s.ride ? ride.back : 1.25, mx = p.x - sin * d, mz = p.z - cos * d, slope = (l) => Math.atan((y(mx - sin * l, mz - cos * l) - y(mx + sin * l, mz + cos * l)) / (2 * l)), U = mow.userData;
+    const mow = this.mower, on = p.tool === 1 && !byHand(game) && !cam.free && !carting && !game.hammering && !game.mending && !game.rolling, using = cam.using, sin = Math.sin(p.mowYaw), cos = Math.cos(p.mowYaw), d = s.ride ? ride.back : 1.25, mx = p.x - sin * d, mz = p.z - cos * d, slope = (l) => Math.atan((y(mx - sin * l, mz - cos * l) - y(mx + sin * l, mz + cos * l)) / (2 * l)), U = mow.userData;
     mow.visible = on;
     if (on) {
       const big = 0.5 + s.ride * 0.5, k = (U.shake ?? 0) * (using ? 1.6 : 1); mow.position.set(mx, floor(mx, mz) + rand(k), mz); mow.rotation.set(slope(big) + this.bite * 0.012, p.mowYaw, rand(k * 0.6), 'YXZ');
@@ -185,10 +188,10 @@ export class View {
     this.cart.visible = carting && !cam.free; if (this.cart.visible) { this.cart.position.set(p.x, g0 + rand(0.003), p.z); this.cart.rotation.set(Math.atan((y(p.x - sin, p.z - cos) - y(p.x + sin, p.z + cos)) / 2), p.yaw, 0, 'YXZ'); if (p.speed > 6 && Math.random() < dt * 14) this.fx.puff(p.x + sin, g0 + 0.1, p.z + cos, 1, '#cdbd9a', 0.6); }
     if (wet && p.speed > 0.5 && Math.random() < dt * 5) this.fx.splash(p.x + rand(0.3), p.z + rand(0.3), 3, 1);
     // Wind you can see
-    if (using && p.tool === 2 && !cam.free) { const mode = this.toolKey; if (mode !== 'rake') { const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), n = mode === 'jet' ? 5 : 2; for (let i = 0; i < n; i++) { const suck = mode === 'vac', r = suck ? s.vacReach * Math.random() : 0.9, v = suck ? -7 : mode === 'jet' ? 22 : 12, o = rand(suck ? 0.4 * r : 0.12); particles.add(p.x + fx * r - fz * o, g0 + 0.5 + rand(0.2), p.z + fz * r + fx * o, fx * v + rand(1.3), rand(0.7) - 0.4, fz * v + rand(1.3), { color: mode === 'jet' ? '#ffd9a0' : '#f3efe0', size: 0.18, kind: 1, life: 0.38, gravity: 0, grow: 1.4, alpha: 0.16, drag: 1 }); } if (mode === 'jet') this.shake = Math.max(this.shake, 0.42); } }
+    if (using && p.tool === 2 && !cam.free) { const mode = this.toolKey; if (['blower', 'jet', 'vac'].includes(mode)) { const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), n = mode === 'jet' ? 5 : 2; for (let i = 0; i < n; i++) { const suck = mode === 'vac', r = suck ? s.vacReach * Math.random() : 0.9, v = suck ? -7 : mode === 'jet' ? 22 : 12, o = rand(suck ? 0.4 * r : 0.12); particles.add(p.x + fx * r - fz * o, g0 + 0.5 + rand(0.2), p.z + fz * r + fx * o, fx * v + rand(1.3), rand(0.7) - 0.4, fz * v + rand(1.3), { color: mode === 'jet' ? '#ffd9a0' : '#f3efe0', size: 0.18, kind: 1, life: 0.38, gravity: 0, grow: 1.4, alpha: 0.16, drag: 1 }); } if (mode === 'jet') this.shake = Math.max(this.shake, 0.42); } }
     if (this.later && (this.later.t -= dt) <= 0) { this.fx.burst(this.later.x, y(this.later.x, this.later.z) + 0.5, this.later.z, 8, ['#e8dcbc', '#8c9690'], 3); this.later = null; }
 
-    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t);
+    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.bushes.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t); this.fx.frame(dt);
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;
@@ -200,6 +203,7 @@ export class View {
       if (a.flag && a.g.visible) { const f = a.flag.userData; f.mat.userData.t.value = t; f.f.position.y = 1.05 + a.k * 1.02; f.mat.userData.limp.value = 1 - a.k; a.flag.rotation.z = (1 - a.k) * 0.34; }
       if (a.dry === undefined) a.dry = h.mends.filter((o) => o.type === 'sprinkler').length; if (a.dry) { const w = h.mends.filter((o) => o.type === 'sprinkler' && o.done).length / a.dry; a.wet = lerp(a.wet ?? w, w, 1 - Math.exp(-0.5 * dt)); u.uLush.value[d.id] = a.wet; } else u.uLush.value[d.id] = 0;
       h.objects.forEach((o, i) => {
+        if (o.type === 'bush' || o.type === 'sapling') return; // All together, in bushes.js
         let m = a.objects[i]; const vis = o.hp > 0 && (o.x - C.x) ** 2 + (o.z - C.z) ** 2 < 4900; if (vis && !m) { m = a.objects[i] = M.object(o.type); m.position.set(o.x, y(o.x, o.z), o.z); m.rotation.y = o.rot; m.userData.s = o.type === 'mole' ? 0.85 + o.v * 0.4 : 1; m.userData.g = o.fresh ? 0 : 1; scene.add(m); } if (!m) return; m.visible = vis; if (!vis) return;
         o.shake = Math.max(0, (o.shake ?? 0) - dt * 4); m.userData.g = Math.min(1, m.userData.g + dt * 2); const k = m.userData.s * m.userData.g; m.scale.set(k * (1 + o.shake * 0.08), k * (1 - o.shake * 0.14), k * (1 + o.shake * 0.08)); m.position.x = o.x + rand(o.shake * 0.03);
       });

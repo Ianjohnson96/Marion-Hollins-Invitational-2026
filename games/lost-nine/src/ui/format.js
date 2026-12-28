@@ -6,3 +6,5 @@ export function money(v) {
   return '$' + (i ? (v < 100 ? (Math.floor(v * 10) / 10).toFixed(1) : Math.floor(v)) : Math.floor(v).toLocaleString('en-US')) + U[i];
 }
 export const time = (s) => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m ? `${m} min` : `${Math.floor(s)} s`; };
+/** How big a fuss a load of money makes: a bigger one rains coins for longer. */
+export function pour(v) { const k = Math.log10(1 + Math.max(0, v)); return { secs: Math.min(1.9, 0.38 + k * 0.17), coins: Math.min(36, Math.round(5 + k * 3.4)) }; }

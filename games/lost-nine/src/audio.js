@@ -1,3 +1,5 @@
+import { pour } from './ui/format.js';
+
 /** Every sound is made here, out of oscillators and noise. Nothing is loaded. */
 export function createAudio() {
   let ctx = null, master, fx, music, noise, loops = {}, vol = { fx: 0.8, music: 0.5 }, nextNote = 0, bar = 0, coinPitch = 0, coinTime = 0, birdAt = 0, stepAt = 0;
@@ -10,7 +12,7 @@ export function createAudio() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ctx.destination);
     master = ctx.createGain(); master.connect(comp); fx = ctx.createGain(); fx.connect(master); music = ctx.createGain(); music.connect(master); setVolume(vol);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
-    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), roll: roll(), rain: rain() };
+    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), string: string(), roll: roll(), rain: rain() };
     nextNote = now() + 1.5;
   }
   function setVolume(v) { vol = { ...vol, ...v }; if (!ctx) return; fx.gain.setTargetAtTime(vol.fx, now(), 0.05); music.gain.setTargetAtTime(vol.music * 0.5, now(), 0.05); }
@@ -42,6 +44,7 @@ export function createAudio() {
   function blower() { const g = gain(), n = src(1), b = filt('bandpass', 900, 0.7), w = osc('sawtooth', 210), wg = gain(0.09), lp = filt('lowpass', 900); chain(n, b, g, fx); chain(w, lp, wg, g); w.start(); return { g, b, w }; }
   function saw() { const g = gain(), a = osc('sawtooth', 82), b = osc('sawtooth', 123.7), lp = filt('lowpass', 1500, 2), m = gain(0.32), n = src(1.4), nb = filt('bandpass', 2600, 1), ng = gain(0.2); a.connect(m); b.connect(m); chain(m, lp, g, fx); chain(n, nb, ng, g); a.start(); b.start(); return { g, a, b }; }
   function spray() { const g = gain(), n = src(1.6), b = filt('highpass', 2600, 0.6), n2 = src(0.7), b2 = filt('bandpass', 700, 0.8), g2 = gain(0.5); chain(n, b, g, fx); chain(n2, b2, g2, g); return g; }
+  function string() { const g = gain(), a = osc('sawtooth', 168), b = osc('square', 171), lp = filt('lowpass', 1900, 1.5), m = gain(0.16), n = src(1.8), nb = filt('bandpass', 3600, 1.2), ng = gain(0.34); a.connect(m); b.connect(m); chain(m, lp, g, fx); chain(n, nb, ng, g); a.start(); b.start(); return { g, a, b }; }
   function roll() { const g = gain(), n = src(0.5), b = filt('bandpass', 520, 2); chain(n, b, g, fx); return g; }
   const to = (p, v, k = 0.06) => p.setTargetAtTime(v, now(), k);
 
@@ -66,16 +69,17 @@ export function createAudio() {
     pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); },
     ui(kind = 'tap') { if (!ctx) return; if (kind === 'hover') tone('sine', 900, 0.03, 0.03); else if (kind === 'no') { tone('square', 150, 0.06, 0.08, { to: 110 }); } else if (kind === 'open') { hiss(1200, 0.7, 0.09, 0.16, { to: 3000 }); } else { tone('triangle', 520, 0.12, 0.05, { to: 700 }); hiss(3000, 1, 0.05, 0.03); } },
     /** Called every frame with what the player is doing. */
-    update(dt, { player: p, using, stats: s, tool, mode, surface, progress, live, combo }) {
+    update(dt, { player: p, using, stats: s, tool, mode, hand, surface, progress, live, combo }) {
       if (!ctx) return; if (live) tune(); else nextNote = Math.max(nextNote, now() + 0.2);
-      const L = loops, mow = live && tool === 1 && !(p.cart > 0.5), v = Math.min(1, p.speed / 3), run = mow && using;
+      const L = loops, mow = live && tool === 1 && !hand && !(p.cart > 0.5), v = Math.min(1, p.speed / 3), run = mow && using;
       to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.6 : 0.28) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
       const big = [1, 0.8, 0.68, 0.56, 0.4][s.ride], cart = p.cart > 0.5; to(L.mower.eng.gain, cart && live ? 0.07 : mow && s.engine ? (run ? 0.2 + s.ride * 0.025 : 0.1) : 0, 0.12); L.mower.set((run ? 62 + v * 24 - p.load * 15 : 40 + v * 8) * (cart ? 0 : big) + (cart ? 70 + p.speed * 9 : 0)); to(L.mower.lp.frequency, run ? 640 - p.load * 170 : 330);
-      const blow = live && using && tool === 2 && mode !== 'rake', jet = mode === 'jet'; to(L.blower.g.gain, blow ? (jet ? 1.15 : mode === 'vac' ? 0.42 : 0.24) : 0, 0.08); to(L.blower.b.frequency, jet ? 480 : mode === 'vac' ? 1500 : 950 + p.load * 250, 0.1); to(L.blower.w.frequency, blow ? (jet ? 420 : mode === 'vac' ? 330 : 235) : 90, 0.2);
+      const blow = live && using && tool === 2 && ['blower', 'jet', 'vac'].includes(mode), jet = mode === 'jet'; to(L.blower.g.gain, blow ? (jet ? 1.15 : mode === 'vac' ? 0.42 : 0.24) : 0, 0.08); to(L.blower.b.frequency, jet ? 480 : mode === 'vac' ? 1500 : 950 + p.load * 250, 0.1); to(L.blower.w.frequency, blow ? (jet ? 420 : mode === 'vac' ? 330 : 235) : 90, 0.2);
       const saw = live && tool === 3 && s.chainsaw; to(L.saw.g.gain, saw ? (using ? 0.42 : 0.12) : 0, 0.05); const sf = using ? 128 + R() * 8 : 58; to(L.saw.a.frequency, sf, 0.05); to(L.saw.b.frequency, sf * 1.507, 0.05);
-      to(L.spray.gain, live && tool === 6 && using ? 0.2 : 0, 0.03); to(L.wind.gain, 0.013 + 0, 0.5);
+      to(L.spray.gain, live && tool === 6 && using && s.washer > 2 ? (s.washer > 3 ? 0.2 : 0.1) : 0, 0.03);
+      const str = live && tool === 1 && hand && s.cutter === 3; to(L.string.g.gain, str ? (using ? 0.2 : 0.035) : 0, 0.05); { const f = using ? 176 + R() * 9 : 74; to(L.string.a.frequency, f, 0.05); to(L.string.b.frequency, f * 1.018, 0.05); } to(L.wind.gain, 0.013 + 0, 0.5);
       const t = now(); if (live && t > birdAt ) { birdAt = t + 0.6 + R() * (7 - progress * 5.6); if (R() < 0.35 + progress * 0.6) chirp(); }
-      if (live && p.speed > 0.7 && !(tool === 1 && s.ride) && !(p.cart > 0.5)) { stepAt -= dt * p.speed; if (stepAt < 0) { stepAt = 1.55; if (surface === 6) hiss(700, 1, 0.2, 0.16, { to: 260 }); else if (surface === 7) { hiss(900, 1.5, 0.08, 0.04); tone('sine', 150, 0.07, 0.04, { to: 80 }); } else hiss(430, 0.8, 0.09, 0.07, { to: 200 }); } }
+      if (live && p.speed > 0.7 && !(tool === 1 && s.ride && !hand) && !(p.cart > 0.5)) { stepAt -= dt * p.speed; if (stepAt < 0) { stepAt = 1.55; if (surface === 6) hiss(700, 1, 0.2, 0.16, { to: 260 }); else if (surface === 7) { hiss(900, 1.5, 0.08, 0.04); tone('sine', 150, 0.07, 0.04, { to: 80 }); } else hiss(430, 0.8, 0.09, 0.07, { to: 200 }); } }
       this.combo = combo;
     },
     /** The mower coming to life: a pull on the cord, or the starter turning over. */
@@ -85,10 +89,24 @@ export function createAudio() {
     event(e, far = 0) {
       if (!ctx || far > 55 && !['holedone', 'boom'].includes(e.type)) return; const t = now(), soft = 1 / (1 + (far / 12) ** 2);
       switch (e.type) {
-        case 'cut': if (e.kind === 4) hiss(2300 + R() * 700, 1.1, 0.08, 0.1, { to: 1500 }); else if (e.kind === 3) { hiss(1800 + R() * 900, 1.2, 0.13, 0.09, { to: 800 }); } else if (R() < 0.75) hiss(2600 + R() * 2200 - (e.tall ? 900 : 0), 1.2, 0.035 + Math.min(0.09, e.n * 0.006), 0.05 + R() * 0.05, { to: 1700 }); break;
+        case 'cut': if (e.hand) {
+          const f = 1 + (R() - 0.5) * 0.12;
+          if (e.hand === 'scissors' || e.hand === 'gilt') { hiss(5200 * f, 3, 0.11, 0.022); hiss(3900 * f, 3, 0.15, 0.03, { t: t + 0.06 }); tone('triangle', 2300 * f, 0.035, 0.03, { t: t + 0.06, to: 1700 }); if (e.hand === 'gilt') tone('sine', 2637, 0.06, 0.3, { t: t + 0.07 }); }
+          else if (e.hand === 'shears') { hiss(2900 * f, 1.8, 0.17, 0.05, { to: 4200, a: 0.02 }); hiss(2300 * f, 2.4, 0.2, 0.035, { t: t + 0.09 }); tone('triangle', 980 * f, 0.07, 0.05, { t: t + 0.09, to: 620 }); }
+          else if (e.hand === 'scythe') { hiss(900 * f, 0.8, 0.2, 0.26, { to: 3000, a: 0.09 }); tone('sine', 1900 * f, 0.02, 0.4, { t: t + 0.05, to: 1500 }); }
+          if (e.n) hiss(1900 + R() * 900, 1, 0.05 + Math.min(0.1, e.n * 0.004), 0.08, { t: t + (e.hand === 'trimmer' ? 0 : 0.07), to: 1000 }); break;
+        }
+          if (e.kind === 4) hiss(2300 + R() * 700, 1.1, 0.08, 0.1, { to: 1500 }); else if (e.kind === 3) { hiss(1800 + R() * 900, 1.2, 0.13, 0.09, { to: 800 }); } else if (R() < 0.75) hiss(2600 + R() * 2200 - (e.tall ? 900 : 0), 1.2, 0.035 + Math.min(0.09, e.n * 0.006), 0.05 + R() * 0.05, { to: 1700 }); break;
         case 'rake': hiss(2500, 0.9, 0.17, 0.2, { to: 4300, a: 0.05 }); if (e.n) hiss(5200, 0.8, 0.08, 0.17, { a: 0.07, t: t + 0.05 }); break;
+        case 'grab': hiss(3000 + R() * 900, 0.9, e.n ? 0.16 : 0.05, 0.13, { to: 1800, a: 0.02 }); if (e.n) for (let i = 0; i < Math.min(5, e.n); i++) hiss(4200 + R() * 2400, 1.8, 0.09, 0.03, { t: t + 0.04 + i * 0.028 }); if (e.by === 'dustpan') tone('triangle', 640, 0.05, 0.04, { t: t + 0.12, to: 420 }); break;
+        case 'chop': hiss(1500 + R() * 700, 1.2, 0.2, 0.09, { t: t + 0.05, to: 700 }); if (e.what !== 'bush') tone('triangle', 230 + R() * 60, 0.3, 0.08, { t: t + 0.05, to: 120 }); break;
+        case 'scrub': if (t - (this.scrubAt ?? 0) > 0.1) { this.scrubAt = t; hiss(3400 + R() * 900, 1.4, e.n ? 0.1 : 0.05, 0.06, { a: 0.02, to: this.scrubUp ? 4600 : 2600 }); this.scrubUp = !this.scrubUp; } break;
+        case 'combo': [523, 784, 659, 988, 1319, 1568].forEach((f, i) => { pluck(f, 0.17, t + 0.35 + i * 0.075, fx, 0.9); pluck(f * 1.5, 0.06, t + 0.38 + i * 0.075, fx, 0.7); }); hiss(5200, 0.8, 0.08, 0.9, { a: 0.2, t: t + 0.35 }); break;
         case 'leafbag': if (R() < 0.8) hiss(3800 + R() * 2200, 1.6, 0.07, 0.05); break;
-        case 'snip': hiss(4200, 2.4, 0.2, 0.035); tone('triangle', 1250, 0.1, 0.05, { to: 820 }); if (e.hit) hiss(900, 1, 0.24, 0.08, { t: t + 0.03, to: 300 }); break;
+        case 'snip': if (e.by === 'clippers') { tone('square', 3100, 0.05, 0.015, { to: 2400 }); hiss(6200, 3, 0.12, 0.016); if (e.hit) hiss(2600, 1.4, 0.1, 0.04, { t: t + 0.02 }); break; }
+          if (e.by === 'handsaw') { for (const [d, f] of [[0, 1500], [0.17, 2100]]) hiss(f, 1.5, e.hit ? 0.24 : 0.08, 0.13, { t: t + d, to: f * 1.35, a: 0.03 }); break; }
+          if (e.by === 'axe') { hiss(700, 0.9, 0.11, 0.14, { to: 1700, a: 0.05 }); if (e.hit) { tone('triangle', 260, 0.5, 0.1, { t: t + 0.13, to: 95 }); hiss(1500, 1.2, 0.34, 0.06, { t: t + 0.13, to: 500 }); } break; }
+          hiss(4200, 2.4, 0.2, 0.035); tone('triangle', 1250, 0.1, 0.05, { to: 820 }); if (e.hit) hiss(900, 1, 0.24, 0.08, { t: t + 0.03, to: 300 }); break;
         case 'saw': break;
         case 'scoop': if (e.wet) { hiss(800, 0.8, 0.28, 0.24, { to: 320, a: 0.02 }); for (let i = 0; i < 4; i++) tone('sine', 420 + R() * 500, 0.05, 0.07, { t: t + 0.12 + i * 0.05, to: 900 + R() * 400 }); if (e.n) hiss(420, 2, 0.18, 0.12, { t: t + 0.1, to: 180 }); } else hiss(1400, 0.8, 0.08, 0.12); break;
         case 'spray': if (e.n && R() < 0.3) hiss(1500 + R() * 800, 1.4, 0.05, 0.06); break;
@@ -98,7 +116,7 @@ export function createAudio() {
         case 'boom': tone('sine', 96, 0.95, 0.9, { to: 26 }); hiss(320, 0.5, 0.95, 0.8, { to: 55, type: 'lowpass' }); hiss(2400, 0.5, 0.35, 0.3, { to: 400 }); for (let i = 0; i < 9; i++) hiss(500 + R() * 800, 2, 0.09, 0.05, { t: t + 0.55 + R() * 0.9 }); break;
         case 'full': pluck(392, 0.18, t); pluck(294, 0.18, t + 0.13); break;
         case 'moan': this.ui('no'); break;
-        case 'empty': if (e.how === 'cannon') { tone('sine', 130, 0.7, 0.25, { to: 40 }); hiss(700, 0.7, 0.4, 0.2, { to: 200 }); } hiss(900, 0.6, 0.3, 0.42, { to: 260, a: 0.03 }); { const n = Math.min(12, 4 + Math.floor(Math.log2(1 + e.v))); for (let i = 0; i < n; i++) pluck([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349][i], 0.11, t + 0.12 + i * 0.052, fx, 0.32); if (e.lucky) for (let i = 0; i < 5; i++) pluck(1047 * 1.122 ** (i * 2), 0.13, t + 0.75 + i * 0.07); } break;
+        case 'empty': if (e.how === 'cannon') { tone('sine', 130, 0.7, 0.25, { to: 40 }); hiss(700, 0.7, 0.4, 0.2, { to: 200 }); } hiss(900, 0.6, 0.3, 0.42, { to: 260, a: 0.03 }); { const { secs, coins } = pour(e.v), S = [0, 2, 4, 7, 9]; for (let i = 0; i < coins; i++) { const k = Math.floor(i / coins * 14), f = 523 * 2 ** ((S[k % 5] + 12 * Math.floor(k / 5)) / 12), at = t + 0.1 + (i / coins) ** 0.86 * secs; tone('sine', f, 0.075, 0.13, { t: at }); tone('sine', f * 2.76, 0.022, 0.07, { t: at }); if (i % 2) hiss(6800 + R() * 1500, 5, 0.05, 0.025, { t: at }); } for (const f of [1047, 1319, 1568]) pluck(f, 0.1, t + 0.14 + secs, fx, 0.8); if (e.lucky) for (let i = 0; i < 5; i++) pluck(1047 * 1.122 ** (i * 2), 0.13, t + secs + 0.3 + i * 0.07); } break;
         case 'cash': if (['coin', 'net', 'smash', 'wash', 'woods', 'ball', 'goose', 'cone', 'bonk', 'fee', 'sorry', 'thanks', 'caught', 'patch', 'fare', 'loop'].includes(e.why)) { if (e.why !== 'coin' && t - coinTime < 0.055) break; if (t - coinTime > 0.9) coinPitch = 0; coinTime = t; const f = 880 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, Math.floor(coinPitch))] / 12); coinPitch += 0.34; tone('sine', f, e.why === 'coin' ? 0.16 : 0.045, 0.12); tone('sine', f * 2, e.why === 'coin' ? 0.08 : 0.02, 0.2, { t: t + 0.03 }); } break;
         case 'buy': if (e.big) { [262, 330, 392, 523, 659, 784].forEach((f, i) => pluck(f, 0.16, t + 0.3 + i * 0.07, fx, 1.1)); tone('sawtooth', 40, 0.25, 1, { t: t + 0.2, to: 95 }); } hiss(1500, 0.9, 0.2, 0.09, { to: 600 }); tone('sine', 160, 0.3, 0.1, { to: 70 }); [392, 494, 587, 784].forEach((f, i) => pluck(f, 0.17, t + 0.06 + i * 0.065, fx, 0.7)); hiss(5400, 0.8, 0.07, 0.6, { a: 0.1, t: t + 0.14 }); break;
         case 'letter': hiss(3200, 0.8, 0.13, 0.16, { to: 1500 }); for (let i = 0; i < 6; i++) hiss(2100 + R() * 900, 5, 0.17, 0.02, { t: t + 0.18 + i * 0.085 + R() * 0.03 }); tone('sine', 2093, 0.09, 0.5, { t: t + 0.8 }); break;

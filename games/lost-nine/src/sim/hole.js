@@ -23,7 +23,7 @@ export const JOBS = {
   paths: { name: 'Paths', kinds: [K.DIRT], weight: 2 },
   growth: { name: 'Overgrowth', lawn: 'The yard', kinds: [K.MOSS], weight: 5 },
   holes: { name: 'Potholes', types: ['pothole'], weight: 1.5 },
-  logs: { name: 'Bushes and trees', types: ['bush', 'sapling', 'log'], weight: 2 },
+  logs: { name: 'Bushes', types: ['bush', 'sapling', 'log'], weight: 2 },
   junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
   sprinklers: { name: 'Sprinklers', mends: ['sprinkler'], weight: 1 },

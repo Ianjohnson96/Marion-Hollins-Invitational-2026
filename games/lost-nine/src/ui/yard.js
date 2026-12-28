@@ -2,6 +2,9 @@ import { NODES, LIMBS, STALLS } from '../data/upgrades.js';
 import { ALL_REPAIRS } from '../data/club.js';
 import { SPECIALS, SPECIAL_AT } from '../data/specials.js';
 import { LEVELS, byId, cost, levels, nodeState, specialOpen, wants } from '../sim/upgrades.js';
+import { comboHints, gains } from '../sim/gains.js';
+import { COMBOS } from '../data/combos.js';
+import { change } from './change.js';
 import { svg } from './icons.js';
 import { money } from './format.js';
 
@@ -30,14 +33,18 @@ export function createCounter(root, { game, onBuy, onFit, onClose, sound }) {
 
   function row({ n, own, s, price }) {
     const on = pick === n.id, left = n.ranks - own; let all = 0; for (let i = own; i < n.ranks; i++) all += cost(n, i);
-    const lvl = n.ranks > 1 ? `<span class="pips" aria-label="level ${own} of ${n.ranks}">${Array.from({ length: n.ranks }, (_, i) => `<i class="${i < own ? 'on' : ''}"></i>`).join('')}</span>` : '';
-    return `<li data-id="${n.id}" class="${s}${on ? ' pick' : ''}${n.big ? ' big' : ''}${fresh === n.id ? ' fresh' : ''}"><span class="ico">${svg(n.icon, 30)}</span><div><h3>${n.name}${lvl}</h3><p class="next">${n.show(own + 1)}</p>${on ? `${own || n.big ? `<p class="now">Now: ${n.show(own)}</p>` : ''}<p class="joke">${n.joke}</p>${s === 'ready' && here() && left > 1 && all <= g().cash ? `<button type="button" class="all" data-all="${n.id}">All ${left} levels, ${money(all)}</button>` : ''}` : ''}${s === 'poor' ? `<div class="saving"><i style="width:${Math.min(100, g().cash / price * 100).toFixed(1)}%"></i></div>` : ''}</div><button type="button" class="buy" data-buy="${n.id}" ${s === 'ready' && here() ? '' : 'disabled'}>${money(price)}</button></li>`;
+    const lvl = n.ranks > 1 ? (n.ranks > 8 ? `<span class="pips long" aria-label="level ${own} of ${n.ranks}"><i style="width:${own / n.ranks * 100}%"></i><em>${own} / ${n.ranks}</em></span>` : `<span class="pips" aria-label="level ${own} of ${n.ranks}">${Array.from({ length: n.ranks }, (_, i) => `<i class="${i < own ? 'on' : ''}"></i>`).join('')}</span>`) : '';
+    const line = change(n.show(own), n.show(own + 1)), moved = on ? gains(g(), n.id) : [], pairs = on ? comboHints(g(), n.id) : [];
+    const facts = `${moved.length ? `<dl>${moved.map((q) => `<div><dt>${q.name}</dt><dd><s>${q.from}</s> <b>${q.to}</b></dd></div>`).join('')}</dl>` : ''}${pairs.map((c) => `<p class="combo${c.found ? ' found' : ''}">${c.found ? `<b>${c.name}</b> ${c.text}` : `With ${c.with.join(' and ')} it makes <b>???</b>`}</p>`).join('')}`;
+    return `<li data-id="${n.id}" class="${s}${on ? ' pick' : ''}${n.big ? ' big' : ''}${fresh === n.id ? ' fresh' : ''}"><span class="ico">${svg(n.icon, 30)}</span><div><h3>${n.name}${lvl}</h3><p class="next">${line}</p>${on ? `${facts}<p class="joke">${n.joke}</p>${s === 'ready' && here() && left > 1 && all <= g().cash ? `<button type="button" class="all" data-all="${n.id}">All ${left} levels, ${money(all)}</button>` : ''}` : ''}${s === 'poor' ? `<div class="saving"><i style="width:${Math.min(100, g().cash / price * 100).toFixed(1)}%"></i></div>` : ''}</div><button type="button" class="buy" data-buy="${n.id}" ${s === 'ready' && here() ? '' : 'disabled'}>${money(price)}</button></li>`;
   }
   function special() {
     const open = specialOpen(g(), limb), own = g().specials[limb], n = levels(g(), limb); if (!n) return '';
     if (!open) return `<li class="note">Fit ${SPECIAL_AT - n} more here and Grubb will build you a special.</li>`;
     return `<li class="special${own ? '' : ' waiting'}"><h3>${own ? 'Grubb\'s special' : 'Pick a special. One of these, not both.'}</h3><div>${SPECIALS[limb].map((q) => `<button type="button" data-fit="${q.id}" class="${own === q.id ? 'on' : ''}" ${here() && own !== q.id ? '' : 'disabled'}>${svg(q.icon, 24)}<b>${q.name}</b><span>${q.text}</span><small>${own === q.id ? 'Fitted' : own ? 'Swap to this, free' : 'Free'}</small></button>`).join('')}</div></li>`;
   }
+  /** Pairs you have found, and how many are left to find. */
+  function pairsMade() { const got = COMBOS.filter((c) => c.of.every(([q, k]) => (g().owned[q] ?? 0) >= k)); if (!g().totals.time && !got.length) return ''; return `<li class="fitted pairs"><h3>Things that go together <em>${got.length} of ${COMBOS.length} found</em></h3><p>${got.map((c) => `<span title="${c.joke.replace(/"/g, '&quot;')}">${svg(c.icon, 18)}${c.name}: ${c.text.toLowerCase()}</span>`).join('') || 'Some upgrades get along better than others. Buy both and see.'}</p></li>`; }
   function draw() {
     const r = rows(), n = levels(g(), limb), shop = g().shopAt(limb), w = wants(g()), S = STALLS[limb], waiting = specialOpen(g(), limb) && !g().specials[limb], keep = list.scrollTop;
     el.style.setProperty('--tint', STALLS[limb].tint); $('h2').textContent = S.name; $('.how').textContent = n ? '' : S.note;
@@ -45,7 +52,7 @@ export function createCounter(root, { game, onBuy, onFit, onClose, sound }) {
     $('.lvl i').style.width = `${n / LEVELS[limb] * 100}%`; $('.lvl span').textContent = `${n} of ${LEVELS[limb]} fitted`;
     list.innerHTML = `${shop.d > 0 ? `<li class="note walk">You are only looking. Buy these ${g().stats.shopRange ? 'at any tee locker, or ' : ''}${S.at}, ${Math.round(shop.d)} m away.</li>` : ''}${waiting ? special() : ''}${[...r.ready].reverse().map(row).join('')}${r.poor.map(row).join('')}${waiting ? '' : special()}
       ${r.next.map(({ n: q, s }) => `<li class="later"><span class="ico">${svg(q.icon, 22)}</span><div><h3>${q.name}</h3><p>${s === 'gated' ? gate(q) : `After ${byId.get(q.req).name.replace(/^(?!Kevin|Gerald)./, (c) => c.toLowerCase())}`}</p></div></li>`).join('')}${r.rest ? `<li class="note">And ${r.rest} more after that.</li>` : ''}
-      ${r.full.length ? `<li class="fitted"><h3>Fitted</h3><p>${r.full.map(({ n: q }) => `<span title="${q.show(q.ranks).replace(/"/g, '&quot;')}">${svg(q.icon, 18)}${q.name}</span>`).join('')}</p></li>` : ''}`;
+      ${pairsMade()}${r.full.length ? `<li class="fitted"><h3>Fitted</h3><p>${r.full.map(({ n: q }) => `<span title="${q.show(q.ranks).replace(/"/g, '&quot;')}">${svg(q.icon, 18)}${q.name}</span>`).join('')}</p></li>` : ''}`;
     $('.purse').innerHTML = `<b>${money(g().cash)}</b> to spend`; const q = g().grubb; $('q').textContent = q.sayFor > -6 || at ? q.say : ''; list.scrollTop = keep; fresh = null;
   }
   const show = (id) => { pick = id; draw(); list.querySelector('.pick')?.scrollIntoView({ block: 'nearest' }); };
