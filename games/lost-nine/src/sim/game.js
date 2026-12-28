@@ -1,9 +1,9 @@
 import { HOLES } from '../data/holes.js';
 import { LETTERS } from '../data/letters.js';
-import { createHole, greenOf, JOBS, K, OBJECTS, S, DONE_AT } from './hole.js';
+import { createHole, greenOf, JOBS, K, OBJECTS, S, doneAt } from './hole.js';
 import { createLeaves, stepLeaves } from './leaves.js';
 import { createHelpers, stepHelpers } from './helpers.js';
-import { deriveStats } from './upgrades.js';
+import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
 
 export const TOOLS = { mower: 1, leaves: 2, cutters: 3, sand: 4, net: 5, washer: 6, hammer: 7, dynamite: 8 };
@@ -22,6 +22,9 @@ export function leafModes(stats) {
   if (stats.vac) list.push('vac');
   return list;
 }
+
+/** Slow jobs also pay on the spot, or the income dries up the moment the grass is done. */
+const SKILLED = { bramble: 2, sand: 1.5 };
 
 export function createGame(data = null) {
   const owned = { root: 1, ...(data?.owned ?? {}) };
@@ -103,6 +106,15 @@ export function createGame(data = null) {
     },
     nearTrailer(r = this.stats.throwRange) { return Math.hypot(this.player.x - this.trailer.x, this.player.z - this.trailer.z) < r; },
 
+    /** After a dry minute, notice when the money for the next upgrade is sitting in the bag. */
+    watchBag(dt) {
+      if ((this.bagLook = (this.bagLook ?? 0) - dt) > 0) return;
+      this.bagLook = 1;
+      const price = nextPrice(this), v = this.bag.value;
+      this.broke = this.cash >= price ? 0 : (this.broke ?? 0) + 1;
+      this.bagWorth = this.broke > 60 && this.cash + v >= price;
+    },
+
     step(dt, input) {
       let t = Math.min(dt, 0.1);
       while (t > 0) { const d = Math.min(t, 0.034); this.tick(d, input); t -= d; input = { ...input, interact: false, whistle: false }; }
@@ -112,6 +124,7 @@ export function createGame(data = null) {
       const p = this.player, s = this.stats;
       this.time += dt; this.totals.time += dt;
       this.cool -= dt; this.stroke -= dt;
+      this.watchBag(dt);
       p.working = false;
       p.yaw = input.yaw; p.aim = input.aim ?? 0; if (input.tool) p.tool = input.tool;
       this.move(dt, input);
@@ -167,12 +180,24 @@ export function createGame(data = null) {
         if (d < r && d > 1e-4) { const qx = x + dx / d * r, qz = z + dz / d * r; if (hole.inside(qx, qz)) { p.x = qx; p.z = qz; } }
       };
       for (const o of hole.objects) if (o.hp > 0 && OBJECTS[o.type].solid) push(o.x, o.z, o.r + 0.3);
-      if (!this.trailer.moving) push(this.trailer.x, this.trailer.z, 1.25);
+      if (s.gerald) this.makeWay(dt); else push(this.trailer.x, this.trailer.z, 1.25);
       p.speed = Math.hypot(p.vx, p.vz);
       p.mowYaw = turn(p.mowYaw, p.yaw, 1 - Math.exp(-(riding ? 5 : 12) * dt));
       // Straight lines, for the striping roller.
       const turned = Math.abs(turn(0, p.mowYaw - this.lastYaw, 1)); this.lastYaw = p.mowYaw;
       this.straight = turned / dt < 0.35 && p.speed > 0.8 ? Math.min(3, this.straight + dt) : 0;
+    },
+
+    /** Gerald brings the cart to you, so it must never pin you. Lean on it and it rolls aside. */
+    makeWay(dt) {
+      const p = this.player, t = this.trailer, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz) || 1, over = 1.25 - d;
+      if (t.moving || over <= 0) return;
+      const ux = dx / d, uz = dz / d, go = Math.min(over, 2.5 * dt);
+      for (const [x, z] of [[ux, uz], [-uz, ux], [uz, -ux]]) {
+        const nx = t.x + x * go, nz = t.z + z * go;
+        if (this.hole.inside(nx, nz) && this.hole.surfaceAt(nx, nz) !== S.WATER) { t.x = nx; t.z = nz; break; }
+      }
+      p.vx *= 1 - 2 * dt; p.vz *= 1 - 2 * dt;
     },
 
     /** Walk, sliding along the edge of the hole instead of sticking to it. */
@@ -225,7 +250,7 @@ export function createGame(data = null) {
           if (this.bagFull()) this.complain();
           else {
             const r = hole.clearCircle([K.BRAMBLE], x, z, saw ? s.sawReach + 0.25 : s.snipReach, saw ? 3 : [0, 1, 1, 3][s.snipPower], this.time);
-            if (r.cells) { did = true; this.toBag(r.units, value(r.units)); this.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: K.BRAMBLE }); }
+            if (r.cells) { did = true; this.toBag(r.units, value(r.units)); this.earnCash(value(r.units, SKILLED.bramble), 'skill', x, z); this.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: K.BRAMBLE }); }
           }
           const o = this.hitObject('cut', x, z, saw ? s.sawReach : s.snipReach, saw ? 6 * dt * s.rate : 1 + s.snipPower * 0.9);
           if (did || o) this.worked();
@@ -236,7 +261,7 @@ export function createGame(data = null) {
         const [x, z] = this.ahead(1.35);
         const r = hole.clearRect([K.SAND], x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, this.time, 0.5);
         p.load = 0;
-        if (r.cells) { this.worked(); this.toBag(r.units, value(r.units)); this.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: K.SAND }); }
+        if (r.cells) { this.worked(); this.toBag(r.units, value(r.units)); this.earnCash(value(r.units, SKILLED.sand), 'skill', x, z); this.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: K.SAND }); }
       } else if (p.tool === 5) {
         if (this.stroke > 0) return;
         this.stroke = 1 / (s.scoopRate * s.rate);
@@ -416,7 +441,7 @@ export function createGame(data = null) {
       for (const id in hole.jobs) {
         const j = hole.jobs[id];
         if (j.done) continue;
-        if (hole.progress(id) < DONE_AT - 1e-9) { all = false; continue; }
+        if (hole.progress(id) < doneAt(id) - 1e-9) { all = false; continue; }
         j.done = true;
         let v = 0;
         if (JOBS[id].kinds) v = hole.finishJob(id) * this.baseRate();

@@ -29,6 +29,13 @@ export function nodeState(owned, node, open, cash = Infinity) {
   return cash >= cost(node, r) ? 'ready' : 'poor';
 }
 
+/** The cheapest working upgrade open to the player, whatever they have in hand. Ornaments do not count. */
+export function nextPrice(game) {
+  let low = Infinity;
+  for (const n of NODES) if (!n.cosmetic && nodeState(game.owned, n, game.open) === 'ready') low = Math.min(low, cost(n, game.owned[n.id] ?? 0));
+  return low;
+}
+
 /** @returns {boolean} whether it was bought */
 export function buy(game, id) {
   const node = byId.get(id);

@@ -1,3 +1,4 @@
+import { deriveStats } from '../src/sim/upgrades.js';
 import { describe, expect, it } from 'vitest';
 import { createGame, toolsOwned } from '../src/sim/game.js';
 import { HOLES } from '../src/data/holes.js';
@@ -33,3 +34,21 @@ it('keeps the finish waiting until it has been seen, and clears stray molehills'
   expect(g.rec.pending).toMatchObject({ n: 5, first: true, last: false }); const b = createGame(restore(serialize(g))); expect(b.rec.pending.bonus).toBeCloseTo(g.rec.pending.bonus, 5);
 });
 it('says the bag is full again on the next hole', () => { const g = createGame(); g.open = 2; g.bag.units = g.stats.bag; go(g, 40, { using: true, tool: 1 }); g.enter(2); g.bag.units = g.stats.bag; g.events.length = 0; go(g, 1, { using: true, tool: 1 }); expect(g.events.some((e) => e.type === 'moan')).toBe(true); });
+it('points at the bag once the next upgrade is sitting in it', () => {
+  const g = createGame(); g.enter(1); g.cash = 0; go(g, 70); expect(g.bagWorth).toBe(false);
+  g.bag.units = 3; g.bag.value = 500; go(g, 2); expect(g.bagWorth).toBe(true);
+  g.cash = 500; go(g, 2); expect(g.bagWorth).toBe(false);
+});
+it('pays for brambles and bunkers on the spot as well as in the bag', () => {
+  const g = createGame(); g.open = 2; g.enter(2); const [x, z] = g.hole.def.bunkers[0]; Object.assign(g.player, { x, z: z + 1.35 }); g.events.length = 0;
+  let paid = 0; for (let i = 0; i < 60; i++) { g.step(0.05, { yaw: 0, tool: 4, using: true }); for (const e of g.events) if (e.type === 'cash' && e.why === 'skill') paid += e.v; g.events.length = 0; }
+  expect(paid).toBeGreaterThan(0); expect(g.bag.value).toBeGreaterThan(0);
+});
+it('Gerald never pins the player, wherever he parks', () => {
+  const g = createGame(); g.open = 5; g.enter(5); Object.assign(g.owned, { gerald: 1, follow: 1 }); g.stats = deriveStats(g.owned); expect(g.stats.gerald).toBe(2);
+  for (const [x, z, tx, tz, yaw] of [[-1.3, -125.8, -0.2, -125.1, Math.atan2(-1.1, -0.7)], [0, -40, 0, -41.2, 0], [0, -40, 0.01, -38.8, Math.PI]]) {
+    Object.assign(g.player, { x, z, vx: 0, vz: 0 }); Object.assign(g.trailer, { x: tx, z: tz, moving: false });
+    let far = 0; for (let i = 0; i < 100; i++) { g.step(0.05, { yaw, z: 1 }); far = Math.max(far, Math.hypot(g.player.x - x, g.player.z - z)); }
+    expect(far, `from ${x},${z}`).toBeGreaterThan(3); expect(g.hole.inside(g.player.x, g.player.z)).toBe(true); expect(g.hole.inside(g.trailer.x, g.trailer.z)).toBe(true);
+  }
+});

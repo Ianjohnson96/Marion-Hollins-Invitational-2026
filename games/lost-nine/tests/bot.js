@@ -8,7 +8,7 @@ const MOW = [K.WEED, K.TALL, K.SNOW, K.DRIFT];
 
 /** A steady, slightly dim player. It walks to the nearest mess and buys the cheapest upgrade it can. */
 export function makeBot(game, { shop = true, pause = 0.12 } = {}) {
-  let yaw = 0, rest = 0, job = null, hold = 0, target = null, think = 0, stuck = 0;
+  let yaw = 0, rest = 0, job = null, hold = 0, target = null, think = 0, stuck = 0, best = 1e9;
   const buys = [];
   const go = (tx, tz, dt, stop = 0.4) => {
     const p = game.player, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
@@ -57,7 +57,7 @@ export function makeBot(game, { shop = true, pause = 0.12 } = {}) {
       if (rest > 0) { rest -= dt; g.step(dt, { yaw, using: false }); return; }
       if (Math.random() < pause * dt) rest = 1;
       let input = { x: 0, z: 0, yaw, using: false, sprint: false, tool: p.tool, whistle: false, interact: false };
-      if (g.bagFull()) {
+      if (g.bagFull() || g.bagWorth) { // It does what the prompt says
         const m = go(g.trailer.x, g.trailer.z, dt);
         input = { ...input, z: m.z, yaw, sprint: true, whistle: s.gerald === 1 && !g.trailer.moving && m.d > 7, interact: m.d < s.throwRange };
         g.step(dt, input); return;
@@ -65,10 +65,11 @@ export function makeBot(game, { shop = true, pause = 0.12 } = {}) {
       if (hold <= 0 || !job) { job = pick(); hold = 14; target = null; }
       const reach = (kinds, tool, near) => {
         const c = target ? h.idx(...target) : -1;
-        if (!target || !h.stage[c]) { const from = tool === 1 ? g.deck() : g.ahead({ 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool]); target = h.nearestWork(kinds, from[0], from[1]); stuck = 0; }
+        if (!target || !h.stage[c]) { const from = tool === 1 ? g.deck() : g.ahead({ 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool]); target = h.nearestWork(kinds, from[0], from[1]); stuck = 0; best = 1e9; }
         stuck += dt;
         if (!target) { hold = 0; return; }
         const m = go(target[0], target[1], dt, near);
+        if (m.d < best - 0.3) { best = m.d; stuck = 0; } // A long walk is not the same as being stuck
         input = { ...input, tool, z: m.z, yaw, using: tool === 1 ? true : m.d < near + 1.3 };
         const lead = { 1: s.ride === 2 ? 2.3 : s.ride ? 0.9 : 1.25, 4: 1.35, 6: 1.9, 3: 1.25, 5: 1.7 }[tool];
         if (m.d < lead - 0.25) input.z = -0.8; else if (tool !== 1) input.z = m.d > lead + 0.15 ? 1 : 0;

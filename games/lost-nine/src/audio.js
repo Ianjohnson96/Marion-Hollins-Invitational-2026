@@ -32,7 +32,7 @@ export function createAudio() {
 
   // ---- Things that run all the time, turned up and down
   function mower() {
-    const out = gain(), reel = gain(), lfo = osc('sawtooth', 9), depth = gain(0.5), n = src(1.1), b = filt('bandpass', 2300, 1.4); chain(n, b, reel, out); lfo.connect(depth); depth.connect(reel.gain); lfo.start();
+    const out = gain(), reel = gain(), lfo = osc('sawtooth', 9), depth = gain(0.5), n = src(1.1), b = filt('bandpass', 2300, 1.4); const chop = gain(0.5); chain(n, b, chop, reel, out); lfo.connect(depth); depth.connect(chop.gain); lfo.start(); // The chop sits ahead of the volume, or it would never be silent
     const eng = gain(), lp = filt('lowpass', 420, 1.2), a = osc('sawtooth', 46), c = osc('square', 23), d = osc('triangle', 92), chug = gain(0.55), ch = osc('sine', 23), cd = gain(0.4); for (const o of [a, c, d, ch]) o.start(); a.connect(chug); c.connect(chug); d.connect(chug); ch.connect(cd); cd.connect(chug.gain); chain(chug, lp, eng, out);
     const en = src(0.5), eb = filt('bandpass', 190, 0.8), eg = gain(0.9); chain(en, eb, eg, eng); out.gain.value = 1; out.connect(fx);
     return { reel, eng, lfo, lp, set(f) { for (const [o, k] of [[a, 1], [c, 0.5], [d, 2], [ch, 0.5]]) o.frequency.setTargetAtTime(f * k, now(), 0.09); } };
@@ -68,7 +68,7 @@ export function createAudio() {
     update(dt, { player: p, using, stats: s, tool, mode, surface, snow, progress, live, combo }) {
       if (!ctx) return; if (live) tune(); else nextNote = Math.max(nextNote, now() + 0.2);
       const L = loops, mow = live && tool === 1, v = Math.min(1, p.speed / 3), run = mow && using;
-      to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.42 : 0.2) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
+      to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.6 : 0.28) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
       const big = s.ride === 2 ? 0.62 : s.ride ? 0.78 : 1; to(L.mower.eng.gain, mow && s.engine ? (run ? 0.2 : 0.1) : 0, 0.12); L.mower.set((run ? 62 + v * 24 - p.load * 15 : 40 + v * 8) * big); to(L.mower.lp.frequency, run ? 640 - p.load * 170 : 330);
       const blow = live && using && tool === 2 && mode !== 'rake', jet = mode === 'jet'; to(L.blower.g.gain, blow ? (jet ? 1.15 : mode === 'vac' ? 0.42 : 0.24) : 0, 0.08); to(L.blower.b.frequency, jet ? 480 : mode === 'vac' ? 1500 : 950 + p.load * 250, 0.1); to(L.blower.w.frequency, blow ? (jet ? 420 : mode === 'vac' ? 330 : 235) : 90, 0.2);
       const saw = live && tool === 3 && s.chainsaw; to(L.saw.g.gain, saw ? (using ? 0.42 : 0.12) : 0, 0.05); const sf = using ? 128 + R() * 8 : 58; to(L.saw.a.frequency, sf, 0.05); to(L.saw.b.frequency, sf * 1.507, 0.05);

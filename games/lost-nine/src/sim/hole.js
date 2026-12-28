@@ -24,7 +24,8 @@ export const JOBS = {
   junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'snowman'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
 };
-export const DONE_AT = 0.95;
+/** How much of a job counts as finished. Chasing the last strays is no fun, and leaves have the most of them. */
+export const doneAt = (id) => (id === 'leaves' ? 0.86 : 0.95);
 
 export const OBJECTS = {
   log: { hp: 14, r: 1.2, pay: 9, solid: true, tool: 'cut' },

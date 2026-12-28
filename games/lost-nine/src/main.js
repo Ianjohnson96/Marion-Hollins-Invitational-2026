@@ -158,6 +158,7 @@ function hints() {
   if (moved < 2 && !s.cut) hud.say('<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to walk, mouse or arrow keys to look', 0.4, 'walk');
   else if (!s.cut) hud.say(input.canLock ? 'Hold the <b>left button</b> or <kbd>Space</kbd> and walk to mow' : 'Hold <kbd>Space</kbd> and walk to mow. Drag to look.', 0.4, 'mow');
   else if (game.bagFull() && !s.empty) hud.say('The bag is full. Walk it to the red trailer.', 0.4, 'bag');
+  else if (game.bagWorth && !game.bagFull()) hud.say(`There is ${money(game.bag.value)} in the bag, enough for an upgrade. Take it to the trailer and press <kbd>E</kbd>.`, 0.4, 'worth');
   else if (!s.tree && tree.affordable()) hud.say('You can afford an upgrade. Press <kbd>Tab</kbd>.', 0.4, 'tree');
   else if (!s.auto && game.totals.time > 75) hud.say('Tired finger? <kbd>F</kbd> or a right click keeps the tool running.', 0.4, 'auto');
   else if (!s.rake && game.totals.time > 130 && h.jobs.leaves && !h.jobs.leaves.done) { hud.say('Press <kbd>2</kbd> to rake leaves. Pull them to your feet and they go in the bag.', 0.4, 'rake'); }
@@ -171,7 +172,7 @@ function toScreen(x, y, z) {
 }
 let messT = 0, mess = null;
 function markers(dt) {
-  const T = game.trailer, p = game.player, d = Math.hypot(T.x - p.x, T.z - p.z), want = game.bag.units > game.stats.bag * 0.82 && d > 3;
+  const T = game.trailer, p = game.player, d = Math.hypot(T.x - p.x, T.z - p.z), want = (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && d > 3;
   hud.mark('trailer', want ? toScreen(T.x, view.trailer.position.y + 1.7, T.z) : null, `${Math.round(d)} m`);
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);

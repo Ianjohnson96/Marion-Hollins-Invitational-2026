@@ -1,4 +1,4 @@
-import { JOBS } from '../sim/hole.js';
+import { JOBS, doneAt } from '../sim/hole.js';
 import { toolsOwned, leafModes } from '../sim/game.js';
 import { svg } from './icons.js';
 import { money } from './format.js';
@@ -25,11 +25,11 @@ export function createHud(root) {
     update(dt, game, { affordable, auto }) {
       const h = game.hole, s = game.stats, ids = Object.keys(h.jobs), k = game.at + ids.join() + game.rec.done;
       if (k !== key) { key = k; $('.card h2').textContent = `${game.at}. ${h.def.name}`; jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} <kbd>${JOB_TOOL[id]}</kbd></span><i><b></b></i><em></em></li>`).join(''); }
-      for (const li of jobs.children) { const id = li.dataset.id, p = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / 0.95); li.querySelector('b').style.width = `${p * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(p * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
+      for (const li of jobs.children) { const id = li.dataset.id, p = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); li.querySelector('b').style.width = `${p * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(p * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
       shownCash += (game.cash - shownCash) * Math.min(1, dt * 9); if (Math.abs(game.cash - shownCash) < 0.05) shownCash = game.cash; $('.money strong').textContent = money(shownCash);
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
       const em = $('.treebtn em'); em.hidden = !affordable; em.textContent = String(affordable); $('.treebtn').classList.toggle('on', affordable > 0);
-      const f = game.bag.units / s.bag; $('.bag .fill').style.transform = `translateY(${89 - f * 64}px)`; $('.bag').classList.toggle('full', f >= 1); $('.bag p').textContent = f >= 1 ? 'Full' : `${Math.floor(game.bag.units)} / ${Math.round(s.bag)}`;
+      const f = game.bag.units / s.bag; $('.bag .fill').style.transform = `translateY(${89 - f * 64}px)`; $('.bag').classList.toggle('full', f >= 1); $('.bag p').textContent = `${f >= 1 ? 'Full' : `${Math.floor(game.bag.units)} / ${Math.round(s.bag)}`}${game.bag.value >= 1 ? `, ${money(game.bag.value)}` : ''}`;
       const own = toolsOwned(game), p = game.player, mode = leafModes(s)[p.leafMode] ?? 'rake', bk = own.join() + p.tool + mode + s.chainsaw + s.jet + s.ride + auto;
       if (bk !== beltKey) { beltKey = bk; belt.innerHTML = own.map((n) => { let [i, t] = TOOL[n]; if (n === 2) { if (mode === 'vac') [i, t] = ['vacuum', 'Vacuum']; else if (s.jet) [i, t] = ['jet', 'Jet engine']; else if (s.blower) [i, t] = ['blower', 'Blower']; } if (n === 3 && s.chainsaw) [i, t] = ['chainsaw', 'Chainsaw']; if (n === 1 && s.ride) i = s.ride === 2 ? 'combine' : 'tractor'; return `<li class="${n === p.tool ? 'on' : ''}"><kbd>${n}</kbd>${svg(i, 26)}<span>${n === p.tool && auto ? `${t}, kept on` : t}</span></li>`; }).join(''); }
       if (own.includes(8)) belt.lastElementChild?.style.setProperty('--wait', String(Math.max(0, game.cool) / s.fuse));
