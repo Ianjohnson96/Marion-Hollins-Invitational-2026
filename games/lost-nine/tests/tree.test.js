@@ -3,7 +3,8 @@ import { LIMBS, NODES } from '../src/data/tree.js';
 import { ALL_REPAIRS, REPAIRS } from '../src/data/club.js';
 import { FINDS, FINISHED, LETTERS } from '../src/data/letters.js';
 import { COURSES, BUILDINGS } from '../src/data/course.js';
-import { buy, byId, cost, deriveStats, nodeState } from '../src/sim/upgrades.js';
+import { GRAFTS, GRAFT_AT } from '../src/data/grafts.js';
+import { buy, byId, cost, deriveStats, graft, graftOpen, limbLevels, nodeState } from '../src/sim/upgrades.js';
 import { createGame } from '../src/sim/game.js';
 import { ICONS } from '../src/ui/icons.js';
 
@@ -31,3 +32,14 @@ it('has words for every hole and a place for every building', () => {
   for (const d of COURSES[0].areas) { if (d.path) continue; expect(FINDS[d.id], d.name).toHaveLength(5); expect(FINISHED[d.id]).toBeTruthy(); expect(LETTERS[d.id].length).toBeGreaterThan(3); }
   for (const id in REPAIRS) { expect(BUILDINGS[id]).toBeTruthy(); const c = REPAIRS[id].jobs.map((j) => j.cost); expect([...c].sort((a, b) => a - b)).toEqual(c); }
 });
+
+it('lets each limb carry one graft of two, swapped freely, and each does something', () => {
+  const g = free(); expect(Object.keys(GRAFTS).sort()).toEqual(Object.keys(LIMBS).sort()); expect(graft(g, 'mowing', 'hare')).toBe(false);
+  for (let pass = 0; pass < 14; pass++) for (const n of NODES) while (nodeState(g, n) === 'ready') buy(g, n.id);
+  for (const limb in GRAFTS) {
+    expect(GRAFTS[limb]).toHaveLength(2); expect(limbLevels(g, limb)).toBeGreaterThan(GRAFT_AT); const seen = new Set([JSON.stringify(g.stats)]);
+    for (const q of GRAFTS[limb]) { expect(ICONS[q.icon], q.icon).toBeTruthy(); const cash = g.cash; expect(graft(g, limb, q.id)).toBe(true); expect(graft(g, limb, q.id)).toBe(false); expect(g.cash).toBe(cash); seen.add(JSON.stringify(g.stats)); }
+    expect(seen.size, limb).toBe(3); expect(graft(g, limb, 'nothing')).toBe(false);
+  }
+});
+it('opens a graft at the right level', () => { const g = free(); g.owned.blade = 2; g.owned.deck = 3; g.owned.grease = 2; expect(graftOpen(g, 'mowing')).toBe(false); g.owned.stripes = 1; expect(graftOpen(g, 'mowing')).toBe(true); expect(graftOpen(g, 'leaves')).toBe(false); });

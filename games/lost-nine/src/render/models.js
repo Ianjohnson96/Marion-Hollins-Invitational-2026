@@ -113,6 +113,28 @@ export function flag(n) {
 export const bench = () => mesh([...[0, 1, 2].map((i) => part(box(1.5, 0.045, 0.12), '#8a6242', { p: [0, 0.45, -0.15 + i * 0.15] })), ...[0, 1].map((i) => part(box(1.5, 0.12, 0.045), '#8a6242', { p: [0, 0.68 + i * 0.17, 0.23], r: [0.15, 0, 0] })), ...[-0.62, 0.62].map((x) => part(box(0.07, 0.9, 0.42), '#2f3f38', { p: [x, 0.42, 0.06], s: [1, 1, 1] }))]);
 export const teeMarker = (c) => mesh([part(ball(0.11), c, { p: [0, 0.09, 0] })]);
 export function post() { return mesh([part(cyl(0.06, 0.075, 1.05, 8), '#77604a', { p: [0, 0.5, 0], r: [0.06, 0, 0.05] }), part(cyl(0.075, 0.075, 0.07, 8), '#efe8d2', { p: [-0.02, 0.92, 0.05], r: [0.06, 0, 0.05] })]); }
+/** What a finished hole gets: a bed of flowers in its own colours. */
+const BEDS = [['#f2c230', '#f7f4ea'], ['#e8553a', '#f2c230'], ['#6a6fd8', '#f7f4ea'], ['#c94f8c', '#f3b6cf'], ['#f7f4ea', '#8d62c9'], ['#e8553a', '#f7f4ea'], ['#e59a2e', '#a83c2c'], ['#8d62c9', '#f2c230'], ['#c92c4a', '#f7f4ea']];
+export function flowerbed(n) {
+  const r = makeRng(n * 31 + 5), cols = BEDS[n % BEDS.length], parts = [part(ball(1, 18, 8), '#4a3522', { p: [0, -0.02, 0], s: [1.32, 0.16, 0.74] })];
+  for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283; parts.push(part(ball(0.11, 6, 5), i % 2 ? '#cfc8b6' : '#b7b3a6', { p: [Math.cos(a) * 1.36, 0.03, Math.sin(a) * 0.79], s: [1.25, 0.8, 1], r: [0, -a, 0] })); }
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4, d = Math.sqrt((i + 0.5) / 34), x = Math.cos(a) * d * 1.12, z = Math.sin(a) * d * 0.58, h = 0.42 - d * 0.18 + r() * 0.06, c = cols[d < 0.62 ? 0 : 1];
+    parts.push(part(ball(0.13, 6, 4), i % 3 ? '#4f8a3a' : '#5f9c42', { p: [x, h * 0.42, z], s: [1, 0.95, 1] }), part(new THREE.ConeGeometry(0.105, 0.075, 6), c, { p: [x, h, z], r: [Math.PI + (r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.5] }), part(ball(0.036, 5, 4), '#f6d767', { p: [x, h + 0.035, z] }));
+  }
+  return mesh(parts);
+}
+/** Hedges clipped by someone with shears, time, and very few opinions from anyone else. */
+export function topiary(n) {
+  const G = ['#3f7a3a', '#4a8840', '#578f45'], b = (x, y, z, r, s = [1, 1, 1], i = 0) => part(ball(r, 12, 9), G[i % 3], { p: [x, y, z], s }), tub = [part(cyl(0.44, 0.34, 0.5, 14), '#b5603c', { p: [0, 0.25, 0] }), part(cyl(0.49, 0.49, 0.1, 14), '#c26e47', { p: [0, 0.5, 0] })], leg = (x, z) => part(cyl(0.075, 0.075, 0.5, 7), '#477f3c', { p: [x, 0.78, z] });
+  const shapes = [
+    () => [leg(-0.13, 0.3), leg(0.13, 0.3), leg(-0.13, -0.28), leg(0.13, -0.28), b(0, 1.16, 0, 0.34, [0.8, 0.82, 1.4]), b(0, 1.52, 0.46, 0.2, [0.85, 1, 1.2], 1), b(0, 1.43, 0.68, 0.12, [0.9, 0.8, 1], 2), b(0, 1.24, 0.72, 0.07, [0.7, 1.7, 0.7]), part(new THREE.ConeGeometry(0.05, 0.3, 6), '#6b9a4c', { p: [-0.09, 1.8, 0.38], r: [-0.4, 0, 0.15] }), part(new THREE.ConeGeometry(0.05, 0.3, 6), '#6b9a4c', { p: [0.09, 1.8, 0.38], r: [-0.4, 0, -0.15] }), b(0, 1.36, -0.5, 0.09, [0.8, 1.4, 0.8], 1)],
+    () => [b(0, 0.92, 0, 0.42, [1, 1.15, 0.92]), b(0, 1.5, 0.04, 0.3, [1, 0.95, 1], 1), b(-0.22, 1.76, 0, 0.09, [1, 1, 0.6], 2), b(0.22, 1.76, 0, 0.09, [1, 1, 0.6], 2), b(0, 1.44, 0.3, 0.12, [1.2, 0.8, 1], 2), part(box(0.12, 0.15, 0.04), '#d8e2b8', { p: [0, 1.31, 0.4] }), b(-0.36, 1.05, 0.2, 0.12, [0.8, 1.4, 0.8], 1), b(0.36, 1.05, 0.2, 0.12, [0.8, 1.4, 0.8], 1)],
+    () => [part(cyl(0.05, 0.06, 0.55, 7), '#6b5140', { p: [0, 0.72, 0] }), b(0, 1.36, 0, 0.5), ...Array.from({ length: 22 }, (_, i) => { const y = 1 - (i + 0.5) / 11, a = i * 2.4, q = Math.sqrt(1 - y * y); return part(ball(0.06, 6, 5), '#35682f', { p: [Math.cos(a) * q * 0.48, 1.36 + y * 0.48, Math.sin(a) * q * 0.48] }); })],
+    () => [b(0, 0.82, 0, 0.44, [1, 0.8, 1]), b(0, 1.3, 0, 0.33, [1, 0.8, 1], 1), b(0, 1.68, 0, 0.22, [1, 0.9, 1], 2), part(ball(0.09, 8, 6), '#e8553a', { p: [0, 1.93, 0] })],
+  ];
+  return mesh([...tub, ...shapes[n % 4]()]);
+}
 export { propMaterial };
 
 // ---- Tools. Held tools hang from the camera; the mower lives on the ground in front of you.

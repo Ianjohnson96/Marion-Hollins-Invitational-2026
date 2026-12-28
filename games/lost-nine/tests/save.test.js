@@ -20,3 +20,8 @@ it('keeps a finished hole finished, and does not pay for it twice', () => {
 it.each(['', '{', 'null', '[]', '{"v":3}', '{"v":3,"cash":"x","owned":{},"log":{}}'])('survives a broken save: %s', (t) => { const s = shelf(); s.setItem(KEY, t); const r = loadFrom(s); expect(r.data).toBeNull(); if (t) { expect(r.notice).toBeTruthy(); expect(s.getItem(BROKEN)).toBe(t); } });
 it('puts a save from the old course aside, and says why', () => { const s = shelf(); s.setItem(KEY, '{"v":2,"cash":5,"owned":{},"log":{}}'); const r = loadFrom(s); expect(r.data).toBeNull(); expect(r.notice).toMatch(/eighteen holes/); expect(s.getItem(BROKEN)).toContain('"cash":5'); });
 it('plays on when storage is blocked or full', () => { const bad = { getItem() { throw new Error(); }, setItem() { throw new Error(); }, removeItem() {} }; expect(loadFrom(bad).notice).toMatch(/not letting/); expect(saveTo(bad, createGame())).toBe(false); });
+
+it('keeps grafts, and reads a save from before there were any', () => {
+  const g = createGame(); g.grafts.mowing = 'hare'; const text = serialize(g); expect(createGame(restore(text)).grafts).toEqual({ mowing: 'hare' }); expect(createGame(restore(text)).stats.mowSpeed).toBeCloseTo(createGame().stats.mowSpeed * 1.2);
+  const old = JSON.parse(text); delete old.grafts; expect(createGame(restore(JSON.stringify(old))).grafts).toEqual({});
+});

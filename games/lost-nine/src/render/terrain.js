@@ -24,12 +24,20 @@ const GROUND = /* glsl */`
   vec2 jit = (vec2(texture2D(uBlades, xz * .047).r, texture2D(uBlades, xz.yx * .053 + .37).r) - .43) * 1.7;
   float eye = distance(vWorld, cameraPosition), close = smoothstep(9., 2., eye); if (close > 0.) blade = mix(blade, texture2D(uBlades, mat2(.6, -.8, .8, .6) * xz * 1.35).r, close * .5);
   float shade = shadeAt(xz), detail = mix(1., .55, smoothstep(12., 60., eye));
-  Cell c = cellAt(xz + jit * .12 + tuft * .3);
+  // Which surface wins here, by a soft vote of the four squares around: curves instead of steps.
+  vec2 at = xz + jit * .05 + tuft * .1; Cell c = cellAt(at); float rim = 1.;
+  { vec2 q = (at - uGrid.xy) * uGrid.z - .5, i = floor(q), f = fract(q); vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y); ivec2 o = clamp(ivec2(i), ivec2(0), ivec2(uGridSize) - 2);
+    vec4 S = floor((vec4(texelFetch(uState, o, 0).b, texelFetch(uState, o + ivec2(1, 0), 0).b, texelFetch(uState, o + ivec2(0, 1), 0).b, texelFetch(uState, o + ivec2(1), 0).b) * 255. + .5) / 16.);
+    if (S.x != S.y || S.y != S.z || S.z != S.w) { vec4 v = vec4(dot(w, vec4(equal(S, S.xxxx))), dot(w, vec4(equal(S, S.yyyy))), dot(w, vec4(equal(S, S.zzzz))), dot(w, vec4(equal(S, S.wwww)))); float top = max(max(v.x, v.y), max(v.z, v.w)); ivec2 k = top == v.x ? ivec2(0) : top == v.y ? ivec2(1, 0) : top == v.z ? ivec2(0, 1) : ivec2(1);
+      c = cellAt((vec2(o + k) + .5) / uGrid.z + uGrid.xy); rim = smoothstep(.5, 1., top); } }
   vec3 vdir = normalize(vec3(vWorld.x - cameraPosition.x, 0., vWorld.z - cameraPosition.z));
   vec2 mow = vec2(-sin(c.dir), -cos(c.dir));
   // The mower's stripes, softened from square to square.
-  float along = 0.; { vec2 q = (xz + tuft * .14 - uGrid.xy) * uGrid.z - .5, i = floor(q), f = smoothstep(0., 1., fract(q)); ivec2 at = clamp(ivec2(i), ivec2(0), ivec2(uGridSize) - 2);
-    vec4 d = vec4(texelFetch(uState, at, 0).g, texelFetch(uState, at + ivec2(1, 0), 0).g, texelFetch(uState, at + ivec2(0, 1), 0).g, texelFetch(uState, at + ivec2(1), 0).g) * 255. / 256. * 6.28318; vec4 l = smoothstep(vec4(-.45), vec4(.45), -sin(d) * vdir.x - cos(d) * vdir.z); along = mix(mix(l.x, l.y, f.x), mix(l.z, l.w, f.x), f.y); }
+  // Close by, nine squares are blended so a line cut on the slant still has a clean edge.
+  float along = 0.; { vec2 q = (xz + tuft * .14 - uGrid.xy) * uGrid.z - .5; bool fine = eye < 32.; vec2 i = fine ? floor(q + .5) : floor(q), f = q - i; ivec2 at = clamp(ivec2(i), ivec2(1), ivec2(uGridSize) - 3);
+    vec3 X = fine ? vec3(.5 * (.5 - f.x) * (.5 - f.x), .75 - f.x * f.x, .5 * (.5 + f.x) * (.5 + f.x)) : vec3(0., 1. - f.x, f.x), Y = fine ? vec3(.5 * (.5 - f.y) * (.5 - f.y), .75 - f.y * f.y, .5 * (.5 + f.y) * (.5 + f.y)) : vec3(0., 1. - f.y, f.y);
+    for (int m = fine ? -1 : 0; m < 2; m++) for (int n = fine ? -1 : 0; n < 2; n++) { float d = texelFetch(uState, at + ivec2(n, m), 0).g * 255. / 256. * 6.28318; along += X[n + 1] * Y[m + 1] * smoothstep(-.45, .45, -sin(d) * vdir.x - cos(d) * vdir.z); }
+    if (fine) along = smoothstep(.18, .82, along); }
   float left = c.full > 0. ? c.h / c.full : 0., bloom = uBloom[int(c.own)];
   vec3 col, forest = mix(${glc('#5f6d38')}, ${glc('#808a48')}, n1 * .6 + n2 * .4);
   // Last year's leaves, thicker under the trees.
@@ -46,6 +54,9 @@ const GROUND = /* glsl */`
     vec3 clean = mix(${glc('#e2c892')}, ${glc('#f6e6bf')}, line * .8 + n3 * .2);
     vec3 dirty = mix(${glc('#8f7d4e')}, ${glc('#6d7a37')}, smoothstep(.35, .7, n2 + n1 * .3));
     col = mix(clean, dirty, smoothstep(.05, .95, left));
+    // The lip: turf overhangs, so sand just under it sits in shadow, more so on the sunny side.
+    vec2 sd = normalize(uSunDir.xz + 1e-4); float under = 0.; for (int k = 1; k < 4; k++) { float s = cellAt(xz + sd * .22 * float(k) + tuft * .12).surf; under += (s < 4.5 || s > 5.5) ? .34 : 0.; }
+    col *= mix(vec3(1.), vec3(.5, .47, .5), max(under * .85, (1. - rim) * .55));
   } else if (c.surf > 5.5 && c.surf < 6.5) {
     // The bed: silt, stones, and light wandering over it.
     float cx = vnoise(xz * 2.6 + uTime * .25), cy = vnoise(xz * 2.6 - uTime * .2 + 9.); float light = smoothstep(.12, .0, abs(cx - cy));
@@ -73,6 +84,8 @@ const GROUND = /* glsl */`
     turf *= mix(vec3(1.), mix(vec3(.4, .48, .36), vec3(1.62, 1.55, 1.42), smoothstep(.18, .7, blade)), (green ? .42 : tee ? .55 : .8) * detail);
     // A finished hole has been fed and watered, and looks it.
     turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), bloom);
+    // Turf rolls over a little where it meets something else.
+    turf *= mix(1.22, 1., rim);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
   }

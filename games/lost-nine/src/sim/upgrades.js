@@ -1,5 +1,6 @@
 import { NODES, BASE } from '../data/tree.js';
 import { ALL_REPAIRS } from '../data/club.js';
+import { GRAFTS, GRAFT_AT } from '../data/grafts.js';
 
 export const byId = new Map(NODES.map((n) => [n.id, n]));
 
@@ -7,13 +8,14 @@ export const byId = new Map(NODES.map((n) => [n.id, n]));
 export const cost = (node, rank) => Math.round(node.cost * (node.growth ?? 1) ** rank);
 
 /** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one. */
-export function deriveStats(owned, built = {}, courses = 0) {
+export function deriveStats(owned, built = {}, courses = 0, grafts = {}) {
   const s = { ...BASE };
   for (const n of NODES) if (owned[n.id]) n.fx(s, owned[n.id]);
   for (const r of ALL_REPAIRS) if (built[r.id]) r.fx(s);
   s.kevins += s.kevins ? s.interns + s.factory : 0;
   s.goats += s.goats ? s.interns : 0;
   s.drones += s.drones ? s.interns : 0;
+  for (const limb in GRAFTS) GRAFTS[limb].find((g) => g.id === grafts[limb])?.fx(s);
   // Each course already restored makes the next one a little quicker.
   s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25;
   return s;
@@ -49,4 +51,14 @@ export function buy(game, id) {
   game.cash -= price; game.owned[id] = r + 1; game.refresh();
   game.events.push({ type: 'buy', id, rank: r + 1, price, big: !!node.big && !r });
   return true;
+}
+
+/** Levels owned on a limb. */
+export const limbLevels = (game, limb) => NODES.reduce((a, n) => a + (n.limb === limb ? game.owned[n.id] ?? 0 : 0), 0);
+export const graftOpen = (game, limb) => !!GRAFTS[limb] && limbLevels(game, limb) >= GRAFT_AT;
+
+/** Tie one of a limb's two cuttings on, in place of the other. @returns {boolean} */
+export function graft(game, limb, id) {
+  if (!graftOpen(game, limb) || game.grafts[limb] === id || !GRAFTS[limb].some((g) => g.id === id)) return false;
+  game.grafts[limb] = id; game.refresh(); game.events.push({ type: 'buy', id: `graft:${id}`, rank: 1, price: 0, big: true, graft: true }); return true;
 }

@@ -5,7 +5,7 @@ import './ui/style.css';
 import * as THREE from 'three';
 import { createGame, toolsOwned, leafModes } from './sim/game.js';
 import { JOBS, K } from './sim/hole.js';
-import { buy, byId } from './sim/upgrades.js';
+import { buy, byId, graft } from './sim/upgrades.js';
 import { KEY, loadFrom, saveTo } from './sim/save.js';
 import { createPutt, puttBonus } from './sim/putting.js';
 import { KEVIN_NAMES } from './sim/helpers.js';
@@ -42,7 +42,7 @@ view.load(game);
 
 const hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
 fade.className = 'fade'; cine.className = 'cine'; power.className = 'power'; power.innerHTML = '<i></i>'; power.hidden = true; ui.append(cine, power, fade); hud.show(false); hud.reset(game);
-const tree = createTree(ui, { game: () => game, shop: () => game.shopAt().d, sound: (k) => audio.ui(k), onClose: () => closeTree(), onBuy(id) { if (game.shopAt().d > 0 || !buy(game, id)) return false; if (byId.get(id).big) bought = id; drain(); save(); return true; } });
+const tree = createTree(ui, { game: () => game, shop: () => game.shopAt().d, sound: (k) => audio.ui(k), onClose: () => closeTree(), calm: () => settings.calm, onGraft(limb, id) { if (game.shopAt().d > 0 || !graft(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { if (game.shopAt().d > 0 || !buy(game, id)) return false; if (byId.get(id).big) bought = id; drain(); save(); return true; } });
 hud.onTree(() => openTree());
 
 function save() { saveIn = 15; const ok = saveTo(store, game); saved = saved || ok; if (!ok && !saveWarned) { saveWarned = true; hud.post('<b>Not saved</b>This browser is not letting the game save. You can play on, but progress will be lost when you close the page.', 'news', 9); } }

@@ -37,8 +37,8 @@ export function serialize(game) {
     const n = h.def.id, { grid: _g, leaves: _l, ...rest } = game.logOf(n), g = memo[n] = grid(h, rest, memo[n]);
     log[n] = { ...rest, jobsDone: Object.keys(h.jobs).filter((id) => h.jobs[id].done), ...(g.grid ? { grid: g.grid } : {}), ...(g.leaves ? { leaves: g.leaves } : {}) };
   }
-  const { cash, owned, built, sites, at, bag, totals, seen, ended, courses, player: p } = game;
-  return JSON.stringify({ v: VERSION, cash, owned, built, sites, at, bag, totals, seen, ended, courses, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
+  const { cash, owned, built, grafts, sites, at, bag, totals, seen, ended, courses, player: p } = game;
+  return JSON.stringify({ v: VERSION, cash, owned, built, grafts, sites, at, bag, totals, seen, ended, courses, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
 }
 
 export function restore(text) {

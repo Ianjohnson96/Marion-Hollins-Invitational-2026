@@ -4,7 +4,8 @@ import { DECK } from '../src/sim/tools.js';
 import { NODES } from '../src/data/tree.js';
 import { REPAIRS } from '../src/data/club.js';
 import { frontOf } from '../src/data/course.js';
-import { buy, cost, nodeState } from '../src/sim/upgrades.js';
+import { buy, cost, graft, nodeState } from '../src/sim/upgrades.js';
+import { GRAFTS } from '../src/data/grafts.js';
 import { turn } from '../src/sim/rng.js';
 
 const MOW = [K.WEED, K.TALL, K.MOSS];
@@ -82,7 +83,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
       const next = errand <= 0 ? shopping() : null;
       if (next) {
         const shop = g.shopAt();
-        if (shop.d <= 0) { for (let n = next, k = 0; n && k < 6; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
+        if (shop.d <= 0) { for (const limb in GRAFTS) if (!g.grafts[limb]) graft(g, limb, GRAFTS[limb][0].id); for (let n = next, k = 0; n && k < 6; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
           const worth = shop.d < 30 || errand < -45 || g.cash > 3 * cost(next, g.owned[next.id] ?? 0); if (worth) { g.step(dt, travel(shop.x, shop.z, dt, 5)[0]); return; } }
       }
       const fix = repair();

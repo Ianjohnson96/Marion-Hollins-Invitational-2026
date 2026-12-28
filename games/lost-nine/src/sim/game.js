@@ -20,7 +20,7 @@ export function createGame(data = null) {
   const [sx, sz] = data?.spot ?? course.start;
   const game = {
     world, course, holes: world.holes, courses,
-    cash: data?.cash ?? 0, owned: { root: 1, ...(data?.owned ?? {}) }, built: data?.built ?? {}, /** building work paid for: { id: seconds done } */ sites: data?.sites ?? {},
+    cash: data?.cash ?? 0, owned: { root: 1, ...(data?.owned ?? {}) }, built: data?.built ?? {}, /** the cutting chosen on each limb */ grafts: data?.grafts ?? {}, /** building work paid for: { id: seconds done } */ sites: data?.sites ?? {},
     stats: deriveStats({}), at: clamp(data?.at ?? course.lawn, 1, world.holes.length), done: 0,
     bag: { units: 0, value: 0, ...(data?.bag ?? {}) }, combo: { level: 0, idle: 9 },
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
@@ -36,7 +36,7 @@ export function createGame(data = null) {
     get leaves() { return this.hole.leaves; },
     logOf(n) { return (this.log[n] ??= { finished: false, finds: [], letters: 0 }); },
     get rec() { return this.logOf(this.at); },
-    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses); this.count(); },
+    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.grafts); this.count(); },
     count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; this.paths = this.course.legs.filter((d) => this.logOf(d.id).finished).length; },
     /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },

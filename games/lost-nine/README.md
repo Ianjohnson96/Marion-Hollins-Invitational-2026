@@ -13,7 +13,7 @@ npm run build     # finished game in dist/
 
 | Folder | What is in it |
 |---|---|
-| `src/data` | The course, upgrade tree, repairs, letters. Most changes to the game are here. |
+| `src/data` | The course, upgrade tree, grafts (one choice of two per limb), repairs, letters. Most changes to the game are here. |
 | `src/sim` | The rules. No drawing, no browser, so tests can run them. |
 | `src/render` | Everything you see in 3D |
 | `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, tree, menus, sound, controls |
