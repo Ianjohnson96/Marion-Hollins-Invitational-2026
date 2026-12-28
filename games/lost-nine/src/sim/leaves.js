@@ -17,7 +17,7 @@ export function createLeaves(hole, saved = null) {
     for (let t = 0; t < 200; t++) {
       x = hole.x0 + rng() * w; z = hole.z0 + rng() * h;
       if (!hole.inside(x, z) || hole.surfaceAt(x, z) === S.WATER) continue;
-      if (noise2(x * 0.17, z * 0.17, def.seed + 61) > 0.35 + rng() * 0.4) break;
+      if (noise2(x * 0.17, z * 0.17, def.seed + 61) > (max > 3000 ? 0.18 : 0.35) + rng() * 0.4) break;
     }
     if (!hole.inside(x, z)) { x = def.spine[1][0]; z = def.spine[1][1]; }
     L.x[i] = x; L.z[i] = z; L.y[i] = hole.y(x, z); L.spin[i] = rng() * 6.28; L.hue[i] = rng();
