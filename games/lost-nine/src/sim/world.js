@@ -115,8 +115,11 @@ export function createWorld(course, saved = {}) {
   // Things too big to walk through. Buildings are boxes; the rest are round.
   const round = [...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => SOLID[d.landmark]).map((d) => [d.mark[0], d.mark[1], SOLID[d.landmark]])];
   const boxes = B.filter((b) => !b.round), corners = cornersOf(boxes);
+  const bridges = holes.flatMap((h) => h.mends.filter((o) => o.type === 'bridge').map((o) => { const s = Math.sin(o.rot), c = Math.cos(o.rot), l = o.len / 2 + 0.7, a = land.y(o.x - s * l, o.z - c * l), b = land.y(o.x + s * l, o.z + c * l); return { o, s, c, l, /** height of the deck this far along from the middle */ h: (v) => { const t = (v / l + 1) / 2; return a + (b - a) * t + 0.06 + 2.2 * t * (1 - t); } }; }));
   return {
-    ...land, course, holes, round, boxes,
+    ...land, course, holes, round, boxes, bridges,
+    /** Height of a mended bridge under a point, or null. It climbs a little in the middle. */
+    deck(x, z) { for (const q of bridges) { if (!q.o.done) continue; const dx = x - q.o.x, dz = z - q.o.z, v = dx * q.s + dz * q.c; if (Math.abs(v) > q.l || Math.abs(dx * q.c - dz * q.s) > 0.95) continue; return q.h(v); } return null; },
     byId: (n) => holes[n - 1],
     /** The hole under a point, if any. */
     at: (x, z) => holes.find((h) => h.inside(x, z)) ?? null,

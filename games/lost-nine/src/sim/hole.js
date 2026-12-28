@@ -4,10 +4,10 @@ export const CELL = 0.25;
 const TAU = Math.PI * 2;
 
 /** What can be lying on a cell. */
-export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7 };
-export const STAGES = [0, 1, 2, 4, 2, 1, 3, 2];
+export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7, /** scorched ground that wants turf */ BARE: 8 };
+export const STAGES = [0, 1, 2, 4, 2, 1, 3, 2, 1];
 /** Bag space taken by one cell, for one stage cleared. */
-export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03];
+export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03, 0.05];
 /** Surfaces. */
 export const S = { OUT: 0, FAIRWAY: 1, GREEN: 2, TEE: 3, FRINGE: 4, BUNKER: 5, WATER: 6, PATH: 7 };
 
@@ -24,9 +24,13 @@ export const JOBS = {
   logs: { name: 'Fallen trees', types: ['log'], weight: 1 },
   junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
+  sprinklers: { name: 'Sprinklers', mends: ['sprinkler'], weight: 1 },
+  repairs: { name: 'Repairs', mends: ['bridge', 'fence', 'bench'], weight: 1 },
+  turf: { name: 'Bare patches', kinds: [K.BARE], weight: 1 },
+  flag: { name: 'Cup and flag', mends: ['cup'], weight: 0.6 },
 };
 /** How much of a job counts as finished. Chasing the last strays is no fun, and leaves have the most of them. */
-export const doneAt = (id) => (id === 'leaves' ? 0.86 : 0.95);
+export const doneAt = (id) => (id === 'leaves' ? 0.86 : JOBS[id].mends ? 0.999 : 0.95);
 
 export const OBJECTS = {
   log: { hp: 14, r: 1.2, pay: 9, solid: true, tool: 'cut' },
@@ -42,6 +46,12 @@ export const OBJECTS = {
   flamingo: { hp: 1, r: 0.3, pay: 5, solid: true, tool: 'hammer' },
   pothole: { hp: 2, r: 0.6, pay: 7, solid: false, tool: 'hammer' },
   mole: { hp: 2, r: 0.5, pay: 1.6, solid: false, tool: 'hammer' },
+};
+
+/** Things to put right by holding E: seconds of work, how near you must be, and what it pays. `wood` needs planks fetching first. */
+export const MENDS = {
+  sprinkler: { name: 'broken sprinkler', work: 2.2, r: 2, pay: 12 }, fence: { name: 'broken fence', work: 2.4, r: 2.1, pay: 14, wood: true }, bench: { name: 'broken bench', work: 2, r: 1.9, pay: 14, wood: true },
+  bridge: { name: 'broken bridge', work: 5, r: 2.6, pay: 45, wood: true }, cup: { name: 'cup and flag', work: 2.4, r: 2.2, pay: 20 },
 };
 
 export function segDist(px, pz, ax, az, bx, bz) {
@@ -131,7 +141,8 @@ function layoutOf(def) {
       const court = inYard(x, z); if (court || (def.paths && s !== S.WATER && onPath(x, z))) s = S.PATH;
       else if (s !== S.WATER) for (const b of def.bunkers ?? []) if (blobEdge(b, x, z, def.seed + 21) > 0) s = S.BUNKER;
       surface[c] = s;
-      if (s === S.WATER) kind[c] = K.ALGAE;
+      if (def.bare && (s === S.FAIRWAY || s === S.FRINGE) && def.bare.some((q) => blobEdge(q, x, z, def.seed + 71, 0.7) > 0)) kind[c] = K.BARE;
+      else if (s === S.WATER) kind[c] = K.ALGAE;
       else if (s === S.PATH) kind[c] = court ? K.MOSS : K.DIRT;
       else if (s === S.BUNKER) kind[c] = K.SAND;
       else {
@@ -149,7 +160,7 @@ function layoutOf(def) {
     if (!kind[c]) continue;
     if (kind[c] === K.WEED && tall[c] > cutoff) kind[c] = K.TALL;
     full[c] = STAGES[kind[c]]; const v = base[c];
-    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : kind[c] === K.MOSS ? 0.3 + v * 0.45 : 0.3;
+    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : kind[c] === K.MOSS ? 0.3 + v * 0.45 : kind[c] === K.BARE ? 0.03 : 0.3;
     // The resting mow pattern, used where the course finishes itself.
     dir[c] = (dir[c] + facing) & 255;
     blockTotal[(Math.floor(c / W) >> 3) * (W / 8) + ((c % W) >> 3)] += full[c];
@@ -183,8 +194,11 @@ export function createHole(def, saved = null) {
     for (let i = 0; i < def.moles; i++) { const [x, z] = moleSpot(rng); objects.push({ type: 'mole', x, z, rot: rng() * 6, hp: OBJECTS.mole.hp, r: OBJECTS.mole.r, v: rng() }); }
   }
 
+  /** Sprinklers, fences, benches, bridges, and the cup: t is seconds of work done. */
+  const mends = (def.mends ?? []).map(([type, x, z, rot, pile, len], i) => { const done = !!saved?.mends?.[i]; return { type, x, z, rot, pile, len, t: 0, done, burst: done }; });
+
   const hole = {
-    def, W, H, x0, z0, touched: !!saved, /** counts changes, so a save can skip what has not moved */ changes: 0, dirs: 0, y: /** @type {(x:number,z:number)=>number} */ (() => 0), leaves: /** @type {any} */ (null), surface, kind, stage, full, base, dir, time, objects, spareMoles, moleSpot,
+    mends, def, W, H, x0, z0, touched: !!saved, /** counts changes, so a save can skip what has not moved */ changes: 0, dirs: 0, y: /** @type {(x:number,z:number)=>number} */ (() => 0), leaves: /** @type {any} */ (null), surface, kind, stage, full, base, dir, time, objects, spareMoles, moleSpot,
     /** job name -> { total, left } counted in stages */
     jobs: /** @type {Record<string, {total:number,left:number,done:boolean}>} */ ({}),
     /** What changed since the picture was last updated, as cell bounds. */
@@ -265,7 +279,7 @@ export function createHole(def, saved = null) {
     recount() {
       this.jobs = {};
       this.blocks = new Uint16Array(this.bw * this.bh);
-      const by = new Float64Array(8), left = new Float64Array(8);
+      const by = new Float64Array(9), left = new Float64Array(9);
       for (let c = 0; c < n; c++) {
         if (!kind[c]) continue;
         by[kind[c]] += full[c]; left[kind[c]] += stage[c];
@@ -278,7 +292,8 @@ export function createHole(def, saved = null) {
         else if (J.types) {
           for (const o of objects) if (J.types.includes(o.type)) { total++; if (o.hp > 0) l++; }
           if (id === 'moles') { l += this.spareMoles; total += this.spareMoles; }
-        } else if (id === 'leaves') { total = def.leaves; l = def.leaves; }
+        } else if (J.mends) { for (const o of mends) if (J.mends.includes(o.type)) { total++; if (!o.done) l++; } }
+        else if (id === 'leaves') { total = def.leaves; l = def.leaves; }
         if (total > 0) this.jobs[id] = { total, left: l, done: false };
       }
     },

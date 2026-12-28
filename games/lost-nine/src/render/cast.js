@@ -13,6 +13,7 @@ export function createCast(view, scene, world) {
   const kevins = crowd(kevinBody(), 80), eyes = crowd(kevinEyes(), 80), hats = crowd(hardHat(), 80), cones = crowd(cone(), 20), balls = crowd([part(ball(0.055, 10, 8), '#fbfaf4')], 64); for (const c of [kevins, eyes, hats, cones, balls]) scene.add(c.mesh);
   const trailer = add(M.trailer()), gerald = add(M.goat({ coat: '#efe9da', patch: '#a87b50', hat: '#5b6a78' })), pal = add(gopher()), boss = add(gopher(true)), mate = add(gopher()); pal.visible = boss.visible = mate.visible = false; mate.userData.wear(1);
   const goats = [], drones = [], winds = [], geese = [], players = new Map(), sunk = add(cart('#7fb0c8')); sunk.visible = false;
+  const nigel = add(golfer(10)); nigel.visible = false;
   const wreck = [golfer(3), golfer(8)]; for (const g of wreck) { g.visible = false; scene.add(g); }
   const ducks = world.holes.filter((h) => h.def.pond).flatMap((h) => [0, 1, 2, 3].map((i) => { const d = add(bird('duck')); d.userData.h = h; d.userData.i = i; flap(d, 0, 0); return d; }));
   const birds = Array.from({ length: 11 }, (_, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.16, -0.5, 0, 0.05, 0, 0, 0.12, 0, 0, -0.16, 0, 0, 0.12, 0.5, 0, 0.05], 3)); const b = add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#39424c', side: THREE.DoubleSide }))); b.userData = { r: 14 + i * 5, s: 0.1 + (i % 4) * 0.03, h: 15 + (i * 7) % 12, p: i * 1.7 }; b.frustumCulled = false; return b; });
@@ -36,8 +37,8 @@ export function createCast(view, scene, world) {
       // The Kevins
       kevins.begin(); eyes.begin(); hats.begin();
       H.kevins.forEach((k, i) => {
-        if (!near(k, C, 150)) return; const size = (0.85 + s.kevinWidth * 0.5) * (k.big ? 3.6 : 1), h = y(k.x, k.z) + (k.busy || k.wild ? rand(0.004 * size) : 0) + (k.building ? Math.abs(Math.sin(t * 8 + i)) * 0.12 : 0), tip = k.building ? Math.sin(t * 8 + i) * 0.2 : k.wild ? 0.16 : 0;
-        kevins.add(k.x, h, k.z, k.yaw, size, k.wild ? '#ff5a3c' : KEVIN_COLS[i % 6], tip); if (s.eyes) eyes.add(k.x, h, k.z, k.yaw + Math.sin(t * 9 + i) * 0.03, size, null, tip); if (s.hats) hats.add(k.x, h, k.z, k.yaw, size, null, tip);
+        k.flop = Math.max(0, (k.flop ?? 0) - dt); if (!near(k, C, 150)) return; const size = (0.85 + s.kevinWidth * 0.5) * (k.big ? 3.6 : 1), h = y(k.x, k.z) + (k.busy || k.wild ? rand(0.004 * size) : 0) + (k.building ? Math.abs(Math.sin(t * 8 + i)) * 0.12 : 0), tip = k.building ? Math.sin(t * 8 + i) * 0.2 : k.wild ? 0.16 : 0;
+        kevins.add(k.x, h, k.z, k.yaw + k.flop * 14, size, k.wild ? '#ff5a3c' : KEVIN_COLS[i % 6], tip); if (s.eyes) eyes.add(k.x, h, k.z, k.yaw + Math.sin(t * 9 + i) * 0.03, size, null, tip); if (s.hats) hats.add(k.x, h, k.z, k.yaw, size, null, tip);
         if (k.wild) { P.add(k.x + Math.sin(k.yaw) * 0.5, h + 0.2, k.z + Math.cos(k.yaw) * 0.5, Math.sin(k.yaw) * 4 + rand(), 1, Math.cos(k.yaw) * 4 + rand(), { color: Math.random() < 0.5 ? '#ffb648' : '#8f9296', size: 0.3, kind: 1, life: 0.5, gravity: -0.5, grow: 1, alpha: 0.6 }); }
         if (k.cut && Math.random() < (k.big ? 0.9 : 0.3)) fx.burst(k.x, h + 0.2, k.z, k.big ? 4 : 1, ['#7ea33c', '#a9b654'], k.big ? 3 : 1.6, 0.06 * (k.big ? 2 : 1));
         if (k.building && Math.random() < dt * 4) fx.burst(k.x, h + 0.7, k.z, 2, ['#d9b482', '#e8dcbc'], 1.6);
@@ -49,6 +50,7 @@ export function createCast(view, scene, world) {
       H.drones.forEach((k, i) => { const o = drones[i], low = k.leaf >= 0 && Math.hypot(k.tx - k.x, k.tz - k.z) < 1.2, hy = Math.max(y(k.x, k.z), 0) + (low ? 0.9 : 2.3) + Math.sin(t * 2.2 + i) * 0.1; o.position.set(k.x, lerp(o.position.y || hy, hy, 1 - Math.exp(-5 * dt)), k.z); o.rotation.set(-0.16, k.yaw, Math.sin(t * 1.7 + i) * 0.06); for (const q of o.userData.props) q.rotation.y += dt * 42; o.userData.sack.scale.setScalar(0.35 + k.load / 14 * 0.75); o.visible = near(k, C, 110); });
       fit(winds, H.tornadoes.length, () => tornado());
       H.tornadoes.forEach((k, i) => { const o = winds[i]; o.position.set(k.x, y(k.x, k.z), k.z); o.rotation.y = turn(o.rotation.y, k.yaw, 0.1); o.userData.mat.uniforms.t.value = t + i * 3; if (near(k, C, 80) && Math.random() < dt * 40) { const a = t * 9 + i, r = 0.3 + Math.random(); P.add(k.x + Math.cos(a) * r, o.position.y + r * 2, k.z + Math.sin(a) * r, -Math.sin(a) * 5, 2, Math.cos(a) * 5, { color: ['#d8571f', '#e8952a', '#a9b654', '#d8ccb0'][i % 4], size: 0.13, life: 0.8, gravity: 0 }); } });
+      const n0 = H.menders[0]; nigel.visible = !!n0 && near(n0, C, 110); if (nigel.visible) { nigel.position.set(n0.x, y(n0.x, n0.z), n0.z); nigel.rotation.set(0, n0.yaw, 0); const on = n0.at && !n0.at.done; poseGolfer(nigel, { pace: on ? 0 : n0.pace, swing: on ? (t * 1.7) % 1 : 0 }, t); if (on && Math.random() < dt * 5) fx.burst(n0.at.x, nigel.position.y + 0.6, n0.at.z, 2, ['#d9b482', '#e8dcbc'], 1.6); }
       const g0 = H.gophers[0]; mate.visible = !!g0; if (g0) { mate.position.set(g0.x, y(g0.x, g0.z) + Math.abs(Math.sin(t * 10)) * (g0.pace ? 0.1 : 0.02), g0.z); mate.rotation.y = g0.yaw; mate.rotation.x = g0.chew > 0.3 ? 0.4 : 0; mate.userData.stars.visible = false; }
 
       // Golfers

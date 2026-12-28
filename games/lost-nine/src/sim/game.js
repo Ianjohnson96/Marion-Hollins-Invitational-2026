@@ -1,7 +1,8 @@
 import { BAYS, COURSES, frontOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
-import { greenOf, JOBS, OBJECTS, S, doneAt } from './hole.js';
+import { MENDS, greenOf, JOBS, OBJECTS, S, doneAt } from './hole.js';
+import { stepMends, swingPlanks } from './mends.js';
 import { createWorld, WOODS } from './world.js';
 import { stepLeaves } from './leaves.js';
 import { createHelpers, stepHelpers } from './helpers.js';
@@ -27,7 +28,7 @@ export function createGame(data = null) {
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
     seen: data?.seen ?? {}, ended: data?.ended ?? false,
-    time: 0, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), paths: 0,
+    time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), paths: 0,
     player: { x: sx, z: sz, vx: 0, vz: 0, yaw: data?.yaw ?? 0.95, tool: 1, leafMode: 0, mowYaw: data?.yaw ?? 0.95, load: 0, working: false, speed: 0, cart: 0 },
     /** Gerald and his cart. The bins on each hole are always there; Gerald is the one that comes to you. */
     trailer: { x: 0.6, z: 8.2, yaw: 0.4, path: /** @type {number[][]} */ ([]), moving: false },
@@ -49,7 +50,8 @@ export function createGame(data = null) {
     leafValue(h) { return h.def.leafPay * this.rate(h); },
     /** Holes a circle might touch. */
     near(x, z, r) { return this.holes.filter((h) => x > h.x0 - r && z > h.z0 - r && x < h.x0 + h.W / 4 + r && z < h.z0 + h.H / 4 + r); },
-    surfaceAt(x, z) { for (const h of this.holes) { const s = h.surfaceAt(x, z); if (s) return s; } return S.OUT; },
+    /** Underfoot. A mended bridge keeps your feet dry. */
+    surfaceAt(x, z) { if (this.world.deck(x, z) !== null) return S.PATH; for (const h of this.holes) { const s = h.surfaceAt(x, z); if (s) return s; } return S.OUT; },
 
     earnCash(v, why, x = 0, z = 0) {
       if (!(v > 0)) return;
@@ -154,7 +156,7 @@ export function createGame(data = null) {
         this.leafGone(h); this.totals.leaves++;
         this.earnCash(this.leafValue(h) * this.comboNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
-      this.siteTick(dt, input);
+      this.siteTick(dt, input); stepMends(this, dt, input); swingPlanks(this, dt, p.yaw);
       stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input);
       pickUp(this); this.lookAround(); this.act(input);
       if ((this.jobLook -= dt) <= 0) { this.jobLook = 0.2; this.checkJobs(); if ((this.bagTick = (this.bagTick ?? 0) + 1) % 5 === 0) this.watchBag(); }
@@ -177,6 +179,7 @@ export function createGame(data = null) {
         const j = this.site.job, going = this.sites[j.id] !== undefined;
         list.push(going ? { id: 'build', job: j, done: this.sites[j.id] / j.work } : { id: 'repair', job: j, building: this.site.id, ok: j.needs <= this.done && this.cash >= j.cost, locked: j.needs > this.done, do: () => this.startWork(this.site) });
       }
+      const m = this.mend; if (m) list.push(m.pile ? { id: 'planks', do: () => { this.arms = 1; this.events.push({ type: 'planks', x: p.x, z: p.z }); } } : m.turf ? { id: 'turf', done: m.h.progress('turf') } : { id: 'mend', what: m.o.type, need: m.need, done: m.o.t / MENDS[m.o.type].work });
       if (this.bag.units > 0 && this.bin.d < s.throwRange) list.push({ id: 'bin', do: () => this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand') });
       const limb = this.station(), shop = limb ? null : this.shopAt(); if (limb || (s.shopRange === 1 && shop.all && !shop.d && Math.hypot(shop.x - p.x, shop.z - p.z) < 3.4)) list.push({ id: 'shop', limb, do: () => this.events.push({ type: 'openshop', limb }) });
       if (this.rec.finished && !this.hole.def.grounds && !this.hole.def.path) { const [gx, gz, gr] = greenOf(this.hole.def); if (Math.hypot(gx - p.x, gz - p.z) < gr - 1) list.push({ id: 'putt', best: this.rec.putt, do: () => this.events.push({ type: 'putt' }) }); }
@@ -284,7 +287,7 @@ export function createGame(data = null) {
           const j = h.jobs[id]; if (j.done) continue;
           if (h.progress(id) < doneAt(id) - 1e-9) { all = false; continue; }
           j.done = true; let v = 0;
-          if (JOBS[id].kinds) v = h.finishJob(id) * this.rate(h);
+          if (JOBS[id].mends) { /* paid for as each was done */ } else if (JOBS[id].kinds) v = h.finishJob(id) * this.rate(h);
           else if (id === 'leaves') { const L = h.leaves; for (let i = 0; i < L.n; i++) if (L.state[i] !== 2) { L.drop(i); v += this.leafValue(h); } h.jobs.leaves.left = 0; }
           else for (const o of h.objects) if (o.hp > 0 && JOBS[id].types.includes(o.type)) { o.hp = 0; v += OBJECTS[o.type].pay * this.rate(h); this.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z }); }
           if (id === 'moles') h.spareMoles = 0;

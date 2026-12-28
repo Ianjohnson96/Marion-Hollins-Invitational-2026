@@ -4,7 +4,9 @@ import '@fontsource/special-elite/latin-400.css';
 import './ui/style.css';
 import * as THREE from 'three';
 import { createGame, toolsOwned, leafModes } from './sim/game.js';
-import { JOBS, K } from './sim/hole.js';
+import { greenOf, JOBS, K, MENDS } from './sim/hole.js';
+import { readyForFlag, undone } from './sim/mends.js';
+import { MENDED, SOAKED } from './data/mends.js';
 import { buy, byId, fitSpecial, wants } from './sim/upgrades.js';
 import { KEY, loadFrom, saveTo } from './sim/save.js';
 import { createPutt, puttBonus } from './sim/putting.js';
@@ -99,6 +101,7 @@ const LOUD = new Set(['letter', 'job', 'hole', 'find', 'staff', 'skill', 'pipe']
 function drain() {
   const p = game.player;
   for (const e of game.events.splice(0)) {
+    if (e.type === 'holedone' && mode === 'play' && !e.played && e.n !== game.course.lawn && Math.hypot(greenOf(game.holes[e.n - 1].def)[0] - p.x, greenOf(game.holes[e.n - 1].def)[1] - p.z) < 6) { opening = e; startPutt(); say('The first putt in forty years. No pressure.'); continue; }
     const far = e.x === undefined ? 0 : Math.hypot(e.x - p.x, e.z - p.z);
     try { audio.event(e, far); } catch (err) { console.error(err); } // A bad sound must not stop the mowing.
     view.react(e, game);
@@ -119,6 +122,8 @@ function drain() {
       case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'openshop': openShop(e.limb); break;
       case 'putt': startPutt(); break;
+      case 'burst': if (e.you) { if (!settings.calm) hud.soak(); hud.say(pick(SOAKED), 2.6, 'soaked'); } break;
+      case 'mended': if (e.by === 'mend' && MENDED[e.what]) hud.post(`<b>One ${e.what}, mended</b>${pick(MENDED[e.what])}`, 'news', 4); break;
       case 'bonked': hud.say('A golf ball has found you.', 2.5, 'bonked'); break;
     }
   }
@@ -140,8 +145,10 @@ function runShow(dt) {
 }
 
 // ---- Putting out
+/** A finished hole waits to be announced until its first putt is over. */
+let opening = /** @type {any} */ (null);
 const PUTT_LINES = ['', 'Hole in one putt. The Committee has checked the hole for magnets.', 'Two putts. Tidy.', 'Three putts. The gopher looked away, out of respect.', 'Four putts. It broke left, then right, then your heart.', 'Five putts. Gerald has started to graze.', 'Six putts. The Committee has called it "in".'];
-function startPutt() { mode = 'putt'; putt = createPutt(game.hole); const b = putt.ball, c = putt.cup; input.yaw = Math.atan2(-(c.x - b.x), -(c.z - b.z)); input.pitch = -0.3; input.live = true; input.clear(); input.capture(); putt.p = 0; putt.charge = false; putt.yaw = input.yaw; hud.show(false); view.ball.visible = true; cam.free = true; say(input.canLock ? 'Hold to swing back, let go to putt' : 'Aim with the arrow keys or a drag. Hold Space to swing back.'); }
+function startPutt() { mode = 'putt'; hud.action(''); putt = createPutt(game.hole); const b = putt.ball, c = putt.cup; input.yaw = Math.atan2(-(c.x - b.x), -(c.z - b.z)); input.pitch = -0.3; input.live = true; input.clear(); input.capture(); putt.p = 0; putt.charge = false; putt.yaw = input.yaw; hud.show(false); view.ball.visible = true; cam.free = true; say(input.canLock ? 'Hold to swing back, let go to putt' : 'Aim with the arrow keys or a drag. Hold Space to swing back.'); }
 function say(text) { cine.style.fontSize = '24px'; cine.style.bottom = text ? '17vh' : ''; cine.textContent = text; cine.classList.toggle('on', !!text); if (!text) cine.style.fontSize = ''; }
 function runPutt(dt) {
   const q = putt, b = q.ball, h = game.hole, using = input.using;
@@ -165,7 +172,7 @@ function endPutt(quit) {
   if (quit && putt.holed) return; // The ball is in. Let it be counted.
   const n = putt.holed ? putt.putts : 0, rec = game.rec, first = rec.putt === undefined; view.ball.visible = view.aimLine.visible = false; power.hidden = true; audio.roll(0); say(''); cine.style.bottom = ''; putt = null;
   if (n) { game.totals.putts += n; if (first) game.earnCash(90 * game.payOf(game.hole) * game.stats.income * puttBonus(n), 'putt', game.player.x, game.player.z); const best = first || n < rec.putt; rec.putt = Math.min(rec.putt ?? 9, n); hud.post(`<b>${n} putt${n > 1 ? 's' : ''}${best && !first ? ', a new best' : ''}</b>${PUTT_LINES[n]}`, 'news', 5); save(); }
-  api.play();
+  api.play(); if (opening) { game.events.push({ ...opening, played: true }); opening = null; drain(); }
 }
 
 // ---- Hints: one at a time, only until they are not needed
@@ -193,18 +200,20 @@ function prompts() {
   const E = '<kbd>E</kbd> ', H = 'Hold <kbd>E</kbd> ';
   if (a.id === 'build') hud.action(`${H}to work<small>${a.job.name}</small>`, a.done);
   else if (a.id === 'repair') hud.action(a.locked ? `${a.job.name}: finish ${a.job.needs} hole${a.job.needs > 1 ? 's' : ''} first` : `${a.ok ? E : ''}${a.job.name}, <b class="${a.ok ? '' : 'short'}">${money(a.job.cost)}</b><small>${a.job.gives}</small>`);
-  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
+  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'planks') hud.action(`${E}Pick up the planks`); else if (a.id === 'turf') hud.action(`${H}and walk to roll out turf`, a.done);
+  else if (a.id === 'mend') hud.action(a.need ? `This ${MENDS[a.what].name.slice(7)} needs planks<small>There is a stack nearby</small>` : a.what === 'cup' ? `${H}to cut the cup and plant the flag` : `${H}to mend the ${MENDS[a.what].name.slice(7)}`, a.need ? -1 : a.done);
+  else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }
 const v3 = new THREE.Vector3(), clampY = (b) => Math.min(b, 0.34);
 function toScreen(x, y, z) {
   v3.set(x, y, z).project(view.camera); const w = innerWidth, h = innerHeight; let a = v3.x, b = v3.y; const behind = v3.z > 1; if (behind) { a = -a; b = -1; }
   const off = behind || Math.abs(a) > 0.86 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.86, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) { a = Math.sign(a || 1) * 0.9; b = -0.12; } else if (Math.abs(a) > 0.8) b = clampY(b); } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
 }
-let messT = 0, mess = null, offers = {};
+let mendT = 0, toMend = /** @type {any} */ (null), messT = 0, mess = null, offers = {};
 function markers(dt, shop, ready) {
   const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3, q = game.shows.now;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
-  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? STALLS[shop.limb].name : 'Locker'}, ${Math.round(shop.d)} m`);
+  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? (shop.d > 24 ? "The yard" : STALLS[shop.limb].name) : "Locker"}, ${Math.round(shop.d)} m`);
   const ev = q && (q.kind === 'dunk' || q.kind === 'runaway' || q.boss) ? q : null, ed = ev ? Math.hypot(ev.x - p.x, ev.z - p.z) : 0; hud.mark('event', ev && ed > 4 && ed < 140 ? toScreen(ev.x, y(ev.x, ev.z) + 2.4, ev.z) : null, ev ? { dunk: 'Golfers in the pond', runaway: 'Kevin', gopher: 'The gopher' }[ev.kind] : '');
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);
@@ -214,11 +223,20 @@ function markers(dt, shop, ready) {
     }
   }
   hud.mark('mess', mess && !want && Math.hypot(mess[0] - p.x, mess[1] - p.z) > 2.2 ? toScreen(mess[0], Math.max(0, y(...mess)) + 0.35, mess[1]) : null);
+  if ((mendT -= dt) < 0) { // Point at the next broken thing: the planks you are carrying have somewhere to be, and the cup is always worth finding
+    mendT = 0.3; toMend = null; const h = game.hole, flag = readyForFlag(h) && !h.jobs.flag.done, open = !h.def.path && !h.def.grounds && !game.rec.finished; if (open) {
+      const others = Object.keys(h.jobs).some((id) => JOB_TOOL[id] === p.tool && !h.jobs[id].done), all = undone(h).filter((o) => !game.arms || MENDS[o.type].wood).map((o) => { const f = MENDS[o.type].wood && !game.arms && !game.stats.belt && o.pile; return { x: f ? o.pile[0] : o.x, z: f ? o.pile[1] : o.z, text: f ? 'Planks' : { cup: 'Cut the cup', bridge: 'Bridge', fence: 'Fence', bench: 'Bench', sprinkler: 'Sprinkler' }[o.type] }; });
+      if (h.jobs.turf && !h.jobs.turf.done) { const b = h.nearestWork([K.BARE], p.x, p.z); if (b) all.push({ x: b[0], z: b[1], text: 'Bare patch' }); }
+      for (const q of all) q.d = Math.hypot(q.x - p.x, q.z - p.z); all.sort((a, b) => a.d - b.d); const q = all[0]; if (q && q.d > 2.4 && (flag || game.arms || !others || q.d < 14)) toMend = q;
+    }
+  }
+  hud.mark('mend', toMend && !want ? toScreen(toMend.x, y(toMend.x, toMend.z) + 1.5, toMend.z) : null, toMend ? `${toMend.text}, ${Math.round(Math.hypot(toMend.x - p.x, toMend.z - p.z))} m` : '');
   // What people are saying
   const says = [], over = (o, h, text, cls, range) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > range || says.length > 3) return; const s = toScreen(o.x, y(o.x, o.z) + h, o.z); if (!s.off) says.push({ ...s, text, cls }); };
   for (const g of game.guests.list) if (g.sayFor > 0 && g.say) over(g, g.flop > 0 ? 0.9 : 2.05, g.say, '', 26);
   for (const c of game.hire.list) if (c.sayFor > 0 && c.say) over(c, 2.2, c.say, '', 24);
   const gb = game.grubb; if (gb.sayFor > 0 && gb.say) over(gb, 2.15, gb.say, 'wide', 13);
+  for (const n of game.helpers.menders) over(n, 2, 'Nigel', 'name', 7);
   game.helpers.kevins.forEach((k, i) => { if (!k.wild) over(k, k.big ? 3 : 0.9, KEVIN_NAMES[i % KEVIN_NAMES.length], 'name', k.big ? 9 : 3.2); }); hud.speech(says);
 }
 

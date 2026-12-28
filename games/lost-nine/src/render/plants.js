@@ -35,6 +35,7 @@ const GRASS_VERTEX = /* glsl */`
   float h = 0., cut = 0.;
   if (c.surf < .5 && lie.y > 0.) { if (seed > .3) { belt = 1.; h = (.1 + .3 * smoothstep(.35, .8, vnoise(base.xz * .32 + 5.))) * (.7 + .6 * seed) * smoothstep(0., .8, lie.y); } }
   else if (c.surf < .5) { float k = -lie.y; if (k > .0 && k < 4.6 && seed > k * .19) { belt = 1.; h = (.35 + vnoise(base.xz * .5) * .75) * (.7 + .6 * seed); } }
+  else if (c.kind > 7.5) cut = c.h < .01 ? 1. : 0.;
   else if (c.kind > 6.5) { if (seed > .22) h = c.h * (.6 + .6 * seed); }
   else if (c.kind > .5 && c.kind < 2.5) { h = c.h * (.72 + .5 * seed); if (c.h < .02) cut = 1.; }
   else if (c.kind > 2.5 && c.kind < 3.5) cut = c.h < .02 ? 1. : 0.;

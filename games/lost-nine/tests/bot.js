@@ -7,6 +7,7 @@ import { frontOf } from '../src/data/course.js';
 import { buy, cost, fitSpecial, nodeState } from '../src/sim/upgrades.js';
 import { SPECIALS } from '../src/data/specials.js';
 import { turn } from '../src/sim/rng.js';
+import { reachOf, readyForFlag, undone } from '../src/sim/mends.js';
 
 const MOW = [K.WEED, K.TALL, K.MOSS];
 const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7, growth: 1, holes: 7 };
@@ -52,13 +53,13 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
     if (!h.def.path) return h.def.trailer; const p = game.player, o = h.objects.filter((q) => q.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     return h.nearestWork([K.MOSS], p.x, p.z) ?? (o ? [o.x, o.z] : h.def.trailer);
   };
-  const can = (h, id) => { const s = game.stats, t = toolsOwned(game); if (h.jobs[id].done) return false; return id === 'weeds' ? h.def.tough <= s.grade : id === 'leaves' ? true : t.includes(HAND[id]); };
+  const can = (h, id) => { const s = game.stats, t = toolsOwned(game); if (h.jobs[id].done) return false; if (id === 'flag') return readyForFlag(h); if (JOBS[id].mends || id === 'turf') return true; return id === 'weeds' ? h.def.tough <= s.grade : id === 'leaves' ? true : t.includes(HAND[id]); };
   const todo = (h) => (game.logOf(h.def.id).finished ? [] : Object.keys(h.jobs).filter((id) => can(h, id)));
   function pick(h) {
     const list = todo(h); if (!list.length) return null;
     if (list.includes('weeds') && !(list.includes('leaves') && h.progress('leaves') + 0.15 < h.progress('weeds'))) return 'weeds';
     if (list.includes('growth')) return 'growth'; if (list.includes('leaves')) return 'leaves';
-    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes'].find((id) => list.includes(id)) ?? null;
+    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes', 'turf', 'sprinklers', 'repairs', 'flag'].find((id) => list.includes(id)) ?? null;
   }
   const choose = () => {
     if (buys.length < 6) return LAWN; // The first few upgrades are earned on the lawn, beside the yard
@@ -126,6 +127,14 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
         const L = h.leaves; let b = -1, bd = 1e9;
         for (let i = 0; i < L.n; i++) if (L.state[i] === 0 || (L.state[i] === 1 && leafModes(s)[p.leafMode] !== 'blower')) { const d = (L.x[i] - p.x) ** 2 + (L.z[i] - p.z) ** 2; if (d < bd) { bd = d; b = i; } }
         if (b < 0) hold = 0; else { const m = go(L.x[b], L.z[b], dt, 0.3); if (s.vac) p.leafMode = 1; stuck += dt; input = { ...input, tool: 2, x: stuck % 9 > 8 ? 1 : 0, z: m.z, yaw, using: m.d < 5 }; }
+      } else if (job === 'turf') {
+        const q = h.nearestWork([K.BARE], p.x, p.z); if (!q) hold = 0; else { const m = go(q[0], q[1], dt, 0.6); input = { ...input, z: m.d < 1.6 ? 0.5 : m.z, yaw, holding: m.d < 3 }; }
+      } else if (JOBS[job].mends) {
+        const o = undone(h).filter((q) => JOBS[job].mends.includes(q.type)).sort((a, b) => reachOf(a, p.x, p.z) - reachOf(b, p.x, p.z))[0];
+        if (!o) hold = 0; else if (g.mend?.o && !g.mend.pile && !g.mend.need) input = { ...input, yaw, holding: true }; else {
+          const fetch = o.pile && !g.arms && !s.belt, end = o.type === 'bridge' ? [1, -1].map((k) => [o.x + Math.sin(o.rot) * k * (o.len / 2 + 0.8), o.z + Math.cos(o.rot) * k * (o.len / 2 + 0.8)]).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0] : [o.x, o.z], q = fetch ? o.pile : end, m = go(q[0], q[1], dt, 0.8);
+          stuck += dt; input = { ...input, z: m.z, x: stuck % 9 > 8 ? 1 : 0, yaw, interact: g.action?.id === 'planks' };
+        }
       } else if (JOBS[job].kinds) reach(JOBS[job].kinds, HAND[job], { brambles: 1.1, sand: 0.6, pond: 1.5, paths: 1.6 }[job]);
       else {
         let b = null, bd = 1e9; for (const o of h.objects) if (o.hp > 0 && JOBS[job].types.includes(o.type)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; b = o; } }

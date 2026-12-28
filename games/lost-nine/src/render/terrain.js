@@ -90,11 +90,16 @@ const GROUND = /* glsl */`
     turf *= 1. + stripe; turf = mix(turf, turf * vec3(1.05, 1.02, .86), along * .6); turf *= .88 + .2 * vnoise(xz * .23) + .06 * n1;
     turf *= mix(vec3(1.), mix(vec3(.4, .48, .36), vec3(1.62, 1.55, 1.42), smoothstep(.18, .7, blade)), (green ? .42 : tee ? .55 : .8) * detail);
     // A finished hole has been fed and watered, and looks it.
-    turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), bloom);
+    turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), max(bloom, uLush[int(c.own)]));
     // Turf rolls over a little where it meets something else.
     turf *= mix(1.22, 1., rim);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
+    if (c.kind > 7.5) {
+      // Scorched to the soil, or fresh from the roll with the joins still showing.
+      if (c.h > .01) { float crack = smoothstep(.05, .0, abs(vnoise(xz * 2.3 + 11.) - .5)); col = mix(${glc('#7d6242')}, ${glc('#a88a5c')}, n2 * .6 + n3 * .4) * (.72 + .5 * blade); col = mix(col, ${glc('#4a3826')}, crack * .75); col = mix(col, ${glc('#b7a562')}, step(.7, b1) * .5); }
+      else { float perp = dot(xz, vec2(mow.y, -mow.x)), run = dot(xz, mow); vec2 f = abs(fract(vec2(perp / 1.1, run / 2.3 + floor(perp / 1.1) * .5)) - .5); float seam = max(smoothstep(.45, .5, f.x), smoothstep(.478, .5, f.y)); col = turf * mix(vec3(.84, 1.13, .78), vec3(.94, 1.08, .9), bloom) * (.94 + .12 * step(.5, fract(perp / 2.2))); col *= 1. - seam * .5 * (1. - bloom * .7); }
+    }
   }
   col *= mix(vec3(1.), vec3(.4, .47, .5), shade * .8);
   // Mud at the water's edge.

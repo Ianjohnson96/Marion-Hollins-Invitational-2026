@@ -1,5 +1,6 @@
 import { K } from './hole.js';
 import { MOW, damage } from './tools.js';
+import { layTurf, mendOn, reachOf, undone } from './mends.js';
 import { makeRng, turn } from './rng.js';
 
 const GRAZE = [K.TALL, K.BRAMBLE, K.WEED, K.MOSS];
@@ -9,7 +10,7 @@ const LESSONS = [[...MOW], [K.SAND], [K.ALGAE], [K.DIRT]];
 export const KEVIN_NAMES = ['Kevin', 'Also Kevin', 'New Kevin', 'Kevin (Regional)', 'Kevin, Intern', 'Kevin, Acting', 'Kevin B', 'Not Kevin (Kevin)', 'Kevin 2', 'Kevin, Night Shift'];
 export const GOAT_NAMES = ['Susan', 'Brian', 'The Other Brian', 'Goat, Intern', 'Goat, Temp'];
 
-export const createHelpers = () => ({ kevins: [], goats: [], drones: [], tornadoes: [], gophers: [], rng: makeRng(9), look: 0 });
+export const createHelpers = () => ({ kevins: [], goats: [], drones: [], tornadoes: [], gophers: [], /** Nigel, Grubb's nephew */ menders: [], rng: makeRng(9), look: 0 });
 
 function fit(list, count, make) {
   while (list.length > count) list.pop();
@@ -30,7 +31,7 @@ function drive(a, speed, dt) {
 export function stepHelpers(game, dt) {
   const { helpers: H, stats: s, player: p } = game;
   const home = (i) => ({ x: p.x + 2.2 + (i % 5) * 0.8, z: p.z + 2 + Math.floor(i / 5) * 0.8, yaw: 0, tx: p.x, tz: p.z, wait: i * 0.13, busy: false, hole: game.hole, world: game.world, i, big: false });
-  fit(H.kevins, s.kevins + s.bigKevin, home); fit(H.goats, s.goats, home); fit(H.gophers, s.gopher ? 1 : 0, home);
+  fit(H.kevins, s.kevins + s.bigKevin, home); fit(H.goats, s.goats, home); fit(H.gophers, s.gopher ? 1 : 0, home); fit(H.menders, s.nephew ? 1 : 0, home);
   fit(H.drones, s.drones, (i) => ({ ...home(i), y: 2.4, load: 0, value: 0, leaf: -1 })); fit(H.tornadoes, s.tornado, home);
   H.kevins.forEach((k, i) => { k.big = i < s.bigKevin; });
 
@@ -90,6 +91,13 @@ export function stepHelpers(game, dt) {
     if (!g.goal) continue;
     g.tx = g.goal.x; g.tz = g.goal.z;
     if (Math.hypot(g.tx - g.x, g.tz - g.z) > g.goal.r + 0.4) drive(g, 4.5 * s.staff, dt); else if (g.chew <= 0) { g.chew = 0.6 / s.staff; damage(game, g.goal, 2, 'staff'); }
+  }
+  for (const n of H.menders) {
+    const fix = (h) => undone(h).filter((o) => o.type !== 'cup'), has = (h) => fix(h).length > 0 || (h.jobs.turf?.left > 0 && !h.jobs.turf.done), v = s.nephew > 1 ? 2 : 1; n.at = null;
+    if (!post(n, has)) { if (n.idle) lounge(game, n, dt); continue; }
+    const o = fix(n.hole).sort((a, b) => reachOf(a, n.x, n.z) - reachOf(b, n.x, n.z))[0];
+    if (o) { const side = o.type === 'bridge' ? o.len / 2 + 0.6 : 0.8; n.tx = o.x - Math.sin(o.rot) * side; n.tz = o.z - Math.cos(o.rot) * side; if (drive(n, 3 * s.staff, dt) < 0.5) { n.at = o; n.yaw = Math.atan2(-(o.x - n.x), -(o.z - n.z)); mendOn(game, n.hole, o, dt * 0.45 * v, 'staff'); } continue; }
+    need(n, [K.BARE], H.menders); if (!n.busy) continue; drive(n, 1.5 * v * s.staff, dt); layTurf(game, n.x, n.z, n.yaw, 1.1, 'staff');
   }
   for (const t of H.tornadoes) {
     if (!post(t, (h) => h.jobs.leaves?.left > 0)) { if (t.idle) lounge(game, t, dt); continue; }

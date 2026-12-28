@@ -22,12 +22,12 @@ export function unpack(t) {
 function grid(h, rec, old) {
   const left = h.jobs.leaves?.left ?? 0;
   if (rec.finished) { const key = `f${h.dirs}`; return old?.key === key ? old : { key, grid: { dir: pack(h.dir.map((v) => v & 0xe0)) } }; }
-  const hurt = h.objects.reduce((a, o) => a + Math.max(0, o.hp), 0), key = `${h.changes}/${left}/${hurt}`;
+  const hurt = h.objects.reduce((a, o) => a + Math.max(0, o.hp), 0) + h.mends.filter((o) => o.done).length / 100, key = `${h.changes}/${left}/${hurt}`;
   if (old?.key === key) return old;
   if (!h.touched && left === (h.jobs.leaves?.total ?? 0) && h.objects.every((o) => !o.shake && o.hp > 0)) return { key };
   const L = h.leaves, leaves = [], base = (h.def.objects?.length ?? 0) + (h.def.moles ?? 0);
   for (let i = 0; i < L.n; i++) if (L.state[i] !== 2) leaves.push(Math.round(L.x[i] * 10) / 10, Math.round(L.z[i] * 10) / 10);
-  return { key, leaves, grid: { stage: pack(h.stage), dir: pack(h.dir.map((v, c) => (h.stage[c] === h.full[c] ? 0 : v & 0xe0))), hp: h.objects.map((o) => o.hp), moles: h.objects.slice(base).map((o) => [o.x, o.z]) } };
+  return { key, leaves, grid: { stage: pack(h.stage), dir: pack(h.dir.map((v, c) => (h.stage[c] === h.full[c] ? 0 : v & 0xe0))), hp: h.objects.map((o) => o.hp), moles: h.objects.slice(base).map((o) => [o.x, o.z]), mends: h.mends.map((o) => (o.done ? 1 : 0)) } };
 }
 
 const packed = new WeakMap();
@@ -51,7 +51,7 @@ export function restore(text) {
     const r = d.log[n]; if (!r.grid) continue;
     const dir = unpack(r.grid.dir);
     if (r.grid.stage) r.grid = { ...r.grid, stage: unpack(r.grid.stage), dir };
-    else { r.grid = { stage: new Uint8Array(dir.length), dir, hp: new Array(400).fill(0) }; r.leaves = []; }
+    else { r.grid = { stage: new Uint8Array(dir.length), dir, hp: new Array(400).fill(0), mends: new Array(40).fill(1) }; r.leaves = []; }
   }
   return d;
 }

@@ -109,6 +109,13 @@ export function createAudio() {
         case 'mole': tone('square', 700, 0.05, 0.07, { to: 1300 }); tone('square', 1000, 0.05, 0.08, { t: t + 0.09, to: 1700 }); hiss(500, 0.8, 0.13, 0.14); break;
         case 'gopher': tone('square', 1100, 0.025, 0.05, { to: 1600 }); tone('square', 1200, 0.025, 0.06, { t: t + 0.08, to: 1800 }); break;
         case 'patch': if (t - (this.patchAt ?? 0) > 0.09) { this.patchAt = t; this.run = t - (this.patchLast ?? 0) < 1.4 ? Math.min(11, (this.run ?? 0) + 1) : 0; this.patchLast = t; pluck(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][this.run] / 12), 0.05, t, fx, 0.22); } break;
+        case 'burst': hiss(2200, 0.5, 0.6, 1.5, { to: 900, a: 0.02 }); hiss(600, 0.7, 0.4, 0.9, { to: 200 }); tone('sine', 700, 0.25, 0.3, { to: 1500, a: 0.02 }); break;
+        case 'wrench': tone('triangle', 1250 + R() * 200, 0.12, 0.05, { to: 900 }); tone('triangle', 1700, 0.08, 0.04, { t: t + 0.08, to: 1300 }); hiss(2600, 1.4, 0.12, 0.05); break;
+        case 'twist': hiss(420, 0.9, 0.26, 0.24, { to: 230, a: 0.05 }); break;
+        case 'planks': for (let i = 0; i < 4; i++) { tone('triangle', 420 + R() * 160, 0.18, 0.06, { t: t + i * 0.06, to: 240 }); hiss(1100, 1.4, 0.16, 0.04, { t: t + i * 0.06 }); } break;
+        case 'turf': if (R() < 0.35) hiss(650 + R() * 250, 0.8, 0.14, 0.11, { to: 380, a: 0.03 }); break;
+        case 'thwack': tone('triangle', 520, 0.45 * soft, 0.12, { to: 180 }); tone('sine', 880, 0.18 * soft, 0.4, { t: t + 0.05, to: 700 }); hiss(1300, 1, 0.3 * soft, 0.06, { to: 500 }); break;
+        case 'mended': [587, 784, 988].forEach((f, i) => pluck(f, 0.16 * soft, t + i * 0.07, fx, 0.6)); break;
         case 'knock': tone('triangle', 520 + R() * 160, 0.22, 0.05, { to: 260 }); hiss(1700 + R() * 600, 1.4, 0.26, 0.04, { to: 700 }); if (R() < 0.12) for (let i = 0; i < 4; i++) hiss(900 + i * 120, 3, 0.12, 0.05, { t: t + 0.12 + i * 0.05 }); break;
         case 'scaffold': for (let i = 0; i < 9; i++) { tone('triangle', 700 + R() * 900, 0.1, 0.16, { t: t + i * 0.07 }); hiss(1200, 2, 0.14, 0.04, { t: t + i * 0.07 }); } break;
         case 'built': [[0, 392], [0.14, 523], [0.28, 659], [0.5, 784], [0.64, 1047]].forEach(([d, f]) => { pluck(f, 0.22, t + d, fx, 1); pluck(f / 2, 0.12, t + d, fx, 1.2); }); hiss(500, 0.7, 0.3, 0.5, { to: 200, a: 0.05 }); break;
