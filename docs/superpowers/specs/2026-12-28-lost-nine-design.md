@@ -7,7 +7,10 @@ Working title. A first-person 3D incremental game about restoring an abandoned g
 The person asked for a playable PC incremental game with solid graphics and structure, in the family of
 the potato peeling, leaf clearing, hole digging, ball pit and can crusher games. They stressed
 **upgrades that make the process easier**, asked for a golf theme, and chose "Lost Course" from a list. They then chose
-**3D in the browser for now**.
+**3D in the browser for now**, and
+asked for: an **extensive upgrade tree that is a big part of the game**, all of it eventually buyable; creativity in
+every area; good graphics, sound, movement and controls; and semi-funny ideas and visuals around what is still a
+chore game. They will play on an **HP laptop**.
 
 What those games share, and what this one must deliver: one tactile action, a mess that visibly
 disappears, and upgrades that turn hard work into effortless chaos.
@@ -51,7 +54,7 @@ play, full-swing golf. The save format and hole data must allow holes 4 to 9 to 
 1. Clear mess with the tool in hand. Clippings, leaves and debris fly into your bag.
 2. When the bag is full, the tool stops and a marker points to the compost trailer.
 3. Empty the bag at the trailer. Cash counts up.
-4. Spend it at any time in the upgrade shop (Tab), which pauses the game.
+4. Spend it at any time in the upgrade tree (Tab), which pauses the game.
 5. When every job on the hole reaches 95%, the rest finishes itself in a sweep of colour, and a camera
    flyover shows before and after.
 6. The gate to the next hole opens. Putting out on the restored green for a bonus is optional.
@@ -100,49 +103,42 @@ One tool in hand at a time, by number keys or mouse wheel.
 
 Fallen trees on hole 3 take many lopper hits, or a few seconds of chainsaw.
 
-## Upgrades: 24
+## The upgrade tree
 
-Cost of a level = base x growth^level. 65 levels in all, about 97,000 to buy everything. An average player should
-own about 80% of them at the ending, and the rest soon after by letting holes grow back. Numbers are starting
-points for the balance test to tune.
+About 60 upgrades, many with several levels, on a **literal tree**: a bare old oak at Fernhollow. The trunk is your
+rusty mower and six limbs grow from it. Buying an upgrade makes leaves and blossom sprout there, so the tree is
+restored along with the course. Everything can be bought in the end; you only choose the order.
 
-| Group | Upgrade | Levels | Base | Growth | Effect |
-|---|---|---|---|---|---|
-| Mowing | Sharper blade | 3 | 20 | 2.6 | Tall weeds in 1 pass, then no slowdown in them |
-|  | Wider deck | 5 | 35 | 2.4 | Cut width 1.2 m to 3.2 m |
-|  | Power mower | 1 | 250 | - | Full walking speed while cutting |
-|  | Ride-on mower | 1 | 2,500 | - | Drive it: twice as fast, wider. From hole 2 |
-|  | Tuned engine | 3 | 400 | 2.5 | Mower speed. Needs power mower |
-| Leaves | Bigger rake | 3 | 25 | 2.4 | Rake width |
-|  | Leaf blower | 1 | 400 | - | Unlocks the blower |
-|  | Blower power | 3 | 300 | 2.5 | Longer, wider cone. Needs blower |
-|  | Leaf vacuum | 1 | 6,000 | - | Unlocks the vacuum. From hole 3 |
-| Clearing | Keener edge | 3 | 200 | 2.5 | Fewer hits on brambles and trees. From hole 2 |
-|  | Chainsaw | 1 | 3,500 | - | Unlocks the chainsaw. From hole 2 |
-|  | Wider sand rake | 3 | 200 | 2.4 | Sand rake width. From hole 2 |
-|  | Bigger net | 3 | 800 | 2.4 | Scoop size. From hole 3 |
-| Hauling | Bigger bag | 5 | 15 | 2.4 | Capacity x1.7 a level |
-|  | Better compost | 4 | 60 | 2.8 | +30% price a level |
-|  | Tow-along cart | 1 | 3,000 | - | Trailer follows you. From hole 2 |
-|  | Good boots | 3 | 40 | 2.4 | Walking speed |
-| Helpers | Robot mower | 4 | 600 | 2.4 | +1 robot a level |
-|  | Robot tuning | 3 | 800 | 2.5 | Robot speed and width. Needs a robot |
-|  | Goats | 3 | 1,200 | 2.6 | +1 goat; eats brambles, then weeds. From hole 2 |
-|  | Leaf drones | 3 | 1,500 | 2.6 | +1 drone; collects leaves and algae. From hole 2 |
-| Course | Green fees | 3 | 500 | 2.6 | Income from finished holes. From hole 2 |
-|  | Hot streak | 3 | 150 | 2.8 | Higher combo ceiling |
-|  | Lucky eye | 2 | 300 | 3.0 | Finds glint from further; bigger bonus |
+| Limb | Makes easier | Main line |
+|---|---|---|
+| Mowing | Cutting | rusty mower, engine, ride-on, combine harvester |
+| Leaves | Leaves | rake, blower, vacuum, decommissioned jet engine |
+| Clearing | Brambles, sand, pond | loppers, chainsaw, dynamite ("permit pending") |
+| Hauling | Emptying the bag | bigger bag, Gerald the goat brings the trailer, Gerald follows, compost cannon |
+| Staff | Doing it yourself | robot mowers all named Kevin, goats, leaf drones, union rep |
+| Clubhouse | Earning | hot streak, lucky finds, green fees, a suspicious trophy |
 
-An upgrade stays locked until there is something for it to improve.
+You see what you own and what you could buy next. Further buds stay closed, so there is always something to
+uncover. An upgrade that needs a later hole says which one. Hole 1 alone offers at least 30 upgrades.
 
-The shop shows the current and next effect in plain words ("Cut width: 1.2 m to 1.6 m"), and marks what
-is affordable. Items locked to a later hole show which hole opens them.
+The panel shows the current and next effect in plain words ("Cut width: 1.2 m to 1.6 m") and one dry line.
+The full list lives in `games/lost-nine/src/data/tree.js`, the single source for names, costs and effects.
 
-**Pacing targets**, for an average player: first purchase within 60 seconds; then about one a
+**Pacing targets**, for an average player: first purchase within 60 seconds; then one or two a
 minute, and never more than 2.5 minutes apart; hole 1 in 10 to 14 minutes, hole 2 in 15 to 20, hole 3 in 18 to 25.
 
 A player who buys nothing must still finish each hole: at most 30, 75 and 75 minutes. These are limits for the
 test, not an expected way to play.
+
+## Humor
+
+Semi-funny and dry. The chore is played straight and is always satisfying; the world around it is slightly off.
+
+- The **Greens Committee**, which has not visited since 1987, sends typed letters at milestones with a cheque and
+  a complaint: "We noticed a leaf."
+- **Gerald** the goat is employed in Haulage. **Kevin** is a robot mower. So are the other Kevins.
+- A gopher pops up to watch you work and is never explained.
+- Signs, upgrade notes and finds carry the rest. No slapstick, no wacky voices, nothing that interrupts mowing.
 
 ## Look
 
@@ -152,7 +148,7 @@ are no outside assets or licences. Clearing throws clippings, dust and petals. A
 colours warm and birds and butterflies return.
 
 The interface is small and quiet: job progress, bag, cash, combo and tool slots. Styled after an old
-scorecard. Nothing covers the middle of the screen during play.
+scorecard, readable at 1366 x 768. Nothing covers the middle of the screen during play.
 
 ## Sound
 
@@ -162,7 +158,9 @@ birdsong that grows as the hole recovers. Light music that can be turned off sep
 ## Controls and comfort
 
 WASD move, mouse look, Shift sprint, left button use tool, 1 to 5 or wheel change tool, E interact,
-Tab shop, M map, Esc pause. Settings: mouse sensitivity, field of view, invert look, reduced camera
+Tab upgrade tree, T whistle for the trailer, Esc pause.
+For trackpads: F keeps the tool running without holding a button, and the arrow keys turn the view.
+Movement has weight but answers at once; pushing a mower into tall weeds slows you, and upgrades remove that. Settings: mouse sensitivity, field of view, invert look, reduced camera
 motion, separate volumes, and Low / Medium / High graphics.
 
 The first minute teaches by short prompts that vanish once the action is done.
@@ -207,7 +205,7 @@ capture is refused, dragging looks around instead.
 - A real browser run: start, clear, empty, buy, complete a hole, putt, reload and continue, with no errors.
 - Screenshots of every hole before, midway and after are looked at and improved until they hold up.
 - The website still builds, with no changes to its files.
-- **Frame rate:** target 60 a second at 1080p on a mid-range PC. This build machine has no graphics card, so
+- **Frame rate:** target a smooth 60 a second on a laptop with built-in graphics. This build machine has no graphics card, so
   only the drawing workload can be measured here. Real speed must be confirmed on the person's own PC, using
   the F3 counter. To avoid guessing at their PC, the game lowers or raises its own graphics quality to hold a
   smooth rate, and the early hole 1 handover tests it.
