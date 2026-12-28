@@ -106,7 +106,7 @@ function drain() {
       case 'enter': arrive(e.n); break;
       case 'holedone': hud.banner(e.n === 10 ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === 10 ? '' : e.done < 9 ? `${e.done} of 9.` : 'That is all nine.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
       case 'scaffold': hud.say('Now hold <kbd>E</kbd> and build', 4, 'build'); save(); break;
-      case 'built': hud.banner(e.job.name.replace(/^./, (c) => c.toUpperCase()), e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
+      case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'opentree': openTree(); break;
       case 'putt': startPutt(); break;
       case 'bonked': hud.say('A golf ball has found you.', 2.5, 'bonked'); break;
@@ -119,7 +119,7 @@ function arrive(n) { const s = (game.seen.enter ??= {}); if (s[n]) return; s[n] 
 // ---- Opening day: a flight over the whole course, and everybody on the lawn
 function openingDay() {
   mode = 'show'; input.live = false; input.auto = false; input.release(); hud.show(false); game.ended = true; save();
-  const pts = [new THREE.Vector3(2, 9, 22)]; for (const d of game.course.holes) { const m = d.spine[Math.floor(d.spine.length / 2)], g = d.spine[d.spine.length - 1]; for (const q of [m, g]) pts.push(new THREE.Vector3(q[0], game.world.y(q[0], q[1]) + 13, q[1])); } pts.push(new THREE.Vector3(30, 14, 30), new THREE.Vector3(4, 4.6, 8));
+  const pts = [new THREE.Vector3(2, 9, 22)]; for (const d of game.course.holes) { const m = d.spine[Math.floor(d.spine.length / 2)], g = d.spine[d.spine.length - 1]; for (const q of [m, g]) pts.push(new THREE.Vector3(q[0], game.world.y(q[0], q[1]) + 13, q[1])); } pts.push(new THREE.Vector3(-12, 13, 26), new THREE.Vector3(-3.4, 5.2, 7), new THREE.Vector3(-2.2, 3.5, 1));
   show = { t: 0, T: 48, path: new THREE.CatmullRomCurve3(pts, false, 'centripetal') }; view.cast.party(game); audio.event({ type: 'holedone' }, 0);
 }
 function runShow(dt) {
@@ -181,20 +181,20 @@ function nextThing() {
 function prompts() {
   const a = game.action, p = game.player; if (!a || p.cart > 0.5) { hud.action(''); return; }
   const E = '<kbd>E</kbd> ', H = 'Hold <kbd>E</kbd> ';
-  if (a.id === 'build') hud.action(`${H}${a.job.name.replace(/^./, (c) => c.toLowerCase())}`, a.done);
+  if (a.id === 'build') hud.action(`${H}to work<small>${a.job.name}</small>`, a.done);
   else if (a.id === 'repair') hud.action(a.locked ? `${a.job.name}: finish ${a.job.needs} hole${a.job.needs > 1 ? 's' : ''} first` : `${a.ok ? E : ''}${a.job.name}, <b class="${a.ok ? '' : 'short'}">${money(a.job.cost)}</b><small>${a.job.gives}</small>`);
-  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(`${E}Open the upgrade tree`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'pull') hud.action(`${H}pull them out`, a.done); else hud.action('');
+  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(`${E}Open the upgrade tree`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }
-const v3 = new THREE.Vector3();
+const v3 = new THREE.Vector3(), clampY = (b) => Math.min(b, 0.34);
 function toScreen(x, y, z) {
   v3.set(x, y, z).project(view.camera); const w = innerWidth, h = innerHeight; let a = v3.x, b = v3.y; const behind = v3.z > 1; if (behind) { a = -a; b = -1; }
-  const off = behind || Math.abs(a) > 0.93 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.93, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) b = -0.56; } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
+  const off = behind || Math.abs(a) > 0.86 || Math.abs(b) > 0.8; if (off) { const m = Math.max(Math.abs(a) / 0.86, Math.abs(b) / 0.74, 1e-3); a /= m; b /= m; if (behind) { a = Math.sign(a || 1) * 0.9; b = -0.12; } else if (Math.abs(a) > 0.8) b = clampY(b); } return { x: (a + 1) / 2 * w, y: (1 - b) / 2 * h, off };
 }
 let messT = 0, mess = null;
 function markers(dt, shop, ready) {
   const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3, q = game.shows.now;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
-  hud.mark('shop', !want && ready && shop.d > 0 && (shop.d < 60 || !game.seen.tree) ? toScreen(shop.x, y(shop.x, shop.z) + 3.4, shop.z) : null, `Upgrades, ${Math.round(shop.d)} m`);
+  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.tree) ? toScreen(shop.x, y(shop.x, shop.z) + 3.4, shop.z) : null, `Upgrades, ${Math.round(shop.d)} m`);
   const ev = q && (q.kind === 'dunk' || q.kind === 'runaway' || q.boss) ? q : null, ed = ev ? Math.hypot(ev.x - p.x, ev.z - p.z) : 0; hud.mark('event', ev && ed > 4 && ed < 140 ? toScreen(ev.x, y(ev.x, ev.z) + 2.4, ev.z) : null, ev ? { dunk: 'Golfers in the pond', runaway: 'Kevin', gopher: 'The gopher' }[ev.kind] : '');
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);

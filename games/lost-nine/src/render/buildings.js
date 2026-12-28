@@ -49,7 +49,7 @@ function club(has) {
   const doors = [-1, 1].map((s) => { const q = group(mesh([part(box(0.76, 2.2, 0.1), done ? '#2f6b52' : '#6a6a52', { p: [-s * 0.38, 0, 0] }), part(box(0.5, 0.8, 0.12), done ? '#3d7f63' : '#5c5c46', { p: [-s * 0.38, 0.5, 0] }), part(ball(0.055), '#d8b24a', { p: [-s * 0.68, -0.05, 0.09] })])); q.position.set(s * 0.77, 1.4, front + 0.08); q.rotation.y = has('door') ? s * 1.9 : 0; g.add(q); return q; });
   if (!has('door')) g.add(mesh([part(box(0.9, 0.3, 0.04), '#f7f2e2', { p: [0, 1.9, front + 0.2], r: [0, 0, 0.06] })])); else g.add(mesh([part(box(1.5, 2.2, 0.06), LIT, { p: [0, 1.4, front + 0.02] }), part(box(1.9, 0.04, 1.2), '#c8402f', { p: [0, 0.32, front + 1.1] })]));
   const clock = clockFace(has('clock')); clock.position.set(0, h + 1.05, front + 0.1); g.add(clock);
-  const s = sign([['Fernhollow Golf Club', 1.05], [has('door') ? 'Open. Please wipe your feet' : 'Closed for a fortnight', 0.7]], { w: 3.6, h: 0.75, post: 0, tilt: has('paint') ? 0 : -0.05, size: 40 }); s.children[0].visible = false; s.position.set(0, ver ? 3.05 : 2.98, front + (ver ? 2.1 : 0.16)); s.scale.setScalar(0.8); g.add(s);
+  const s = sign([['Fernhollow Golf Club', 1.05], [has('door') ? 'Open. Please wipe your feet' : 'Closed for a fortnight', 0.7]], { w: 3.6, h: 0.75, post: 0, tilt: has('paint') ? 0 : -0.05, size: 40 }); s.children[0].visible = false; s.position.set(0, ver ? 3.05 : 2.93, front + (ver ? 2.1 : 0.62)); s.scale.setScalar(0.8); g.add(s);
   if (has('door')) g.add(bunting([-w / 2, h + 0.1, front + 2.0], [w / 2, h + 0.1, front + 2.0]));
   g.userData = { smoke: open ? [3.6, h + 3.3, -0.6] : null, clock: has('clock') ? clock.userData : null, doors }; return g;
 }
@@ -62,7 +62,7 @@ export function bunting(a, b, sag = 0.6) {
 
 function barn(has) {
   const w = 9, d = 6.2, h = 3.4, red = has('barnroof') ? '#b5452f' : '#8a5444', f = d / 2, ps = [...walls(w, h, d, red, has('barnroof') ? '#9c3a27' : '#74463a'), ...pitched(w, d, h, 2.3, has('barnroof') ? '#5d6a70' : '#77604e', { holes: !has('barnroof'), wall: red })];
-  ps.push(part(box(4.6, 2.9, 0.08), '#241c18', { p: [-1.2, 1.55, f + 0.01] }), part(box(4.9, 0.16, 0.16), WHITE, { p: [-1.2, 3.05, f + 0.04] }), part(cyl(0.55, 0.55, 0.1, 20), WHITE, { p: [0, h + 1.0, f - 0.1], r: [PI / 2, 0, 0] }));
+  ps.push(part(box(4.6, 2.9, 0.08), '#241c18', { p: [-1.2, 1.55, f + 0.01] }), part(box(4.9, 0.16, 0.16), WHITE, { p: [-1.2, 3.05, f + 0.04] }));
   const leaf = (x, y, rz, ry = 0, out = 0) => { const q = mesh([part(box(2.2, 2.8, 0.1), red, {}), ...[[0, 1.32, 2.2, 0.14], [0, -1.32, 2.2, 0.14]].map(([a, b, c, e]) => part(box(c, e, 0.14), WHITE, { p: [a, b, 0.01] })), part(box(0.14, 3.3, 0.13), WHITE, { r: [0, 0, 0.66] }), part(box(0.14, 3.3, 0.13), WHITE, { r: [0, 0, -0.66] })]); q.position.set(x, y, f + 0.1 + out); q.rotation.set(0, ry, rz); return q; };
   const g = group(mesh(ps)); if (has('doors')) g.add(leaf(-3.45, 1.55, 0, 0.0, 0.04), leaf(2.35, 1.55, 0, 0, 0.04)); else { g.add(leaf(-2.6, 1.4, 0.2, 0, 0.08)); const fallen = leaf(1.2, 0.3, 0, 0, 1.0); fallen.rotation.set(-1.35, 0, 0.3); g.add(fallen); }
   if (has('dorm')) { g.add(mesh([...[1.9, 3.1].flatMap((x) => pane(x, 2.6, f, 0.8, 0.8, true)), ...pane(3.6, 1.3, f, 0.9, 0.9, true)])); const s = sign([['Kevin House', 1.2], ['Lights out at nine', 0.75]], { w: 1.5, h: 0.7, post: 0, tilt: 0, size: 64 }); s.children[0].visible = false; s.position.set(2.6, 3.4, f + 0.1); s.scale.setScalar(0.9); g.add(s); }

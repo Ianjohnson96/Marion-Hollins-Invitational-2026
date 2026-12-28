@@ -7,7 +7,7 @@ const TOOL = { 1: ['mower', 'Mower'], 2: ['rake', 'Rake'], 3: ['loppers', 'Loppe
 /** Which tool each job wants. */
 export const JOB_TOOL = { weeds: 1, leaves: 2, brambles: 3, logs: 3, sand: 4, pond: 5, paths: 6, junk: 7, moles: 7 };
 /** What stands between you and a tool, by tool number. */
-const GET = { 3: 'Loppers', 4: 'Sand rake', 5: 'Pond net', 6: 'Pressure washer', 7: 'Hammer' };
+const GET = { 3: 'loppers', 4: 'a sand rake', 5: 'a net', 6: 'a washer', 7: 'a hammer' };
 const VIEW = 1.05; // Radians of the world the compass shows to each side
 
 export function createHud(root) {
@@ -30,7 +30,7 @@ export function createHud(root) {
     },
     update(dt, game, { affordable, auto, shop, next }) {
       const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = toolsOwned(game), k = game.at + ids.join() + game.rec.finished + own.length;
-      if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>${GET[JOB_TOOL[id]]} needed</small>`}</li>`).join(''); }
+      if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
       for (const li of jobs.children) { const b = li.querySelector('b'); if (!b) continue; const id = li.dataset.id, q = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); b.style.width = `${q * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(q * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
       const nx = $('.next'); if (nx.innerHTML !== next) nx.innerHTML = next;
       shownCash += (game.cash - shownCash) * Math.min(1, dt * 9); if (Math.abs(game.cash - shownCash) < 0.05) shownCash = game.cash; $('.money strong').textContent = money(shownCash);

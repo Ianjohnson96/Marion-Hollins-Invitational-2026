@@ -105,14 +105,14 @@ export function createMeadow(world, density) {
   const FN = 210, fp = new Float32Array(FN * 4), fs = new Float32Array(FN * 4); for (let i = 0; i < FN; i++) { fp.set([rng() * TILE, rng() * TILE, rng() * 6.28, rng()], i * 4); fs.set([rng(), rng(), rng(), rng()], i * 4); }
   const kindOf = Array.from({ length: 12 }, (_, i) => Math.max(0, FLOWERS.indexOf(world.course.areas.find((d) => d.id === i)?.flower ?? 'daisy')));
   const bloomMat = cardsMaterial(flowerTexture(), 'flowers', /* glsl */`
-    vec2 at = aP.xy + modelMatrix[3].xz; vec2 lie = landAt(at); Cell c = cellAt(at); int own = holeNear(at); float sd = fract(aS.x + hash12(modelMatrix[3].xz)), up = 0., size = .8 + .45 * sd;
+    vec2 at = aP.xy + modelMatrix[3].xz; vec2 lie = landAt(at); Cell c = cellAt(at); int own = holeNear(at); float sd = fract(aS.x + hash12(modelMatrix[3].xz)), up = 0., lift = 0., size = .7 + .45 * sd;
     int kinds[12] = int[12](${kindOf.join(', ')}); float talls[9] = float[9](${TALL.map((v) => v.toFixed(2)).join(', ')}); int kind = aS.y < .72 ? kinds[own] : int(aS.y * 97.) % 2; float tall = talls[kind];
     float patchy = vnoise(at * .28 + 3.);
     if (c.surf < .5 && lie.y > -1.9 && lie.y < 0.) { float bed = smoothstep(.3, .5, vnoise(at * .16 + 40.)); up = uBloom[own] * step(aS.z, .35 + bed * .65) * size; if (uBloom[own] < .5 && aS.z < .12) up = max(up, .6 * size); kind = kinds[own]; }
-    else if (c.kind > .5 && c.kind < 2.5 && patchy > .5 + aS.z * .34) { up = smoothstep(.1, .45, c.h) * size; tall = max(tall * .8, c.h * .95); }
+    else if (c.kind > .5 && c.kind < 2.5 && patchy > .5 + aS.z * .34) { up = smoothstep(.1, .45, c.h) * size; tall *= .85; lift = max(0., c.h * (.86 + aS.w * .2) - tall * up); }
     float near = smoothstep(.45, 1.1, distance(cameraPosition.xz, at)), ca = cos(aP.z), sa = sin(aP.z), hgt = tall * up * near, wdt = max(tall * .42, .2) * (kind == 7 ? .8 : 1.) * step(.05, up) * near;
     float gust = sin(uTime * 1.6 + at.x * .4 + at.y * .3) * .06 * position.y * hgt; vec2 pd = at - uPlayer.xz; float pl = length(pd); vec2 lean = pd / max(pl, .05) * smoothstep(1.2 + uGirth * .75, .1, pl) * position.y * hgt * .8;
-    vec3 transformed = vec3(aP.x + (position.x * ca - position.z * sa) * wdt + gust + lean.x, lie.x + position.y * hgt - (hgt < .06 ? 9. : 0.), aP.y + (position.x * sa + position.z * ca) * wdt + gust * .6 + lean.y);
+    vec3 transformed = vec3(aP.x + (position.x * ca - position.z * sa) * wdt + gust + lean.x, lie.x + lift * near + position.y * hgt - (hgt < .06 ? 9. : 0.), aP.y + (position.x * sa + position.z * ca) * wdt + gust * .6 + lean.y);
     vMapUv = vec2((uv.x * .96 + .02 + float(kind)) / 9., uv.y); vTint = vec3(1.12) + waveAt(at) * vec3(.6, .5, .2);
   `);
   const cross = crossed(), cards = [FN, Math.floor(FN * 0.45)].map((n) => make(cross, n, { aP: new THREE.InstancedBufferAttribute(fp, 4), aS: new THREE.InstancedBufferAttribute(fs, 4) }));
@@ -183,11 +183,11 @@ export function createPondPlants(hole) {
   const pads = scatter(hole, g, cardsMaterial(tex, 'lilies', /* glsl */`
     Cell c = cellAt(aP.xz); float up = c.h < .02 ? 1. : 0., ca = cos(aP.w), sa = sin(aP.w), s = (.32 + .5 * aS.x) * up; vec3 transformed = vec3(aP.x + (position.x * ca - position.z * sa) * s, ${(WATER_Y + 0.025).toFixed(3)} + aS.x * .012 + sin(uTime + aP.x) * .006 - (1. - up) * 9., aP.z + (position.x * sa + position.z * ca) * s); vMapUv = vec2(uv.x * .5 + (aS.y > .72 ? .5 : 0.), uv.y); vTint = vec3(1.05);`),
     0.5, (c, x, z, r) => hole.surface[c] === S.WATER && noise2(x * 0.24, z * 0.24, 5) > 0.52 && r() < 0.75 && hole.y(x, z) < WATER_Y - 0.2, (r) => [r(), r(), 0, 0], 19);
-  const reed = canvasTexture(128, 256, (c) => { const r = makeRng(6); for (let i = 0; i < 17; i++) { const x = 12 + r() * 104, top = 20 + r() * 90, b = (r() - 0.5) * 34; c.strokeStyle = ['#6f8f3c', '#8aa04a', '#587a34', '#a3a458'][i % 4]; c.lineWidth = 3 + r() * 3; c.beginPath(); c.moveTo(x, 256); c.quadraticCurveTo(x, 140, x + b, top); c.stroke(); if (i % 4 === 0) { c.strokeStyle = '#6b4426'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + b * 0.78, top + 14); c.lineTo(x + b * 0.94, top - 14); c.stroke(); c.lineCap = 'butt'; } } });
+  const reed = canvasTexture(128, 256, (c) => { const r = makeRng(6); for (let i = 0; i < 17; i++) { const x = 12 + r() * 104, top = 20 + r() * 90, b = (r() - 0.5) * 34; c.strokeStyle = ['#6f8f3c', '#8aa04a', '#587a34', '#a3a458'][i % 4]; c.lineWidth = 3 + r() * 3; c.beginPath(); c.moveTo(x, 256); c.quadraticCurveTo(x, 140, x + b, top); c.stroke(); if (i % 8 === 0) { c.strokeStyle = '#5a4130'; c.lineWidth = 5.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + b * 0.78, top + 14); c.lineTo(x + b * 0.94, top - 14); c.stroke(); c.lineCap = 'butt'; } } });
   const reeds = scatter(hole, crossed(2), cardsMaterial(reed, 'reeds', /* glsl */`
-    float ca = cos(aP.w), sa = sin(aP.w), s = .8 + .35 * aS.x, sway = sin(uTime * 1.2 + aP.x * .6 + aP.z * .4) * .07 * position.y * position.y; vec2 pd = aP.xz - uPlayer.xz; float pl = length(pd); vec2 lean = pd / max(pl, .05) * smoothstep(1.1, .1, pl) * position.y * .9;
-    vec3 transformed = aP.xyz + vec3((position.x * ca - position.z * sa) * s + sway + lean.x, position.y * (1.05 + .75 * aS.x) - length(lean) * .3, (position.x * sa + position.z * ca) * s + sway * .5 + lean.y); vTint = mix(vec3(.55), vec3(1.15), position.y);`),
-    4.5, (c, x, z, r) => { const y = hole.y(x, z); return y < 0.02 && y > -0.55 && noise2(x * 0.3, z * 0.3, 8) > 0.5 && r() < 0.75; }, (r) => [r(), 0, 0, 0], 29, -0.05);
+    float ca = cos(aP.w), sa = sin(aP.w), s = (.8 + .35 * aS.x) * smoothstep(.5, 1.3, distance(cameraPosition.xz, aP.xz)), sway = sin(uTime * 1.2 + aP.x * .6 + aP.z * .4) * .07 * position.y * position.y; vec2 pd = aP.xz - uPlayer.xz; float pl = length(pd); vec2 lean = pd / max(pl, .05) * smoothstep(1.1, .1, pl) * position.y * .9;
+    vec3 transformed = aP.xyz + vec3((position.x * ca - position.z * sa) * s + sway + lean.x, position.y * (.7 + .6 * aS.x) - length(lean) * .3, (position.x * sa + position.z * ca) * s + sway * .5 + lean.y); vTint = mix(vec3(.55), vec3(1.15), position.y);`),
+    4.5, (c, x, z, r) => { const y = hole.y(x, z); return y < 0.02 && y > -0.55 && noise2(x * 0.2, z * 0.2, 8) > 0.55 && r() < 0.62; }, (r) => [r(), 0, 0, 0], 29, -0.05);
   const group = new THREE.Group(); group.add(pads, reeds); return group;
 }
 
@@ -239,7 +239,7 @@ export function createTrees(world) {
     [[2, 4.2, 0, 1.9, 0.7], [-1.4, 4.4, 1.6, 1.9, 0.7], [-0.9, 4.3, -1.8, 1.9, 0.7], [0.1, 5.2, 0, 2.2, 0.7]], [0, 1, 2, 3, 4, 5].map((i) => [0, 2 + i * 1.25, 0, 2.3 - i * 0.33, 0.45]), [[0, 0.55, 0, 0.95], [0.75, 0.42, 0.25, 0.7], [-0.6, 0.42, -0.3, 0.75]],
   ];
   const trunks = [trunkOf(4.6, 0.3, [[0.4, 2.6, 2.4], [2.6, 2.9, 2.2], [4.6, 3.1, 2]]), trunkOf(6, 0.22, [[1, 4, 1.6], [3.8, 4.4, 1.5]]), trunkOf(3.4, 0.36, [[0, 1.8, 2.8], [2, 2, 2.6], [4.2, 1.9, 2.7]]), trunkOf(8, 0.24, []), trunkOf(0.3, 0.05, [])];
-  const plain = [4.6, 6, 3.4, 8, 0.3].map((h, i) => part(cyl(0.16, 0.3, h, 5), i === 1 ? '#c9c2b2' : '#6b5140', { p: [0, h / 2, 0] }));
+  const plain = [4.6, 6, 3.4, 8, 0.3].map((h, i) => part(i === 1 ? cyl(0.09, 0.17, h, 5) : cyl(0.16, 0.3, h, 5), i === 1 ? '#b5ad9a' : '#6b5140', { p: [0, h / 2, 0] }));
   const near = blobs.map((b, i) => whole(trunks[i], foliage(b, i === 4 ? 12 : i === 3 ? 20 : 24, i === 4 ? 1.15 : 1, i + 1))), mid = blobs.map((b, i) => whole(plain[i], foliage(b, i === 4 ? 5 : i === 3 ? 8 : 9, i === 4 ? 1.6 : 1.62, i + 11))), far = blobs.map((b, i) => whole(plain[i], foliage(b, i === 4 ? 2 : i === 3 ? 3 : 4, 2.15, i + 21)));
   const buckets = new Map(), add = (t) => { const k = `${Math.floor(t.x / FOREST)},${Math.floor(t.z / FOREST)},${t.kind}`; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(t); };
   world.trees.forEach(add);
@@ -255,4 +255,8 @@ export function createTrees(world) {
   }
   return { group, lod(cam, reach) { for (const t of tiles) { const d = Math.hypot(Math.max(0, Math.abs(cam.x - t.x) - FOREST / 2), Math.max(0, Math.abs(cam.z - t.z) - FOREST / 2)), g = (d < 16 ? near : d < 70 ? mid : far)[t.kind]; t.m.visible = t.kind === 4 ? d < 70 : d < reach; if (t.m.geometry !== g) t.m.geometry = g; t.m.castShadow = d < 42 && t.kind !== 4; } }, foliage: mat, kinds: near };
 }
+/** The old oak on the lawn: one of a kind, broad enough to hang fifty lanterns in. */
+export const greatOak = () => whole(trunkOf(4.4, 0.62, [[0.3, 2.3, 4.6], [1.5, 2.6, 4.2], [2.6, 2.2, 4.8], [3.8, 2.7, 4.3], [4.9, 2.3, 4.6], [5.8, 3, 3.6]]), foliage([[3.4, 5.2, 0.9, 2.2, 0.7], [1.1, 5.4, 3.3, 2.2, 0.7], [-2.5, 5.1, 2.5, 2.3, 0.7], [-3.5, 5.4, -0.9, 2.1, 0.7], [-0.9, 5.2, -3.4, 2.3, 0.7], [2.4, 5.5, -2.5, 2.2, 0.7], [0, 6.9, 0, 3, 0.75], [1.6, 7.9, 0.9, 1.9, 0.75], [-1.6, 7.8, -0.7, 2, 0.75]], 30, 0.8, 5));
+/** Leaves for the treehouse on the seventh. */
+export const beechCrown = () => whole(trunkOf(0.3, 0.05, []), foliage([[0, 9.4, 0, 3, 0.75], [2.9, 8.5, 0.8, 2.2, 0.7], [-2.6, 8.7, 1.2, 2.2, 0.7], [0.4, 8.6, -2.8, 2.3, 0.7], [0.9, 8.9, 2.8, 1.9, 0.7], [-1.4, 10.8, -0.6, 1.9, 0.8]], 30, 0.9, 9));
 export { foliage, leafTexture, trunkOf, whole };

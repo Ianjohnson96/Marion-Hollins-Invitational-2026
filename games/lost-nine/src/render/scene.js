@@ -5,7 +5,7 @@ import { bakeSky } from './sky.js';
 import { createGround } from './ground.js';
 import { createTerrain } from './terrain.js';
 import { createPond } from './water.js';
-import { createMeadow, createBrambles, createPondPlants, createTrees } from './plants.js';
+import { createMeadow, createBrambles, createPondPlants, createTrees, greatOak, beechCrown } from './plants.js';
 import { createParticles } from './particles.js';
 import { createLeafMesh } from './leaves.js';
 import { building, notice, scaffold } from './buildings.js';
@@ -81,8 +81,8 @@ export class View {
       const [gx, gz] = greenOf(d); a.flag = set(M.flag(d.id), gx, gz, d.turn); g.add(a.flag); a.mark = landmark(d, world); scene.add(a.mark); return a;
     });
     // The oak, and its cuttings
-    const oak = (list) => { const m = new THREE.InstancedMesh(this.trees.kinds[2], this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color('#86a848')); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
-    oak([[...world.course.oak, 2.05]]); this.cuttings = oak(world.course.holes.map((d) => [...game.cutting(d), 0.34])); this.lights = null; this.lightKey = -1;
+    const oak = (list, geo = this.trees.kinds[2], col = '#86a848') => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
+    oak([[...world.course.oak, 1]], greatOak(), '#7fa446'); { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) oak([[...d.mark, 1]], beechCrown(), '#dd8a30'); } this.cuttings = oak(world.course.holes.map((d) => [...game.cutting(d), 0.34])); this.lights = null; this.lightKey = -1;
     this.buildings = {}; this.cast = createCast(this, scene, world); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);

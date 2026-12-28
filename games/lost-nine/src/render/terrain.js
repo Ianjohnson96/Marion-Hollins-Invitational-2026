@@ -40,7 +40,7 @@ const GROUND = /* glsl */`
   } else {
     vec3 soil = mix(${glc('#5c5a2c')}, ${glc('#6f7a35')}, n2);
     bool green = c.surf > 1.5 && c.surf < 2.5; bool tee = c.surf > 2.5 && c.surf < 3.5; bool fringe = c.surf > 3.5 && c.surf < 4.5;
-    vec3 turf = green ? ${glc('#9cc05c')} : tee ? ${glc('#93b955')} : fringe ? ${glc('#6f8f45')} : ${glc('#86ad4c')};
+    vec3 turf = green ? ${glc('#93b160')} : tee ? ${glc('#8aab59')} : fringe ? ${glc('#698547')} : ${glc('#7c9e4f')};
     float stripe = green ? smoothstep(-.25, .25, along) * .34 - .17 : fringe ? 0. : smoothstep(-.3, .3, along) * .46 - .23;
     turf *= 1. + stripe; turf *= .9 + .14 * n1 + .1 * n3;
     // A finished hole has been fed and watered, and looks it.
