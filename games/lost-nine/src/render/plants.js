@@ -39,6 +39,7 @@ const GRASS_VERTEX = /* glsl */`
   else if (c.kind > 6.5) { if (seed > .22) h = c.h * (.6 + .6 * seed); }
   else if (c.kind > .5 && c.kind < 2.5) { h = c.h * (.72 + .5 * seed); if (c.h < .02) cut = 1.; }
   else if (c.kind > 2.5 && c.kind < 3.5) cut = c.h < .02 ? 1. : 0.;
+  h *= mix(1., smoothstep(.12, .95, distance(cameraPosition.xz, base.xz)), step(.3, h));
   bool fine = c.surf > 1.5 && c.surf < 3.5;
   if (cut > .5) h = (fine ? .028 : c.surf > 3.5 ? .1 : .055) * (.7 + .6 * seed) * smoothstep(17., 9., far);
   float t = position.y, len = h * aB.w;

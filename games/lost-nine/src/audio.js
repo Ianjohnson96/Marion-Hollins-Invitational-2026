@@ -101,6 +101,7 @@ export function createAudio() {
         case 'grab': hiss(3000 + R() * 900, 0.9, e.n ? 0.16 : 0.05, 0.13, { to: 1800, a: 0.02 }); if (e.n) for (let i = 0; i < Math.min(5, e.n); i++) hiss(4200 + R() * 2400, 1.8, 0.09, 0.03, { t: t + 0.04 + i * 0.028 }); if (e.by === 'dustpan') tone('triangle', 640, 0.05, 0.04, { t: t + 0.12, to: 420 }); break;
         case 'chop': hiss(1500 + R() * 700, 1.2, 0.2, 0.09, { t: t + 0.05, to: 700 }); if (e.what !== 'bush') tone('triangle', 230 + R() * 60, 0.3, 0.08, { t: t + 0.05, to: 120 }); break;
         case 'scrub': if (t - (this.scrubAt ?? 0) > 0.1) { this.scrubAt = t; hiss(3400 + R() * 900, 1.4, e.n ? 0.1 : 0.05, 0.06, { a: 0.02, to: this.scrubUp ? 4600 : 2600 }); this.scrubUp = !this.scrubUp; } break;
+        case 'trumpet': for (const [d, f, l] of [[0, 523, 0.1], [0.13, 523, 0.07], [0.22, 523, 0.07], [0.31, 784, 0.42]]) { tone('sawtooth', f, 0.07, l, { t: t + d, a: 0.015 }); tone('square', f * 0.5, 0.03, l, { t: t + d, a: 0.02 }); } break;
         case 'combo': [523, 784, 659, 988, 1319, 1568].forEach((f, i) => { pluck(f, 0.17, t + 0.35 + i * 0.075, fx, 0.9); pluck(f * 1.5, 0.06, t + 0.38 + i * 0.075, fx, 0.7); }); hiss(5200, 0.8, 0.08, 0.9, { a: 0.2, t: t + 0.35 }); break;
         case 'leafbag': if (R() < 0.8) hiss(3800 + R() * 2200, 1.6, 0.07, 0.05); break;
         case 'snip': if (e.by === 'clippers') { tone('square', 3100, 0.05, 0.015, { to: 2400 }); hiss(6200, 3, 0.12, 0.016); if (e.hit) hiss(2600, 1.4, 0.1, 0.04, { t: t + 0.02 }); break; }

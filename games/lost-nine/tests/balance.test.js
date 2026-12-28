@@ -1,12 +1,17 @@
 import { expect, it } from 'vitest';
+import { makeRng } from '../src/sim/rng.js';
 import { play } from './bot.js';
 
-// A simulated player restores the whole course. Slow, so it runs once and everything is read off it.
-it('the whole course takes a couple of hours, with something to buy all the way', () => {
-  const { game, done, why, gaps, buys, minutes } = play({ limit: 4 * 3600 }), at = Object.fromEntries(done.map((d) => [d.hole, d.at])), total = Object.values(why).reduce((a, b) => a + b, 0);
-  expect(game.ready()).toBe(true); expect(minutes).toBeGreaterThan(95); expect(minutes).toBeLessThan(200);
-  expect(Object.keys(at)).toHaveLength(19); expect(at[1]).toBeGreaterThan(10); expect(at[1]).toBeLessThan(35);
-  expect(buys[0].t).toBeLessThan(75); for (const [gap, t] of gaps) expect(gap, `longest wait for an upgrade, ${Math.round(t / 60)} minutes in`).toBeLessThan(t < at[15] * 60 ? 330 : 720);
-  expect(why.staff / total, 'plays itself').toBeLessThan(0.45);
-  expect(why.fare / total, 'hire carts are worth having').toBeGreaterThan(0.05); expect(why.fare / total, 'and are not the whole game').toBeLessThan(0.45); expect(game.paths).toBeGreaterThan(9); expect(buys.length).toBeGreaterThan(150);
-}, 120000);
+// A simulated player who never stops restores the whole course. A person is about a third slower, which makes it four to
+// five hours. Slow, so it runs once, on fixed dice, and everything is read off it.
+it('the whole course takes four to five hours, with something to buy all the way', () => {
+  const real = Math.random; Math.random = makeRng(5); let run; try { run = play({ limit: 6 * 3600 }); } finally { Math.random = real; }
+  const { game, done, why, gaps, buys, minutes } = run, total = Object.values(why).reduce((a, b) => a + b, 0), at = (id) => buys.find((b) => b.id === id)?.t / 60, share = (k) => (why[k] ?? 0) / total;
+  expect(game.ready()).toBe(true); expect(minutes).toBeGreaterThan(180); expect(minutes).toBeLessThan(250); expect(done).toHaveLength(19);
+  // Quick at first, then slower, and never a long wait
+  expect(buys[0].t).toBeLessThan(75); expect(buys.filter((b) => b.t < 600).length, 'buys in the first ten minutes').toBeGreaterThan(14); expect(buys.length).toBeGreaterThan(300);
+  for (const [gap, t] of gaps) expect(gap, `longest wait for an upgrade, ${Math.round(t / 60)} minutes in`).toBeLessThan(t < 3600 ? 200 : 330);
+  // The ladder is climbed in order, and help turns up about an hour in
+  const climb = ['shears', 'scythe', 'trimmer', 'mower', 'engine', 'kevin', 'ride'].map(at); expect(climb).toEqual([...climb].sort((a, b) => a - b)); expect(at('mower')).toBeGreaterThan(10); expect(at('kevin')).toBeGreaterThan(45); expect(at('kevin')).toBeLessThan(80);
+  expect(share('staff'), 'plays itself').toBeLessThan(0.45); expect(share('fare'), 'hire carts are worth having').toBeGreaterThan(0.03); expect(share('fare'), 'and are not the whole game').toBeLessThan(0.45); expect(game.paths).toBeGreaterThan(9);
+}, 280000);

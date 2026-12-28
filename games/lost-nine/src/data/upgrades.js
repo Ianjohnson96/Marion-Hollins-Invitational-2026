@@ -330,7 +330,7 @@ export const NODES = [
   { id: 'trumpet', name: 'A personal trumpeter', limb: 'club', req: 'biscuits', ranks: 1, cost: 63000, needs: 2, cosmetic: true, silly: true, icon: 'megaphone', joke: 'He is in the bushes. He has always been in the bushes.',
     show: (r) => (r ? 'A small fanfare every time you empty the bag' : 'You work in dignified silence'), fx: (s) => { s.trumpet = true; } },
   { id: 'statue2', name: 'A bronze of Grubb', limb: 'club', req: 'trumpet', ranks: 1, cost: 4100000, needs: 7, cosmetic: true, silly: true, icon: 'medal', joke: 'He says he hates it. He has asked for it to be moved somewhere with more people.',
-    show: (r) => (r ? 'Grubb stands in the yard, twice life size, holding a spanner' : 'The yard has one Grubb'), fx: (s) => { s.bronze = true; } },
+    show: (r) => (r ? 'Grubb stands on the lawn, twice life size, holding a spanner' : 'There is only one Grubb'), fx: (s) => { s.bronze = true; } },
   { id: 'blimp', name: 'An airship', limb: 'club', req: 'statue2', ranks: 1, cost: 31000000, needs: 11, cosmetic: true, silly: true, icon: 'balloon', joke: 'It says "Fernhollow". There was room for "Golf Club", but not in this wind.',
     show: (r) => (r ? 'An airship goes round the course, slowly, being looked at' : 'The sky is empty, and frankly it shows'), fx: (s) => { s.blimp = true; } },
   { id: 'tin', name: 'The biscuit tin', limb: 'club', req: 'gifts', ranks: 20, cost: 1300000, growth: 1.75, needs: 7, icon: 'tin', joke: 'There are no biscuits in it. There is a future in it.',

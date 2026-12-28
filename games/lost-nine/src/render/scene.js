@@ -26,6 +26,8 @@ import { byId } from '../sim/upgrades.js';
 import { byHand, look } from '../data/ladders.js';
 import { SWING, poseHand } from './handtools.js';
 import { createBushes } from './bushes.js';
+import { STEPS, guess, ratio } from '../pace.js';
+import { createLuxuries } from './luxuries.js';
 import { clamp, lerp } from '../sim/rng.js';
 import { money } from '../ui/format.js';
 
@@ -37,23 +39,25 @@ export const QUALITY = {
 const BACK = { club: -1.3 };
 
 export class View {
-  constructor(canvas, quality = 'medium') {
+  constructor(canvas, quality = 'auto') {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NoToneMapping; this.finish = createFinish(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.08, 420); this.camera.rotation.order = 'YXZ';
     this.handCam = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
-    this.quality = quality; this.dynamic = 1; this.shake = 0; this.t = 0; this.swing = 0; this.kick = 0; this.bob = 0; this.bite = 0;
+    const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER); this.auto = quality === 'auto'; this.quality = this.auto ? guess(this.gpu).tier : quality; this.step = STEPS[0]; this.shake = 0; this.t = 0; this.swing = 0; this.kick = 0; this.bob = 0; this.bite = 0;
     this.particles = createParticles();
     this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true; this.hemi = new THREE.HemisphereLight();
     this.hand = new THREE.Scene(); this.handSun = new THREE.DirectionalLight(); this.handHemi = new THREE.HemisphereLight(); this.hand.add(this.handSun, this.handSun.target, this.handHemi);
     this.rig = new THREE.Group(); this.hand.add(this.rig); this.held = {}; this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight, q = QUALITY[this.quality];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q.scale) * this.dynamic); this.renderer.setSize(w, h, false);
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setPixelRatio(ratio(w, h, devicePixelRatio, this.quality, this.step.sharp, this.auto)); this.renderer.setSize(w, h, false);
     for (const c of [this.camera, this.handCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
-  setQuality(q, game) { this.quality = q; this.dynamic = 1; this.resize(); this.load(game); }
+  setQuality(q, game, auto = false) { const same = this.quality === q; this.quality = q; this.auto = auto; this.step = STEPS[0]; this.resize(); if (!same) this.load(game); }
+  /** One of the small quiet steps from pace.js. */
+  setStep(i) { const was = this.step.sharp; this.step = STEPS[i]; if (this.step.sharp !== was) this.resize(); }
 
   /** Give back everything the last course put on the graphics card. */
   clear() {
@@ -98,7 +102,7 @@ export class View {
     // One beech big enough to live in
     const giant = (list, geo, col) => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
     { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) giant([[...d.mark, 1]], beechCrown(), '#dd8a30'); }
-    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.bushes = createBushes(scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
+    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.bushes = createBushes(scene, world); this.luxuries = createLuxuries(this, scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
     this.cart = cartView(); this.cart.visible = false; scene.add(this.cart);
@@ -182,7 +186,7 @@ export class View {
     if (on) {
       const big = 0.5 + s.ride * 0.5, k = (U.shake ?? 0) * (using ? 1.6 : 1); mow.position.set(mx, floor(mx, mz) + rand(k), mz); mow.rotation.set(slope(big) + this.bite * 0.012, p.mowYaw, rand(k * 0.6), 'YXZ');
       for (const [m, v] of U.spins) m.rotation.x -= ((using ? 9 : 0) + p.speed * 4) * v * dt; if (U.disco) { U.disco.rotation.y += dt * 1.5; U.disco.material.emissive.setHSL((t * 0.3) % 1, 0.8, 0.35); }
-      if (s.engine) for (const pipe of [U.pipe, U.pipe2]) if (pipe && Math.random() < dt * (using ? 14 : 5)) { const e = mow.localToWorld(new THREE.Vector3(...pipe)); particles.add(e.x, e.y, e.z, rand(0.2), 1.2, rand(0.2), { color: this.bite > 0.6 ? '#5f6266' : '#8f9296', size: U.puff, kind: 1, life: 1.1, gravity: -0.7, grow: U.puff * 3, alpha: 0.32 }); }
+      if (s.engine) for (const pipe of [U.pipe, U.pipe2]) if (pipe && Math.random() < dt * (using ? 14 : 5)) { const e = mow.localToWorld(new THREE.Vector3(...pipe)); if (s.bubbles) { for (let i = 0; i < 2; i++) particles.add(e.x, e.y, e.z, rand(0.7), 0.9 + Math.random() * 0.7, rand(0.7), { color: ['#cfeaff', '#ffdff0', '#e4ffd9', '#fff6c8'][i + (Math.random() < 0.5 ? 2 : 0)], size: 0.09 + Math.random() * 0.13, kind: 3, life: 2.6 + Math.random() * 1.6, gravity: -0.12, drag: 0.9, alpha: 0.9 }); continue; } particles.add(e.x, e.y, e.z, rand(0.2), 1.2, rand(0.2), { color: this.bite > 0.6 ? '#5f6266' : '#8f9296', size: U.puff, kind: 1, life: 1.1, gravity: -0.7, grow: U.puff * 3, alpha: 0.32 }); }
       if (s.ride > 3 && p.speed > 1 && Math.random() < dt * 12) this.fx.puff(p.x + rand(3), g0 + 0.2, p.z + rand(3), 1, '#cdbd9a', 1);
     }
     this.cart.visible = carting && !cam.free; if (this.cart.visible) { this.cart.position.set(p.x, g0 + rand(0.003), p.z); this.cart.rotation.set(Math.atan((y(p.x - sin, p.z - cos) - y(p.x + sin, p.z + cos)) / 2), p.yaw, 0, 'YXZ'); if (p.speed > 6 && Math.random() < dt * 14) this.fx.puff(p.x + sin, g0 + 0.1, p.z + cos, 1, '#cdbd9a', 0.6); }
@@ -191,7 +195,7 @@ export class View {
     if (using && p.tool === 2 && !cam.free) { const mode = this.toolKey; if (['blower', 'jet', 'vac'].includes(mode)) { const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), n = mode === 'jet' ? 5 : 2; for (let i = 0; i < n; i++) { const suck = mode === 'vac', r = suck ? s.vacReach * Math.random() : 0.9, v = suck ? -7 : mode === 'jet' ? 22 : 12, o = rand(suck ? 0.4 * r : 0.12); particles.add(p.x + fx * r - fz * o, g0 + 0.5 + rand(0.2), p.z + fz * r + fx * o, fx * v + rand(1.3), rand(0.7) - 0.4, fz * v + rand(1.3), { color: mode === 'jet' ? '#ffd9a0' : '#f3efe0', size: 0.18, kind: 1, life: 0.38, gravity: 0, grow: 1.4, alpha: 0.16, drag: 1 }); } if (mode === 'jet') this.shake = Math.max(this.shake, 0.42); } }
     if (this.later && (this.later.t -= dt) <= 0) { this.fx.burst(this.later.x, y(this.later.x, this.later.z) + 0.5, this.later.z, 8, ['#e8dcbc', '#8c9690'], 3); this.later = null; }
 
-    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.bushes.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t); this.fx.frame(dt);
+    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.bushes.frame(dt, game, camera.position, t); this.luxuries.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t); this.fx.frame(dt);
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;
@@ -222,13 +226,13 @@ export class View {
     if (game.at === 7 && Math.random() < dt * 5) particles.add(p.x + rand(10), g0 + 3 + Math.random() * 4, p.z + rand(10), rand(0.6) + 0.4, -0.5, rand(0.5), { color: Math.random() < 0.5 ? '#e07a2a' : '#e8b03a', size: 0.13, life: 5, gravity: 0.1, drag: 0.1 });
 
     for (const l of this.leaves) { const h = l.h, far = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); l.mesh.visible = far < 45; if (l.mesh.visible) l.sync(); }
-    particles.step(dt, 0.75 + this.look.sunPower * 0.09); const high = clamp((C.y - g0 - 3) / 12, 0, 1), far = cam.free ? 1 + high * 0.6 : 1; this.meadow.lod(C, q.reach * far * (0.75 + 0.25 * this.dynamic), dt, this.quality === 'low' ? 0.8 : 1); this.trees.lod(C, q.woods * far); this.terrain.lod(C);
+    particles.step(dt, 0.75 + this.look.sunPower * 0.09); const high = clamp((C.y - g0 - 3) / 12, 0, 1), far = cam.free ? 1 + high * 0.6 : 1; this.meadow.lod(C, q.reach * far * this.step.reach, dt, (this.quality === 'low' ? 0.8 : 1) * this.step.thin); this.trees.lod(C, q.woods * far * (0.5 + 0.5 * this.step.reach)); this.terrain.lod(C);
     this.animateHeld(game, dt, using);
     const r = this.renderer; r.info.reset(); r.shadowMap.autoUpdate = false;
     for (const w of this.ponds) { w.step(dt, r, scene, C); }
-    this.finish.begin(r, q.samples, q.glow); r.clear();
+    this.finish.begin(r, q.samples, q.glow && this.step.glow); r.clear();
     // Shadows cost a whole extra drawing of the course, so they take turns.
-    const every = { low: 3, medium: 2, high: 1 }[this.quality]; if (cam.free || (this.tick = (this.tick ?? 0) + 1) % every === 0) r.shadowMap.needsUpdate = true; r.render(scene, camera);
+    const every = Math.max(this.step.every, { low: 3, medium: 2, high: 1 }[this.quality]); if (cam.free || (this.tick = (this.tick ?? 0) + 1) % every === 0) r.shadowMap.needsUpdate = true; r.render(scene, camera);
     if (!cam.free && (this.toolKey || this.planks?.visible) && !cam.noHands && !carting) { r.clearDepth(); r.render(this.hand, this.handCam); }
     this.finish.end(r, camera, this.sunDir, this.sun.color, this.exposure);
   }

@@ -96,7 +96,7 @@ const STATION = {
 const RED = ['#c8402f', '#a8322a'];
 
 /** Forty years in the same overall. */
-function grubbBody() {
+export function grubbBody() {
   const suit = '#46617a', skin = '#e2a988', hair = '#eeeae0', torso = mesh([
     part(ball(0.31, 18, 14), suit, { p: [0, 1.0, 0], s: [1, 1.12, 0.92] }), part(cap(0.23, 0.22, 14), suit, { p: [0, 1.22, 0], s: [1.12, 1, 0.9] }), part(cyl(0.315, 0.315, 0.06, 18), '#6b4a2c', { p: [0, 0.86, 0], s: [1, 1, 0.92] }), part(box(0.07, 0.07, 0.03), '#d9b04a', { p: [0, 0.86, -0.29] }), part(box(0.2, 0.17, 0.03), dim(suit, 0.8), { p: [0.09, 1.2, -0.235], r: [-0.12, 0, 0] }), rod([0.05, 1.2, -0.26], [0.05, 1.34, -0.25], 0.012, '#c8402f'), rod([0.1, 1.2, -0.26], [0.1, 1.33, -0.25], 0.01, STEEL),
     part(box(0.05, 0.32, 0.02), STEEL, { p: [-0.2, 0.95, 0.27], r: [0, 0, 0.3] }), part(torus(0.05, 0.018, PI * 1.5, 12), STEEL, { p: [-0.25, 1.12, 0.27] }), part(ball(0.13, 8, 6), '#b8433a', { p: [0.2, 0.86, 0.24], s: [0.7, 1.2, 0.4] })]);

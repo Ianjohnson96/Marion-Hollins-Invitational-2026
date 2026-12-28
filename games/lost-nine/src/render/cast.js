@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { ball, part } from './shared.js';
+import { tash } from './luxuries.js';
 import { crowd, kevinBody, kevinEyes, hardHat, cone, bird, flap, gopher, golfer, poseGolfer, tornado, KEVIN_COLS } from './folk.js';
 import { cart } from './machines.js';
 import { S, WATER_Y } from '../sim/hole.js';
@@ -10,7 +11,7 @@ const rand = (a = 1) => (Math.random() - 0.5) * 2 * a, near = (a, b, r) => (a.x 
 /** Everyone and everything on the course that moves by itself. */
 export function createCast(view, scene, world) {
   const y = (x, z) => world.y(x, z), add = (o) => { scene.add(o); return o; }, fit = (list, n, f) => { while (list.length > n) scene.remove(list.pop()); while (list.length < n) list.push(add(f(list.length))); };
-  const kevins = crowd(kevinBody(), 80), eyes = crowd(kevinEyes(), 80), hats = crowd(hardHat(), 80), cones = crowd(cone(), 20), balls = crowd([part(ball(0.055, 10, 8), '#fbfaf4')], 64); for (const c of [kevins, eyes, hats, cones, balls]) scene.add(c.mesh);
+  const kevins = crowd(kevinBody(), 80), eyes = crowd(kevinEyes(), 80), hats = crowd(hardHat(), 80), lips = crowd(tash(), 80), cones = crowd(cone(), 20), balls = crowd([part(ball(0.055, 10, 8), '#fbfaf4')], 64); for (const c of [kevins, eyes, hats, lips, cones, balls]) scene.add(c.mesh);
   const trailer = add(M.trailer()), gerald = add(M.goat({ coat: '#efe9da', patch: '#a87b50', hat: '#5b6a78' })), pal = add(gopher()), boss = add(gopher(true)), mate = add(gopher()); pal.visible = boss.visible = mate.visible = false; mate.userData.wear(1);
   const goats = [], drones = [], winds = [], geese = [], players = new Map(), sunk = add(cart('#7fb0c8')); sunk.visible = false;
   const nigel = add(golfer(10)); nigel.visible = false;
@@ -22,7 +23,7 @@ export function createCast(view, scene, world) {
 
   const guests = [];
   return {
-    heap: 0, trailer,
+    heap: 0, trailer, gerald,
     /** Opening day: everybody out on the lawn, looking at the front door. */
     party(game) { if (guests.length) return; for (let i = 0; i < 26; i++) { const a = (i / 26 - 0.5) * 2.6, r = 7 + (i % 4) * 1.7, o = add(golfer(i * 7 + 2)), x = 1.5 + Math.sin(a) * r, z = -16 + Math.cos(a) * r; o.position.set(x, y(x, z), z); o.userData.at = [x, z]; guests.push(o); } },
     frame(dt, game) {
@@ -35,15 +36,15 @@ export function createCast(view, scene, world) {
       gerald.position.set(gx, (game.surfaceAt(gx, gz) === S.WATER ? -0.35 : y(gx, gz)) + hop, gz); gerald.rotation.y = hired ? T.yaw : T.yaw + 2.2; M.animateGoat(gerald, hired && T.moving ? Math.min(moved, 5) : 0, t, !hired || !T.moving, !hired); if (T.gallop && T.moving && Math.random() < dt * 25) fx.puff(T.x, y(T.x, T.z) + 0.1, T.z, 1, '#cdbd9a', 0.8);
 
       // The Kevins
-      kevins.begin(); eyes.begin(); hats.begin();
+      kevins.begin(); eyes.begin(); hats.begin(); lips.begin();
       H.kevins.forEach((k, i) => {
         k.flop = Math.max(0, (k.flop ?? 0) - dt); if (!near(k, C, 150)) return; const size = (0.85 + s.kevinWidth * 0.5) * (k.big ? 3.6 : 1), h = y(k.x, k.z) + (k.busy || k.wild ? rand(0.004 * size) : 0) + (k.building ? Math.abs(Math.sin(t * 8 + i)) * 0.12 : 0), tip = k.building ? Math.sin(t * 8 + i) * 0.2 : k.wild ? 0.16 : 0;
-        kevins.add(k.x, h, k.z, k.yaw + k.flop * 14, size, k.wild ? '#ff5a3c' : KEVIN_COLS[i % 6], tip); if (s.eyes) eyes.add(k.x, h, k.z, k.yaw + Math.sin(t * 9 + i) * 0.03, size, null, tip); if (s.hats) hats.add(k.x, h, k.z, k.yaw, size, null, tip);
+        kevins.add(k.x, h, k.z, k.yaw + k.flop * 14, size, k.wild ? '#ff5a3c' : KEVIN_COLS[i % 6], tip); if (s.eyes) eyes.add(k.x, h, k.z, k.yaw + Math.sin(t * 9 + i) * 0.03, size, null, tip); if (s.hats) hats.add(k.x, h, k.z, k.yaw, size, null, tip); if (s.tash) lips.add(k.x, h, k.z, k.yaw, size, null, tip);
         if (k.wild) { P.add(k.x + Math.sin(k.yaw) * 0.5, h + 0.2, k.z + Math.cos(k.yaw) * 0.5, Math.sin(k.yaw) * 4 + rand(), 1, Math.cos(k.yaw) * 4 + rand(), { color: Math.random() < 0.5 ? '#ffb648' : '#8f9296', size: 0.3, kind: 1, life: 0.5, gravity: -0.5, grow: 1, alpha: 0.6 }); }
         if (k.cut && Math.random() < (k.big ? 0.9 : 0.3)) fx.burst(k.x, h + 0.2, k.z, k.big ? 4 : 1, ['#7ea33c', '#a9b654'], k.big ? 3 : 1.6, 0.06 * (k.big ? 2 : 1));
         if (k.building && Math.random() < dt * 4) fx.burst(k.x, h + 0.7, k.z, 2, ['#d9b482', '#e8dcbc'], 1.6);
       });
-      kevins.end(); eyes.end(); hats.end();
+      kevins.end(); eyes.end(); hats.end(); lips.end();
       fit(goats, H.goats.length, (i) => M.goat(i % 2 ? { coat: '#6d5747', patch: '#3d322b' } : { coat: '#f4efe4', patch: '#d9c9ae' }));
       H.goats.forEach((k, i) => { const o = goats[i]; o.position.set(k.x, y(k.x, k.z), k.z); o.rotation.y = k.yaw; o.scale.setScalar(0.88); o.visible = near(k, C, 110); if (o.visible) M.animateGoat(o, k.chew > 0 ? 0 : Math.min(k.pace ?? 0, 3), t + i, k.chew > 0, k.chew > 0 || !k.busy); });
       fit(drones, H.drones.length, () => M.drone());

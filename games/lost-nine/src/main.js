@@ -24,6 +24,7 @@ import { createCounter } from './ui/yard.js';
 import { createScreens } from './ui/screens.js';
 import { money } from './ui/format.js';
 import { HELD } from './render/models.js';
+import { createPace, guess } from './pace.js';
 import { ON_WHEELS, byHand, look } from './data/ladders.js';
 
 const canvas = document.getElementById('view'), ui = document.getElementById('ui'), SETTINGS = 'lost-nine.settings';
@@ -40,7 +41,7 @@ let mode = 'title', t = 0, last = 0, tool = 1, saveIn = 15, show = null, putt = 
 const audio = createAudio(); audio.setVolume(settings);
 const input = createInput(canvas, settings);
 let view;
-try { view = new View(canvas, settings.quality === 'auto' ? 'medium' : settings.quality); } catch (e) {
+try { view = new View(canvas, settings.quality); } catch (e) {
   ui.innerHTML = '<section class="screen sheet"><div><h2>The mower will not start</h2><p>This browser could not open a 3D view. Turn on hardware acceleration in its settings, or try Chrome or Edge, then reload.</p></div></section>'; throw e;
 }
 const cam = { pitch: -0.2, lean: 0, dx: 0, dy: 0, fov: settings.fov, using: false, calm: settings.calm, free: true, pos: new THREE.Vector3(), look: new THREE.Vector3() };
@@ -58,7 +59,8 @@ function fresh(data) { game = createGame(data); tool = 1; hud.reset(game); view.
 
 const api = {
   game: () => game, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
-  setting(k, v) { settings[k] = v; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* kept for this visit only */ } audio.setVolume(settings); cam.fov = settings.fov; cam.calm = settings.calm; if (k === 'quality') view.setQuality(v === 'auto' ? 'medium' : v, game); redraw(); },
+  /** What the automatic graphics have settled on, in words */ looks() { const c = view.renderer.domElement; return `${settings.quality === 'auto' ? `Keeps a steady 60. Now: ${view.quality}, ` : ''}${c.width} by ${c.height}`; },
+  setting(k, v) { settings[k] = v; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* kept for this visit only */ } audio.setVolume(settings); cam.fov = settings.fov; cam.calm = settings.calm; if (k === 'quality') { if (v === 'auto') { view.setQuality(knew?.tier ?? first.tier, game, true); autoStart(); } else view.setQuality(v, game); } redraw(); },
   play() { screens.close(); audio.start(); mode = 'play'; cam.free = false; input.live = true; input.clear(); input.capture(); hud.show(true); if (notice) { hud.post(`<b>Saved game</b>${notice}`, 'news', 8); notice = null; } },
   shop: () => { screens.close(); openShop(); },
   toTitle() { save(); mode = 'title'; cam.free = true; hud.show(false); screens.title({ saved: true, notice: null }); },
@@ -81,7 +83,7 @@ function atCounter(dt) {
   if (!shotOf) { const c = view.camera; cam.pos.copy(c.position); cam.look.set(0, 0, -5).applyQuaternion(c.quaternion).add(c.position); cam.free = true; if (cam.pos.distanceTo(shotAt) > 26) { cam.pos.copy(shotAt); cam.look.copy(shotTo); } }
   shotOf = counter.limb; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
 }
-function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); setTimeout(() => { if (mode === 'pause' && rate.heavy) { lighten(); redraw(); } }, 120); }
 input.onUnlock = () => pause();
 input.onKey = (e) => {
   if (e.code === 'F3') { fpsOn = !fpsOn; if (!fpsOn) hud.fps(''); return true; }
@@ -111,7 +113,7 @@ function drain() {
     switch (e.type) {
       case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
       case 'cash': if (e.why === 'bag') break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
-      case 'empty': hud.pour(e.v, e.lucky); game.seen.empty = 1; hud.hush('bag'); break;
+      case 'empty': hud.pour(e.v, e.lucky); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
       case 'tough': hud.say(`${byHand(game) && game.stats.cutter < 4 ? 'Not with those.' : 'This grass is winning.'} It wants a ${MOWERS[e.need - 1].toLowerCase()} or better. Holes 1 and 2 are kinder.`, 3.4, 'tough'); break;
@@ -266,18 +268,18 @@ function idle() { // Title: a slow turn above the lawn, with the clubhouse in it
 }
 
 // ---- Keep it smooth on small laptops: draw a little less, long before it would show
-let slow = 0, fast = 0, win = 0, frames = 0, fps = 60;
+const first = guess(view.gpu), knew = settings.pace?.gpu === view.gpu ? settings.pace : null, rate = createPace({ at: knew ? knew.at : first.at }); let told = 0;
+function autoStart() { rate.reset(knew ? knew.at : first.at); view.setStep(rate.at); }
 function pace(dt) {
-  win += dt; frames++; if (win < 1) return; fps = frames / win; win = frames = 0;
-  if (fpsOn) hud.fps(`${Math.round(fps)} fps, ${view.renderer.info.render.calls} calls, ${(view.renderer.info.render.triangles / 1000).toFixed(0)}k tris, ${view.quality} x${view.dynamic.toFixed(2)}`);
-  if (settings.quality !== 'auto' || document.hidden || mode === 'shop') return;
-  slow = fps < 44 ? slow + 1 : 0; fast = fps > 57 ? fast + 1 : 0;
-  // First the far grass and a few pixels, then the lighter course. It never goes below three quarters, so it stays sharp.
-  if ((slow >= 2 || (slow && fps < 28)) && view.dynamic > 0.76) { view.dynamic = Math.max(0.75, view.dynamic - (fps < 28 ? 0.25 : 0.1)); view.resize(); slow = 0; } else if (slow >= 3 && view.quality === 'medium') { view.setQuality('low', game); slow = 0; } else if (fast >= 12 && view.dynamic < 1) { view.dynamic = Math.min(1, view.dynamic + 0.07); view.resize(); fast = 0; }
+  if (document.hidden || mode === 'pause') return; const auto = settings.quality === 'auto', turned = rate.frame(dt); if (auto && turned) { view.setStep(rate.at); remember(); }
+  if ((told -= dt) < 0) { told = 1; if (fpsOn) hud.fps(`${Math.round(rate.fps)} fps, ${view.renderer.info.render.calls} calls, ${(view.renderer.info.render.triangles / 1000).toFixed(0)}k tris, ${view.quality} step ${auto ? rate.at : 0}, ${view.renderer.domElement.width}x${view.renderer.domElement.height}`); }
 }
+function remember() { settings.pace = { gpu: view.gpu, tier: view.quality, at: rate.at }; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* it will find its feet again next time */ } }
+/** Changing to the lighter course takes a second, so it waits for a moment when nobody is mowing. */
+function lighten() { if (settings.quality !== 'auto' || !rate.heavy || view.quality === 'low') return; view.setQuality('low', game, true); rate.reset(3); view.setStep(3); remember(); }
 let manual = false, draw = true; // For the browser checks
 function frame(now) {
-  requestAnimationFrame(frame); if (manual) return; const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; const dt = Math.min(raw, 0.1); t += dt; tick(dt); pace(raw);
+  requestAnimationFrame(frame); if (manual) return; const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; const dt = Math.min(raw, 0.1); t += dt; pace(raw); tick(dt);
 }
 function tick(dt) {
   if (mode === 'shop') { game.grubb.step(dt); atCounter(dt); counter.live(); if (draw) view.frame(dt, game, cam); audio.update(dt, { player: game.player, using: false, stats: game.stats, tool, progress: 0, live: false }); return; }
@@ -288,5 +290,6 @@ function tick(dt) {
   if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
   audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game), surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
+if (settings.quality === 'auto') { if (knew && knew.tier !== view.quality) view.setQuality(knew.tier, game, true); autoStart(); }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, HELD, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 40; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
