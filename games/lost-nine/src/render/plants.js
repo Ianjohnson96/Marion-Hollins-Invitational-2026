@@ -168,7 +168,7 @@ export function createBrambles(hole) {
     Cell c = cellAt(aP.xz); float up = c.kind > 2.5 && c.kind < 3.5 ? c.h : 0.;
     float ca = cos(aP.w), sa = sin(aP.w), s = .95 + .5 * aS.x; vec3 q = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca);
     vec3 transformed = aP.xyz + q * vec3(s * 1.15, up * (.6 + .95 * aS.x * aS.x), s * 1.15); transformed.x += sin(uTime * 1.3 + aP.x) * .03 * position.y;
-    if (up < .06) transformed.y -= 9.; vTint = mix(vec3(.55), vec3(1.15), position.y); vTint = mix(vTint, vec3(1.5, 1.6, 1.7), uSnow * position.y * .6);
+    if (up < .06) transformed.y -= 9.; vTint = mix(vec3(.8), vec3(1.9), position.y); vTint = mix(vTint, vec3(1.9, 1.6, 1.7), uSnow * position.y * .6);
   `);
   return scatter(hole, crossed(3), mat, 4.2, (c) => hole.kind[c] === K.BRAMBLE, (r) => [r(), 0, 0, 0], 17);
 }

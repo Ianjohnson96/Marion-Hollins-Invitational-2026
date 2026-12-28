@@ -112,14 +112,14 @@ export class View {
     if (!id) return; const h = this.held[id], sw = this.swing, e = 1 - this.draw, bob = Math.sin(this.bob) * 0.012 * Math.min(1, p.speed / 3), bob2 = Math.abs(Math.cos(this.bob)) * 0.014 * Math.min(1, p.speed / 3);
     const jig = using ? rand(0.0035) : 0;
     const pose = (x, y, z, rx, ry = 0, rz = 0) => { h.position.set(x + bob + this.swayX, y - bob2 - e * 0.5 + this.swayY + jig, z); h.rotation.set(rx, ry, rz); };
-    if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.42 - k * 0.08, -0.85 + (id === 'rake' ? k * 0.42 : 0) - (using ? 0.1 : 0), -0.3 - k * 0.12, 0.34, 0); }
+    if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.36 - k * 0.08, -0.85 + (id === 'rake' ? k * 0.42 : 0) - (using ? 0.1 : 0), -0.3 - k * 0.12, 0.34, 0); }
     else if (id === 'blower' || id === 'vac') pose(0.3, -0.36, -0.72 + this.kick * 0.06, using ? -0.12 : -0.22, 0.09);
     else if (id === 'jet') pose(0.02, -0.56 + (using ? rand(0.008) : 0), -0.95 + (using ? 0.08 : 0), 0.06);
     else if (id === 'loppers') { pose(0.1, -0.33, -1.0, 0.12, 0.08, 0.3); const o = 0.28 * (1 - Math.sin(sw * Math.PI)); h.userData.a.rotation.y = o; h.userData.b.rotation.y = -o; }
     else if (id === 'chainsaw') { pose(0.26, -0.34 + (using ? rand(0.004) : 0), -0.72 - (using ? 0.1 : 0), using ? 0.02 : 0.1, 0.13, using ? 0.35 : 0.1); h.userData.bar.position.z = using ? rand(0.006) : 0; }
-    else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.4 - k * 0.12, -0.9 + k * 0.3, -0.2 - k * 0.16, 0.34, 0); }
+    else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.33 - k * 0.12, -0.9 + k * 0.3, -0.2 - k * 0.16, 0.34, 0); }
     else if (id === 'washer') pose(0.27, -0.29, -0.62 + (using ? rand(0.004) : 0), -0.02, 0.16);
-    else if (id === 'hammer') { const k = sw > 0.62 ? (1 - sw) / 0.38 : sw / 0.62, a = sw > 0.62 ? lerp(0.35, -1.75, 1 - (sw - 0.62) / 0.38) : lerp(0.35, -1.75, sw / 0.62); pose(0.36 - k * 0.14, -0.42 + k * 0.08, -0.95 - k * 0.18, a * (sw > 0 ? 1 : 1), 0, -0.22 * (1 - k)); if (sw <= 0) h.rotation.x = 0.35; }
+    else if (id === 'hammer') { const k = sw > 0.62 ? (1 - sw) / 0.38 : sw / 0.62, a = sw > 0.62 ? lerp(0.35, -1.75, 1 - (sw - 0.62) / 0.38) : lerp(0.35, -1.75, sw / 0.62); pose(0.42 - k * 0.2, -0.5 + k * 0.1, -1.15 - k * 0.18, a * (sw > 0 ? 1 : 1), 0, -0.22 * (1 - k)); if (sw <= 0) h.rotation.x = 0.35; }
     else if (id === 'dynamite') pose(0.3, -0.3 + Math.sin(sw * 3.14) * 0.3, -0.85 - Math.sin(sw * 3.14) * 0.4, 0.25, 0, -0.2);
   }
 
@@ -159,7 +159,7 @@ export class View {
     const { scene, camera, hole, particles } = this, p = game.player, s = game.stats, t = this.t += dt, u = gridUniforms, y = (x, z) => hole.y(x, z), def = hole.def;
     u.uTime.value = t; this.syncGrid(); this.syncTools(game);
     // Camera
-    const riding = p.tool === 1 && s.ride > 0, want = p.tool === 1 && s.ride === 2 ? 2.55 : riding ? 1.72 : 1.62; this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-7 * dt));
+    const riding = p.tool === 1 && s.ride > 0, want = p.tool === 1 && s.ride === 2 ? 2.95 : riding ? 1.72 : 1.62; this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-7 * dt));
     this.bob += p.speed * dt * (riding ? 1.2 : 2.55); const amp = (cam.calm ? 0 : 1) * Math.min(1, p.speed / 3) * (riding ? 0.012 : 0.034);
     const g0 = y(p.x, p.z), wet = hole.surfaceAt(p.x, p.z) === S.WATER; this.groundY = lerp(this.groundY ?? g0, g0, 1 - Math.exp(-14 * dt)); if (Math.abs(this.groundY - g0) > 2) this.groundY = g0;
     this.shake = Math.max(0, this.shake - dt * 1.9); const sh = cam.calm ? 0 : this.shake * this.shake * 0.09;

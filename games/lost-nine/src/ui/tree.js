@@ -60,11 +60,11 @@ export function createTree(root, { game, onBuy, onClose, sound }) {
   const thick = (id) => 4 + Math.sqrt(weight(id)) * 5.2;
 
   function leafCluster(p, grown, tint, full) {
-    const r = makeRng(p.n.id.length * 97 + p.n.id.charCodeAt(0) * 13 + p.n.id.charCodeAt(1)), n = Math.round(13 * grown);
+    const r = makeRng(p.n.id.length * 97 + p.n.id.charCodeAt(0) * 13 + p.n.id.charCodeAt(1)), n = Math.round(26 * grown);
     for (let i = 0; i < n; i++) {
-      const a = r() * 6.283, d = 27 + r() * 25, s = (6 + r() * 7) * Math.min(1, grown * 1.4 - i / 40), sway = Math.sin(t * 1.4 + i + p.x) * 0.12; const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * 0.9, k = r();
+      const a = r() * 6.283, d = 22 + Math.sqrt(r()) * 50, s = (9 + r() * 10) * Math.max(0.3, Math.min(1, grown * 1.5 - i / 60)), sway = Math.sin(t * 1.4 + i + p.x) * 0.12; const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * 0.9, k = r();
       c.save(); c.translate(x, y); c.rotate(a + sway + 1.57); c.fillStyle = k < 0.45 ? '#6fa03f' : k < 0.8 ? '#8dbb4e' : '#4f8439'; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.8, 0, 0, s); c.quadraticCurveTo(-s * 0.8, 0, 0, -s); c.fill(); c.restore();
-      if (full && i % 4 === 0) { c.fillStyle = tint; for (let q = 0; q < 5; q++) { c.beginPath(); c.arc(x + Math.cos(q * 1.257 + a) * 4.4, y + Math.sin(q * 1.257 + a) * 4.4, 3.7, 0, 7); c.fill(); } c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); }
+      if (full && i % 6 === 0) { c.fillStyle = tint; for (let q = 0; q < 5; q++) { c.beginPath(); c.arc(x + Math.cos(q * 1.257 + a) * 4.4, y + Math.sin(q * 1.257 + a) * 4.4, 3.7, 0, 7); c.fill(); } c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); }
     }
   }
 

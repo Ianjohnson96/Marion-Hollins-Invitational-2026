@@ -122,8 +122,8 @@ export function createWater(hole, look) {
         vec3 col = mix(deep, sky, fr) + uSunCol * pow(max(dot(R, uSunDir), 0.), 220.) * 3.;
         float a = mix(.72, 1., fr);
         if (c.kind > 4.5 && c.kind < 5.5 && c.h > .01) {
-          float n = vnoise(xz * 2.2), m = vnoise(xz * 26.), l = vnoise(xz * 9.);
-          col = mix(${glc('#5d7a22')}, ${glc('#9db53c')}, n * .55 + m * .45); col = mix(col, ${glc('#47602a')}, smoothstep(.62, .8, l)); col *= .62 + .5 * max(uSunDir.y, .35); a = 1.;
+          float n = vnoise(xz * 1.1), m = vnoise(xz * 34.), l = vnoise(xz * 5. + n * 3.);
+          col = mix(${glc('#5f7a3a')}, ${glc('#93a650')}, n * .6 + m * .4); col = mix(col, ${glc('#4c6636')}, smoothstep(.5, .9, l) * .55); col *= .62 + .5 * max(uSunDir.y, .35); a = 1.;
         }
         float f = smoothstep(fogR.x, fogR.y, distance(cameraPosition, vWorld)); col = mix(col, fogC, f);
         gl_FragColor = vec4(col, a);

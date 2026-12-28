@@ -33,7 +33,7 @@ let view;
 try { view = new View(canvas, settings.quality === 'auto' ? 'medium' : settings.quality); } catch (e) {
   ui.innerHTML = '<section class="screen sheet"><div><h2>The mower will not start</h2><p>This browser could not open a 3D view. Turn on hardware acceleration in its settings, or try Chrome or Edge, then reload.</p></div></section>'; throw e;
 }
-const cam = { pitch: -0.14, lean: 0, dx: 0, dy: 0, fov: settings.fov, using: false, calm: settings.calm, free: true, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const cam = { pitch: -0.2, lean: 0, dx: 0, dy: 0, fov: settings.fov, using: false, calm: settings.calm, free: true, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 view.load(game);
 
 const hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
@@ -57,7 +57,7 @@ const api = {
   putt() { screens.close(); startPutt(); },
 };
 const screens = createScreens(ui, api);
-function face(yaw) { input.yaw = yaw; input.pitch = -0.14; }
+function face(yaw) { input.yaw = yaw; input.pitch = -0.2; }
 function toolNews(n) { const k = { 2: ['Loppers and a sand rake', 'Press 3 for the brambles and 4 for the bunkers.'], 3: ['A net on a long pole', 'Press 5, stand at the water and scoop.'], 4: ['A hammer', 'Press 7. You know what to do.'], 6: ['A pressure washer', 'Press 6 for the paths. Dirt pays on the spot, so no bag.'] }[n]; if (k && !game.seen[`tool${n}`]) { game.seen[`tool${n}`] = 1; hud.post(`<b>${k[0]}</b>${k[1]}`, 'news', 8); } }
 
 function openTree() { if (mode !== 'play') { if (mode !== 'pause') return; } mode = 'tree'; input.live = false; input.release(); hud.show(false); hud.hush('tree'); game.seen.tree = 1; audio.ui('open'); tree.show(); }
@@ -80,7 +80,8 @@ addEventListener('pagehide', () => save()); addEventListener('resize', () => vie
 /** Pass on what happened in the rules to eyes and ears. */
 function drain() {
   for (const e of game.events.splice(0)) {
-    audio.event(e); view.react(e, game);
+    try { audio.event(e); } catch (err) { console.error(err); } // A bad sound must not stop the mowing.
+    view.react(e, game);
     switch (e.type) {
       case 'cash': if (e.why === 'bag') hud.float(`+${money(e.v)}`, 'big'); else if (!['letter', 'job', 'hole', 'find'].includes(e.why)) hud.cash(e.v); break;
       case 'empty': if (e.lucky) hud.float('Double!', 'big'); game.seen.empty = 1; hud.hush('bag'); break;
@@ -109,7 +110,7 @@ function runFinale(dt) {
 // ---- Putting out
 const PUTT_LINES = ['', 'Hole in one putt. The Committee has checked the hole for magnets.', 'Two putts. Tidy.', 'Three putts. The gopher looked away, out of respect.', 'Four putts. It broke left, then right, then your heart.', 'Five putts. Gerald has started to graze.', 'Six putts. The Committee has called it "in".'];
 function startPutt() { mode = 'putt'; putt = createPutt(game.hole); const b = putt.ball, c = putt.cup; input.yaw = Math.atan2(-(c.x - b.x), -(c.z - b.z)); input.pitch = -0.3; input.live = true; input.clear(); input.capture(); putt.p = 0; putt.charge = false; putt.yaw = input.yaw; hud.show(false); view.ball.visible = true; cam.free = true; cine.textContent = ''; ui.dataset.putt = '1'; say('Hold to swing back, let go to putt'); }
-function say(text) { cine.style.fontSize = '24px'; cine.textContent = text; cine.classList.toggle('on', !!text); if (!text) cine.style.fontSize = ''; }
+function say(text) { cine.style.fontSize = '24px'; cine.style.bottom = text ? '17vh' : ''; cine.textContent = text; cine.classList.toggle('on', !!text); if (!text) cine.style.fontSize = ''; }
 function runPutt(dt) {
   const q = putt, b = q.ball, h = game.hole, using = input.using;
   if (!q.moving && !q.holed) {
@@ -128,7 +129,7 @@ function runPutt(dt) {
   power.hidden = q.moving || q.holed; power.firstChild.style.width = `${q.p * 100}%`;
 }
 function endPutt(quit) {
-  view.ball.visible = view.aimLine.visible = false; power.hidden = true; audio.roll(0); input.live = false; input.release(); say(''); const e = view.lastResult, rec = game.rec; mode = 'result';
+  view.ball.visible = view.aimLine.visible = false; power.hidden = true; audio.roll(0); input.live = false; input.release(); say(''); cine.style.bottom = ''; const e = view.lastResult, rec = game.rec; mode = 'result';
   if (quit) { putt = null; screens.result(e); return; }
   const n = putt.putts, pay = e.bonus * 0.5 * puttBonus(n); rec.best = Math.min(rec.best ?? 9, n); game.totals.putts += n; game.earnCash(pay, 'putt'); game.events.length = 0; putt = null; save(); screens.result({ ...e, putt: { putts: n, pay, line: PUTT_LINES[n] } });
 }
@@ -193,15 +194,16 @@ function pace(dt) {
   slow = fps < 44 ? slow + 1 : 0; fast = fps > 57 ? fast + 1 : 0;
   if (slow >= 2 && view.dynamic > 0.62) { view.dynamic = Math.max(0.6, view.dynamic - 0.13); view.resize(); slow = 0; } else if (slow >= 4 && view.quality === 'medium' && ++bad) { view.setQuality('low', game); slow = 0; } else if (fast >= 12 && view.dynamic < 1) { view.dynamic = Math.min(1, view.dynamic + 0.07); view.resize(); fast = 0; }
 }
+let manual = false, draw = true; // For the browser checks
 function frame(now) {
-  requestAnimationFrame(frame); const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; const dt = Math.min(raw, 0.1); t += dt; tick(dt); pace(raw);
+  requestAnimationFrame(frame); if (manual) return; const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; const dt = Math.min(raw, 0.1); t += dt; tick(dt); pace(raw);
 }
 function tick(dt) {
   if (mode === 'tree') { audio.update(dt, { player: game.player, using: false, stats: game.stats, tool, progress: 0, live: false }); return; }
   if (mode === 'play') play(dt); else if (mode === 'title') idle(dt); else if (mode === 'finale') { cam.using = false; runFinale(dt); } else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
-  if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; view.frame(dt, game, cam);
+  if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
   audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: leafModes(game.stats)[game.player.leafMode] ?? 'rake', surface: game.hole.surfaceAt(game.player.x, game.player.z), snow: !!game.hole.def.snow, progress: game.overall(), live: mode === 'play' || mode === 'finale' || mode === 'putt' || mode === 'result', combo: game.combo.level });
 }
 idle(0); screens.title({ saved, notice }); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.lost = { get game() { return game; }, view, input, cam, tick, api, K, tree, screens, drain, get mode() { return mode; }, set tool(n) { tool = n; } };
+if (new URLSearchParams(location.search).has('debug')) window.lost = { get game() { return game; }, view, input, cam, tick, api, K, tree, screens, drain, get mode() { return mode; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };

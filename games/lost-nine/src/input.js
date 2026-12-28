@@ -8,7 +8,7 @@ const WORK_KEYS = new Set(['Space']);
 export function createInput(canvas, settings) {
   const keys = new Set(), press = new Set();
   const input = {
-    yaw: 0, pitch: -0.14, dx: 0, dy: 0, mouse: false, auto: false, live: false, locked: false, canLock: true, wheel: 0, onUnlock: null, onKey: null,
+    yaw: 0, pitch: -0.2, dx: 0, dy: 0, mouse: false, auto: false, live: false, locked: false, canLock: true, wheel: 0, onUnlock: null, onKey: null,
     down: (c) => keys.has(c), hit: (c) => press.delete(c), clear() { keys.clear(); press.clear(); this.mouse = false; this.wheel = 0; },
     get x() { return (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); }, get z() { return (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0); },
     get using() { return this.mouse || [...WORK_KEYS].some((k) => keys.has(k)); },
