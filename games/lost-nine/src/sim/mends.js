@@ -21,7 +21,7 @@ export function mendOn(game, h, o, dt, by = 'mend') {
   if (o.type === 'sprinkler' && !o.burst && o.t > m.work * 0.4) { o.burst = true; game.events.push({ type: 'burst', x: o.x, z: o.z, you: by === 'mend' }); }
   if (o.t < m.work) { tally(h, o.type); return false; }
   o.done = true; h.changes++; tally(h, o.type); game.earnCash(m.pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), by, o.x, o.z);
-  game.events.push({ type: 'mended', what: o.type, x: o.x, z: o.z, by }); return true;
+  game.totals.mended = (game.totals.mended ?? 0) + 1; game.events.push({ type: 'mended', what: o.type, x: o.x, z: o.z, by }); return true;
 }
 
 /** Roll out turf over bare ground. @returns {number} squares covered */

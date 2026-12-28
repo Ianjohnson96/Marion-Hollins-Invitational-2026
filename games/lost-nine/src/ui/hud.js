@@ -1,6 +1,7 @@
 import { JOBS, doneAt } from '../sim/hole.js';
 import { toolsOwned } from '../sim/game.js';
 import { CARRY, look } from '../data/ladders.js';
+import { ODD } from '../data/oddjobs.js';
 import { BAGS, bagSvg } from './bags.js';
 import { svg } from './icons.js';
 import { money, pour } from './format.js';
@@ -13,15 +14,15 @@ const VIEW = 1.05; // Radians of the world the compass shows to each side
 
 export function createHud(root) {
   const el = document.createElement('div'); el.className = 'hud';
-  el.innerHTML = `<div class="card"><h2></h2><div class="whole"><i><b></b></i><em></em></div><ul></ul><p class="next"></p></div>
-    <div class="compass"><i></i></div>
+  el.innerHTML = `<div class="card"><h2></h2><div class="whole"><i><b></b></i><em></em></div><ul></ul><div class="job" hidden><span></span><p></p><i><b></b></i></div></div>
+    <div class="compass"><i></i></div><div class="tip" role="status"><p></p><i><b></b></i></div>
     <div class="money"><strong></strong><span class="streak"><i></i><b></b></span><button type="button" class="shopbtn" tabindex="-1">Upgrades <kbd>Tab</kbd><em hidden></em></button></div>
     <div class="dot"></div><div class="pour" aria-hidden="true"><b></b><span></span></div><div class="floats"></div><div class="act" hidden><p></p><i><b></b></i></div><div class="prompt" role="status"></div><ol class="belt"></ol>
     <div class="bag"><div></div><p></p></div>
     <div class="mark bin" hidden><span></span></div><div class="mark shop" hidden><span></span></div><div class="mark mess" hidden></div><div class="mark mend" hidden><span></span></div><div class="soak"></div><div class="says"></div><div class="banner"><h2></h2><p></p></div><aside class="letters"></aside><p class="fps" hidden></p>`;
   root.append(el);
   const $ = (s) => el.querySelector(s), jobs = $('.card ul'), belt = $('.belt'), floats = $('.floats'), prompt = $('.prompt'), letters = $('.letters'), compass = $('.compass'), act = $('.act'), says = $('.says'), banner = $('.banner');
-  let key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
+  let jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
 
   return {
     el, onShop(f) { $('.shopbtn').addEventListener('click', f); },
@@ -29,12 +30,13 @@ export function createHud(root) {
       key = ''; beltKey = ''; bagKey = -1; pours = null; $('.pour').classList.remove('on'); shownCash = game.cash; queue.length = 0; letters.replaceChildren(); for (const q of points) q.m.remove(); points.length = 0;
       const add = (text, x, z, n) => { const m = document.createElement('b'); m.innerHTML = `<s></s><span>${text}</span>`; compass.append(m); points.push({ m, x, z, n }); }; for (const d of game.course.holes) add(d.id, d.tee[0], d.tee[1], d.id); add('Yard', game.course.yard.x, game.course.yard.z, 0);
     },
-    update(dt, game, { affordable, auto, shop, next }) {
+    update(dt, game, { affordable, auto, shop, tip }) {
       const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = [...toolsOwned(game), 'E'], k = game.at + ids.join() + game.rec.finished + own.length;
       if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds || h.def.path ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
       for (const li of jobs.children) { const b = li.querySelector('b'); if (!b) continue; const id = li.dataset.id, q = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); b.style.width = `${q * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(q * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
       if ((pctT -= dt) < 0) { pctT = 0.3; const n = game.percent(game.at); $('.whole b').style.width = `${n}%`; $('.whole em').textContent = n >= 100 ? 'Restored' : `${n}% restored`; for (const q of points) if (q.n) q.m.firstChild.style.width = `${game.percent(q.n)}%`; }
-      const nx = $('.next'); if (nx.innerHTML !== next) nx.innerHTML = next;
+      const J = game.board.now, jb = $('.job'); jb.hidden = !J; if (J) { const O = ODD[J.id], t = `${J.text} <b>${money(J.pay)}</b>`; if (jobKey !== t) { jobKey = t; jb.firstChild.innerHTML = svg(O.icon, 20); jb.children[1].innerHTML = t; } jb.lastChild.firstChild.style.width = `${game.board.progress() * 100}%`; }
+      const tp = $('.tip'); tp.classList.toggle('on', !!tip && bannerT <= 0); if (tip) { if (tipKey !== tip.html) { if (tipKey && tip.key !== tipWas) { tp.classList.remove('new'); void tp.offsetWidth; tp.classList.add('new'); } tipKey = tip.html; tipWas = tip.key; tp.firstChild.innerHTML = tip.html; } tp.lastChild.hidden = tip.part < 0; tp.lastChild.firstChild.style.width = `${Math.min(1, tip.part) * 100}%`; }
       let target = game.cash; if (pours) { // Coins still on their way are not in your pocket yet
         pours.t += dt; const k = Math.min(1, pours.t / pours.secs), e = k * k * (3 - 2 * k); target -= pours.v * (1 - e); $('.pour b').textContent = `+${money(pours.v * e)}`; if (k >= 1 && !pours.done) { pours.done = true; $('.pour').classList.add('done'); $('.money').classList.remove('bump'); void $('.money').offsetWidth; $('.money').classList.add('bump'); } if (pours.t > pours.secs + 0.7) { pours = null; $('.pour').classList.remove('on', 'done'); }
       }

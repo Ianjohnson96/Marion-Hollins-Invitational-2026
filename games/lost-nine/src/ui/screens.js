@@ -1,3 +1,5 @@
+import { svg } from './icons.js';
+import { ODD } from '../data/oddjobs.js';
 import { FINDS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
 import { drawMap } from './map.js';
@@ -30,8 +32,14 @@ export function createScreens(root, api) {
     },
     settings(done) {
       const s = api.settings, range = (k, label, a, b, st) => `<label>${label}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`, tick = (k, label) => `<label>${label}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
-      open('sheet', `<div><h2>Settings</h2><div class="set">${range('fx', 'Sound effects', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}${range('sensitivity', 'Look speed', 0.3, 3, 0.1)}${range('fov', 'Field of view', 60, 95, 1)}<label>Graphics<select data-k="quality">${[['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([v, t]) => `<option value="${v}" ${s.quality === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small data-looks>${api.looks()}</small></label>${tick('calm', 'Less camera movement')}${tick('invert', 'Flip up and down')}</div><div class="row"><button class="go" data-do="done">Done</button></div></div>`, { done }, done);
+      open('sheet', `<div><h2>Settings</h2><div class="set">${range('fx', 'Sound effects', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}${range('sensitivity', 'Look speed', 0.3, 3, 0.1)}${range('fov', 'Field of view', 60, 95, 1)}<label>Graphics<select data-k="quality">${[['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([v, t]) => `<option value="${v}" ${s.quality === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small data-looks>${api.looks()}</small></label>${tick('hints', 'Suggestions')}${tick('calm', 'Less camera movement')}${tick('invert', 'Flip up and down')}</div><div class="row"><button class="go" data-do="done">Done</button></div></div>`, { done }, done);
       el.querySelectorAll('[data-k]').forEach((i) => i.addEventListener(i.type === 'range' ? 'input' : 'change', () => { api.setting(i.dataset.k, i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value); el.querySelector('[data-looks]').textContent = api.looks(); }));
+    },
+    /** Three notes on a board. Take one, or put the one in your pocket back. */
+    board() {
+      const B = api.game().board, note = (n, i) => `<li style="--tilt:${[-1.6, 1.1, -0.5][i % 3]}deg"><button type="button" data-do="take" data-n="${i}">${svg(ODD[n.id].icon, 30)}<h3>${n.text}</h3><p>${n.says}</p><b>${money(n.pay)}</b></button></li>`, J = B.now;
+      open('sheet odd', `<div><h2>Odd jobs</h2><p>${J ? 'You have one on the go. Swap it for another whenever you like, it costs nothing.' : 'Take a note. There is no hurry, and Grubb pays cash.'}</p>${J ? `<div class="mine">${svg(ODD[J.id].icon, 26)}<div><h3>${J.text}</h3><i><b style="width:${B.progress() * 100}%"></b></i></div><b>${money(J.pay)}</b><button class="plain" data-do="drop" data-quiet>Put it back</button></div>` : ''}<ul>${B.notes.map(note).join('')}</ul><div class="row"><button class="go" data-do="ok">${J ? 'Back to it' : 'Not now'}</button></div></div>`,
+        { ok: () => api.play(), take: (b) => { api.takeJob(+b.dataset.n); }, drop: () => { B.drop(); S.board(); } }, () => api.play());
     },
     map() {
       const g = api.game(), ride = !!g.built.doors;

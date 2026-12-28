@@ -1,5 +1,6 @@
 /** Line icons on a 24 x 24 grid, used by the yard's price lists and the tool belt. */
 export const ICONS = {
+  leaf: 'M5 19C4 10 9 4 20 4c0 11-6 16-15 15zM5 19l8-8M9 15v-4M13 11h-3', flag: 'M6 21V3l12 4l-12 5M3 21h7', map: 'M3 6l6-2l6 2l6-2v14l-6 2l-6-2l-6 2zM9 4v14M15 6v14',
   mower: 'M3 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 17h6M15 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 14V11h9l3 3M15 11L20 4h2',
   blade: 'M4 20L18 6c2-2 3-3 2-4c-6 1-11 6-14 12zM4 20l3-1M9 11l4 4', width: 'M3 12h18M7 8l-4 4l4 4M17 8l4 4l-4 4M12 5v14', drop: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM9 15a3 3 0 0 0 3 3',
   engine: 'M5 9h3l2-2h5l2 3h2v7h-3l-1 2H8l-3-3zM2 11v5M2 13h3M11 4h4M13 4v3M21 11v5', gauge: 'M3 17a9 9 0 1 1 18 0M12 17l5-6M6 17h1M17 17h1M12 8v1M8 11l.6.6', stripes: 'M4 20L8 4h2L7 20M11 20l1-16h2l-1 16M17 20L16 4h2l3 16',

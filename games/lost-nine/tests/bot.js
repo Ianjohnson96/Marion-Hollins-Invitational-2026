@@ -88,6 +88,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
         if (shop.d <= 0) { for (const limb in SPECIALS) if (!g.specials[limb] && g.shopAt(limb).d <= 0) fitSpecial(g, limb, SPECIALS[limb][0].id); for (let n = next, k = 0; n && k < 6 && g.shopAt(n.limb).d <= 0; n = shopping(), k++) { buy(g, n.id); buys.push({ t: g.totals.time, id: n.id }); } errand = shopping() && g.shopAt(shopping().limb).d < 25 ? 0 : s.shopRange > 1 ? 6 : 12; } else { // A real player waits until it is worth the walk
           const worth = shop.d < 30 || errand < -45 || g.cash > 3 * cost(next, g.owned[next.id] ?? 0); if (worth) { g.step(dt, travel(shop.x, shop.z, dt, 0.8)[0]); return; } }
       }
+      if (!g.board.now && g.shopAt().d <= 0) { const i = g.board.notes.findIndex((n) => ['clip', 'bags', 'leaves', 'hole'].includes(n.id)); if (i >= 0) g.board.take(i); } // It takes whichever odd job it was going to do anyway
       const fix = repair();
       if (fix && (g.site?.id === fix.id && !g.site.far || errand < 0 || Math.hypot(p.x, p.z) < 34)) {
         const f = frontOf(g.course.buildings[fix.id]); if (g.site?.id === fix.id && !g.site.far) { g.step(dt, { yaw, interact: g.action?.id === 'repair', holding: true, using: false }); if (g.built[fix.j.id]) buys.push({ t: g.totals.time, id: fix.j.id }); return; }

@@ -1,4 +1,4 @@
-import { BAYS, COURSES, frontOf } from '../data/course.js';
+import { BAYS, BOARD, COURSES, frontOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
 import { MENDS, greenOf, JOBS, OBJECTS, S, doneAt } from './hole.js';
@@ -11,6 +11,7 @@ import { createGags } from './gags.js';
 import { createGuests } from './guests.js';
 import { createHire } from './carts.js';
 import { createMechanic } from './mechanic.js';
+import { createBoard } from './board.js';
 import { blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
@@ -30,7 +31,7 @@ export function createGame(data = null) {
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
     /** levels of the biscuit tin from courses before this one */ legacy: data?.legacy ?? 0, seen: data?.seen ?? {}, ended: data?.ended ?? false,
-    time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), paths: 0,
+    time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), /** the jobs board */ board: /** @type {any} */ (null), paths: 0,
     player: { x: sx, z: sz, vx: 0, vz: 0, yaw: data?.yaw ?? 0.95, tool: 1, leafMode: 0, mowYaw: data?.yaw ?? 0.95, load: 0, working: false, speed: 0, cart: 0 },
     /** Gerald and his cart. The bins on each hole are always there; Gerald is the one that comes to you. */
     trailer: { x: 0.6, z: 8.2, yaw: 0.4, path: /** @type {number[][]} */ ([]), moving: false },
@@ -159,7 +160,7 @@ export function createGame(data = null) {
         this.earnCash(this.leafValue(h) * this.comboNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
       this.siteTick(dt, input); stepMends(this, dt, input); swingPlanks(this, dt, p.yaw);
-      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
+      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); this.board.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
       pickUp(this); this.lookAround(); this.act(input);
       if ((this.jobLook -= dt) <= 0) { this.jobLook = 0.2; this.checkJobs(); if ((this.bagTick = (this.bagTick ?? 0) + 1) % 5 === 0) this.watchBag(); }
     },
@@ -183,6 +184,7 @@ export function createGame(data = null) {
       }
       const m = this.mend; if (m) list.push(m.pile ? { id: 'planks', do: () => { this.arms = 1; this.events.push({ type: 'planks', x: p.x, z: p.z }); } } : m.turf ? { id: 'turf', done: m.h.progress('turf') } : { id: 'mend', what: m.o.type, need: m.need, done: m.o.t / MENDS[m.o.type].work });
       if (this.bag.units > 0 && this.bin.d < s.throwRange) list.push({ id: 'bin', do: () => this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand') });
+      if (this.board.near()) list.push({ id: 'board', do: () => this.events.push({ type: 'openboard' }) });
       const limb = this.station(), shop = limb ? null : this.shopAt(); if (limb || (s.shopRange === 1 && shop.all && !shop.d && Math.hypot(shop.x - p.x, shop.z - p.z) < 3.4)) list.push({ id: 'shop', limb, do: () => this.events.push({ type: 'openshop', limb }) });
       if (this.rec.finished && !this.hole.def.grounds && !this.hole.def.path) { const [gx, gz, gr] = greenOf(this.hole.def); if (Math.hypot(gx - p.x, gz - p.z) < gr - 1) list.push({ id: 'putt', best: this.rec.putt, do: () => this.events.push({ type: 'putt' }) }); }
       this.action = list[0] ?? null;
@@ -212,6 +214,7 @@ export function createGame(data = null) {
       for (const b of this.near(p.x, p.z, 1)) if (!b.def.noBin) push(b.def.trailer[0], b.def.trailer[1], 1.1);
       if (s.gerald) this.makeWay(dt);
       if (Math.abs(p.x + 12) < 14) for (const i of this.parked()) if (BAYS[i][3]) push(BAYS[i][0], BAYS[i][1], BAYS[i][3] + 0.3);
+      if (Math.abs(p.x + 12) < 14) push(BOARD.x, BOARD.z, 0.75);
       w.collide(p, carting || riding ? 0.45 : 0.3);
       p.speed = Math.hypot(p.vx, p.vz);
       p.mowYaw = turn(p.mowYaw, p.yaw, 1 - Math.exp(-(s.ride > 2 ? 3 : riding ? 5 : 12) * dt));
@@ -251,7 +254,7 @@ export function createGame(data = null) {
         const rec = this.logOf(h.def.id);
         h.def.finds.forEach(([x, z], i) => {
           if (rec.finds.includes(i) || Math.hypot(x - p.x, z - p.z) > 1.4) return;
-          rec.finds.push(i); this.earnCash(FIND_PAY * this.payOf(h) * this.stats.findPay * this.stats.income, 'find', x, z);
+          rec.finds.push(i); this.totals.finds = (this.totals.finds ?? 0) + 1; this.earnCash(FIND_PAY * this.payOf(h) * this.stats.findPay * this.stats.income, 'find', x, z);
           this.events.push({ type: 'find', i, x, z, hole: h.def.id });
         });
       }
@@ -311,7 +314,7 @@ export function createGame(data = null) {
   };
   for (const h of game.holes) for (const id of game.logOf(h.def.id).jobsDone ?? []) if (h.jobs[id]) h.jobs[id].done = true;
   game.shows = createShows(game); game.gags = createGags(game); game.guests = createGuests(game); game.hire = createHire(game); game.grubb = createMechanic(game);
-  game.refresh(); game.bin = game.bins()[0]; game.act({});
+  game.refresh(); game.board = createBoard(game, data?.job); game.bin = game.bins()[0]; game.act({});
   return game;
 }
 export { greenOf };

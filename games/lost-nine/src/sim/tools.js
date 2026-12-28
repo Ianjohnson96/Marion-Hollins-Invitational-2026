@@ -234,7 +234,7 @@ export function damage(game, o, amount, by = 'smash') {
   const h = game.holes.find((q) => q.objects.includes(o)), id = Object.keys(JOBS).find((j) => JOBS[j].types?.includes(o.type));
   const v = OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), bulk = by === 'smash' ? OBJECTS[o.type].bulk : 0;
   if (bulk) { game.toBag(bulk, v * 0.6); game.earnCash(v * 0.4, by, o.x, o.z); } else game.earnCash(v, by, o.x, o.z); // A felled bush goes in the bag
-  game.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z });
+  if (o.type === 'bush' || o.type === 'sapling') game.totals.felled = (game.totals.felled ?? 0) + 1; game.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z });
   if (id && h.jobs[id]) h.jobs[id].left--;
   if (o.type === 'mole' && h.spareMoles > 0 && (Math.random() < 0.5 || !h.objects.some((q) => q.type === 'mole' && q.hp > 0))) {
     const [x, z] = h.moleSpot(); h.spareMoles--;

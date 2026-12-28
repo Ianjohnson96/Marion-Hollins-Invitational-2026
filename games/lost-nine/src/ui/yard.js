@@ -14,9 +14,9 @@ const ORDER = Object.keys(LIMBS);
  * The counter at a station. The station itself stays in view on the left; this is its price list.
  * At a station you see that one alone. From a locker, by telephone, or just looking, you can turn to the others.
  */
-export function createCounter(root, { game, onBuy, onFit, onClose, sound }) {
+export function createCounter(root, { game, onBuy, onFit, onClose, onBoard, sound }) {
   const el = document.createElement('section'); el.className = 'counter'; el.tabIndex = -1; el.hidden = true; el.setAttribute('aria-label', 'Upgrades');
-  el.innerHTML = '<div class="sheet2"><header><nav aria-label="Stations"></nav><h2></h2><p class="how"></p><div class="lvl"><i></i><span></span></div></header><ul></ul><footer><q></q><p class="purse"></p><button class="back" type="button">Done <kbd>E</kbd></button></footer></div>'; root.append(el);
+  el.innerHTML = '<div class="sheet2"><header><nav aria-label="Stations"></nav><h2></h2><p class="how"></p><div class="lvl"><i></i><span></span></div></header><ul></ul><footer><q></q><p class="purse"></p><button class="odd" type="button" hidden>Odd jobs</button><button class="back" type="button">Done <kbd>E</kbd></button></footer></div>'; root.append(el);
   const $ = (s) => el.querySelector(s), list = $('ul'), nav = $('nav'), g = () => game();
   let limb = 'mowing', pick = null, at = /** @type {string|null} */ (null), fresh = null;
 
@@ -53,7 +53,7 @@ export function createCounter(root, { game, onBuy, onFit, onClose, sound }) {
     list.innerHTML = `${shop.d > 0 ? `<li class="note walk">You are only looking. Buy these ${g().stats.shopRange ? 'at any tee locker, or ' : ''}${S.at}, ${Math.round(shop.d)} m away.</li>` : ''}${waiting ? special() : ''}${[...r.ready].reverse().map(row).join('')}${r.poor.map(row).join('')}${waiting ? '' : special()}
       ${r.next.map(({ n: q, s }) => `<li class="later"><span class="ico">${svg(q.icon, 22)}</span><div><h3>${q.name}</h3><p>${s === 'gated' ? gate(q) : `After ${byId.get(q.req).name.replace(/^(?!Kevin|Gerald)./, (c) => c.toLowerCase())}`}</p></div></li>`).join('')}${r.rest ? `<li class="note">And ${r.rest} more after that.</li>` : ''}
       ${pairsMade()}${r.full.length ? `<li class="fitted"><h3>Fitted</h3><p>${r.full.map(({ n: q }) => `<span title="${q.show(q.ranks).replace(/"/g, '&quot;')}">${svg(q.icon, 18)}${q.name}</span>`).join('')}</p></li>` : ''}`;
-    $('.purse').innerHTML = `<b>${money(g().cash)}</b> to spend`; const q = g().grubb; $('q').textContent = q.sayFor > -6 || at ? q.say : ''; list.scrollTop = keep; fresh = null;
+    $('.odd').hidden = shop.d > 0; $('.purse').innerHTML = `<b>${money(g().cash)}</b> to spend`; const q = g().grubb; $('q').textContent = q.sayFor > -6 || at ? q.say : ''; list.scrollTop = keep; fresh = null;
   }
   const show = (id) => { pick = id; draw(); list.querySelector('.pick')?.scrollIntoView({ block: 'nearest' }); };
   function purchase(id, all) {
@@ -66,7 +66,7 @@ export function createCounter(root, { game, onBuy, onFit, onClose, sound }) {
   });
   const turnTo = (l) => { limb = l; pick = bestOf(l); list.scrollTop = 0; sound('hover'); draw(); };
   nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { turnTo(b.dataset.l); el.focus({ preventScroll: true }); } });
-  $('.back').addEventListener('click', () => onClose());
+  $('.back').addEventListener('click', () => onClose()); $('.odd').addEventListener('click', () => onBoard());
   return {
     el, get limb() { return limb; }, /** the station you are standing at, if you are */ get at() { return at; }, draw,
     affordable: () => Object.values(wants(g())).reduce((a, b) => a + b, 0),
