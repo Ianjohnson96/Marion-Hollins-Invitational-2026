@@ -19,9 +19,9 @@ npm run build     # finished game in dist/
 | `src/ui`, `src/audio.js`, `src/input.js` | Scorecard, tree, menus, sound, controls |
 | `tests/bot.js` | The simulated player that checks pacing |
 
-**Adding a hole or a course:** a hole is an entry in `holes` in `src/data/course.js`, with a trail that leads to it, plus
-its letters, finishing note and five lost things in `src/data/letters.js`. A course is an entry in `COURSES` in the same
-file. Starting the next course carries over a small, permanent bump to speed and cash. The tests check that everything
+**Adding a hole or a course:** a hole is an entry in `src/data/holes.js`, placed on the land with its trail in
+`src/data/course.js`, plus its letters, finishing note and five lost things in `src/data/letters.js`. A course is an entry in
+`COURSES` in `src/data/course.js`. Starting the next course carries over a small, permanent bump to speed and cash. The tests check that everything
 on a hole can be reached and finished.
 
 **How it is drawn:** `src/render/finish.js` is the last pass (glow, sunbeams, colour). `QUALITY` in `src/render/scene.js`
