@@ -5,7 +5,10 @@ export function createLeafMesh(L, autumn) {
   const tex = canvasTexture(64, 64, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(32, 2); c.bezierCurveTo(58, 14, 56, 44, 32, 60); c.bezierCurveTo(8, 44, 6, 14, 32, 2); c.fill(); c.strokeStyle = 'rgba(90,50,20,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(32, 6); c.lineTo(32, 62); for (let i = 0; i < 4; i++) { c.moveTo(32, 18 + i * 10); c.lineTo(48 - i * 2, 12 + i * 10); c.moveTo(32, 18 + i * 10); c.lineTo(16 + i * 2, 12 + i * 10); } c.stroke(); });
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 2, 1); q.rotateX(-Math.PI / 2);
   const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i)) * 0.45);
-  g.index = q.index; g.attributes.position = p; g.attributes.uv = q.attributes.uv; g.attributes.normal = q.attributes.normal;
+  // In autumn each leaf the rules know about is drawn as a small handful.
+  const handful = autumn ? 4 : 1, src = q.toNonIndexed(), P = [], U = [];
+  for (let k = 0; k < handful; k++) { const a = k * 2.3, d = k ? 0.9 + k * 0.22 : 0, c = Math.cos(a * 1.7), s = Math.sin(a * 1.7), z = 1 - k * 0.08; for (let i = 0; i < src.attributes.position.count; i++) { const x = src.attributes.position.getX(i) * z, zz = src.attributes.position.getZ(i) * z; P.push(x * c - zz * s + Math.cos(a) * d, src.attributes.position.getY(i) + k * 0.03, x * s + zz * c + Math.sin(a) * d); U.push(src.attributes.uv.getX(i), src.attributes.uv.getY(i)); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); q.dispose();
   const A = new THREE.InstancedBufferAttribute(new Float32Array(L.n * 4), 4), H = new THREE.InstancedBufferAttribute(L.hue, 1); A.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aA', A); g.setAttribute('aH', H);
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -13,8 +16,8 @@ export function createLeafMesh(L, autumn) {
   mat.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute vec4 aA; attribute float aH; varying vec3 vL;\n' + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
-      .replace('#include <begin_vertex>', `float sz = .15 + .09 * fract(aH * 7.3), a = aA.w; float air = step(.03, fract(aA.y * 0.) ); vec3 q = position * sz; float tl = sin(aH * 40.) * .4; q = vec3(q.x, q.y * cos(tl) - q.x * sin(tl), q.z); vec3 transformed = vec3(q.x * cos(a) - q.z * sin(a), q.y + .03 + fract(aH * 13.) * .03, q.x * sin(a) + q.z * cos(a)) + aA.xyz;
-        vL = aH < .3 ? ${cols[0]} : aH < .6 ? ${cols[1]} : aH < .8 ? ${cols[2]} : ${cols[3]};`);
+      .replace('#include <begin_vertex>', `float sz = ${autumn ? '.21 + .1' : '.15 + .09'} * fract(aH * 7.3), a = aA.w; vec3 q = position * sz; float tl = sin(aH * 40.) * .4; q = vec3(q.x, q.y * cos(tl) - q.x * sin(tl), q.z); vec3 transformed = vec3(q.x * cos(a) - q.z * sin(a), q.y + .03 + fract(aH * 13.) * .03, q.x * sin(a) + q.z * cos(a)) + aA.xyz;
+        float hh = fract(aH + floor(length(position.xz) * 2.) * .37); vL = hh < .3 ? ${cols[0]} : hh < .6 ? ${cols[1]} : hh < .8 ? ${cols[2]} : ${cols[3]};`);
     s.fragmentShader = 'varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vL;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
   };
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true;
