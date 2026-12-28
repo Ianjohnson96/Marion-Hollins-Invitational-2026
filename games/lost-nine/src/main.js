@@ -66,7 +66,7 @@ function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = fal
 input.onUnlock = () => pause();
 input.onKey = (e) => {
   if (e.code === 'F3') { fpsOn = !fpsOn; if (!fpsOn) hud.fps(''); return true; }
-  if (mode === 'tree') { if (e.code === 'Tab' || e.code === 'Escape') { closeTree(); return true; } return document.activeElement?.classList.contains('back') && e.key === 'Enter' ? false : tree.key(e.key); }
+  if (mode === 'tree') { if (e.code === 'Tab' || e.code === 'Escape') { closeTree(); return true; } return tree.key(e.key); }
   if (mode === 'play') { if (e.code === 'Tab') { openTree(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH') { pause(); screens.holes(); return true; } return false; }
   if (mode === 'putt') { if (e.code === 'Escape') { endPutt(true); return true; } return false; }
   if (mode === 'finale') { if (['Escape', 'Space', 'Enter'].includes(e.code) && finale.t > 1) { finale.t = 99; return true; } return false; }

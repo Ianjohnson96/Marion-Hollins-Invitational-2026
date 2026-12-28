@@ -114,7 +114,7 @@ export class View {
     const pose = (x, y, z, rx, ry = 0, rz = 0) => { h.position.set(x + bob + this.swayX, y - bob2 - e * 0.5 + this.swayY + jig, z); h.rotation.set(rx, ry, rz); };
     if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.36 - k * 0.08, -0.85 + (id === 'rake' ? k * 0.42 : 0) - (using ? 0.1 : 0), -0.3 - k * 0.12, 0.34, 0); }
     else if (id === 'blower' || id === 'vac') pose(0.3, -0.36, -0.72 + this.kick * 0.06, using ? -0.12 : -0.22, 0.09);
-    else if (id === 'jet') pose(0.02, -0.56 + (using ? rand(0.008) : 0), -0.95 + (using ? 0.08 : 0), 0.06);
+    else if (id === 'jet') pose(0.06, -0.66 + (using ? rand(0.008) : 0), -0.95 + (using ? 0.08 : 0), 0.06);
     else if (id === 'loppers') { pose(0.1, -0.33, -1.0, 0.12, 0.08, 0.3); const o = 0.28 * (1 - Math.sin(sw * Math.PI)); h.userData.a.rotation.y = o; h.userData.b.rotation.y = -o; }
     else if (id === 'chainsaw') { pose(0.26, -0.34 + (using ? rand(0.004) : 0), -0.72 - (using ? 0.1 : 0), using ? 0.02 : 0.1, 0.13, using ? 0.35 : 0.1); h.userData.bar.position.z = using ? rand(0.006) : 0; }
     else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.33 - k * 0.12, -0.9 + k * 0.3, -0.2 - k * 0.16, 0.34, 0); }

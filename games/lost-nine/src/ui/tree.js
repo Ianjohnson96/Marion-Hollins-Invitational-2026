@@ -33,7 +33,7 @@ function layout() {
 
 export function createTree(root, { game, onBuy, onClose, sound }) {
   const at = layout(), el = document.createElement('section');
-  el.className = 'tree'; el.hidden = true; el.setAttribute('aria-label', 'Upgrade tree');
+  el.className = 'tree'; el.tabIndex = -1; el.hidden = true; el.setAttribute('aria-label', 'Upgrade tree');
   el.innerHTML = `<canvas></canvas><header><h2>The upgrade tree</h2><p class="purse"></p></header><aside aria-live="polite"></aside><button class="back" type="button">Back to work <kbd>Tab</kbd></button><p class="help">Drag to look around, scroll to zoom. Arrow keys and Enter work too.</p>`;
   root.append(el);
   const cv = el.querySelector('canvas'), c = cv.getContext('2d'), side = el.querySelector('aside'), purse = el.querySelector('.purse');
@@ -75,7 +75,7 @@ export function createTree(root, { game, onBuy, onClose, sound }) {
     const life = Object.values(g().owned).reduce((a, b) => a + b, 0) / NODES.reduce((a, n) => a + n.ranks, 0);
     const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#7fb7d8'); sky.addColorStop(0.62, '#c4e0e6'); sky.addColorStop(1, '#e4eed8'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
     c.translate(W / 2, H / 2); c.scale(view.k, view.k); c.translate(-view.x, -view.y);
-    c.fillStyle = 'rgba(255,255,255,.55)'; for (const [x, y, s] of [[-900, -760, 1], [620, -880, 1.3], [1050, -430, 0.8], [-1250, -330, 1.1]]) { for (const [a, b, r] of [[0, 0, 60], [62, 12, 46], [-64, 14, 42], [22, -30, 44]]) { c.beginPath(); c.arc(x + a * s + Math.sin(t * 0.05) * 40, y + b * s, r * s, 0, 7); c.fill(); } }
+    c.fillStyle = '#d3e8ee'; for (const [x, y, s] of [[-900, -760, 1], [620, -880, 1.3], [1050, -430, 0.8], [-1250, -330, 1.1]]) { for (const [a, b, r] of [[0, 0, 60], [62, 12, 46], [-64, 14, 42], [22, -30, 44]]) { c.beginPath(); c.arc(x + a * s + Math.sin(t * 0.05) * 40, y + b * s, r * s, 0, 7); c.fill(); } }
     c.fillStyle = '#a9c77a'; c.beginPath(); c.ellipse(-700, 560, 1500, 360, 0, 0, 7); c.fill(); c.fillStyle = '#97ba69'; c.beginPath(); c.ellipse(900, 600, 1500, 380, 0, 0, 7); c.fill(); c.fillStyle = '#7fa851'; c.beginPath(); c.ellipse(0, 700, 2600, 470, 0, 0, 7); c.fill();
     c.fillStyle = 'rgba(40,60,30,.2)'; c.beginPath(); c.ellipse(30, 268, 260, 30, 0, 0, 7); c.fill();
     // Trunk
@@ -130,7 +130,7 @@ export function createTree(root, { game, onBuy, onClose, sound }) {
   return {
     el, get open() { return !el.hidden; },
     affordable: () => NODES.filter((n) => stateOf(n) === 'ready').length,
-    show() { el.hidden = false; size(); hover = null; const ready = [...at.values()].filter((p) => stateOf(p.n) === 'ready'); if (ready.length && stateOf(at.get(pick).n) !== 'ready') pick = ready[0].n.id; fit(true); panel(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); el.querySelector('.back').focus({ preventScroll: true }); },
+    show() { el.hidden = false; size(); hover = null; const ready = [...at.values()].filter((p) => stateOf(p.n) === 'ready'); if (ready.length && stateOf(at.get(pick).n) !== 'ready') pick = ready[0].n.id; fit(true); panel(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); el.focus({ preventScroll: true }); },
     hide() { el.hidden = true; cancelAnimationFrame(raf); },
     key(k) {
       const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k]; hover = null;
