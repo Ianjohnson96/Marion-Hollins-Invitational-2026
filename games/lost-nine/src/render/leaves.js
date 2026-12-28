@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { canvasTexture } from './shared.js';
 
-export function createLeafMesh(L, autumn) {
+export function createLeafMesh(L, autumn, thick = 16) {
   const tex = canvasTexture(64, 64, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(32, 2); c.bezierCurveTo(58, 14, 56, 44, 32, 60); c.bezierCurveTo(8, 44, 6, 14, 32, 2); c.fill(); c.strokeStyle = 'rgba(90,50,20,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(32, 6); c.lineTo(32, 62); for (let i = 0; i < 4; i++) { c.moveTo(32, 18 + i * 10); c.lineTo(48 - i * 2, 12 + i * 10); c.moveTo(32, 18 + i * 10); c.lineTo(16 + i * 2, 12 + i * 10); } c.stroke(); });
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, autumn ? 1 : 2, 1); q.rotateX(-Math.PI / 2);
   const p = q.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, autumn ? 0 : Math.abs(p.getX(i)) * 0.45);
   // In autumn each leaf the rules know about is drawn as a small handful.
-  const handful = autumn ? 16 : 1, src = q.toNonIndexed(), P = [], U = [];
+  const handful = autumn ? thick : 1, src = q.toNonIndexed(), P = [], U = [];
   for (let k = 0; k < handful; k++) { const a = k * 2.3, d = k ? 0.8 + k * 0.17 : 0, c = Math.cos(a * 1.7), s = Math.sin(a * 1.7), z = 1.1 - k * 0.02; for (let i = 0; i < src.attributes.position.count; i++) { const x = src.attributes.position.getX(i) * z, zz = src.attributes.position.getZ(i) * z; P.push(x * c - zz * s + Math.cos(a) * d, src.attributes.position.getY(i) + k * 0.012, x * s + zz * c + Math.sin(a) * d); U.push(src.attributes.uv.getX(i), src.attributes.uv.getY(i)); } }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); q.dispose();
   const A = new THREE.InstancedBufferAttribute(new Float32Array(L.n * 4), 4), H = new THREE.InstancedBufferAttribute(L.hue, 1); A.setUsage(THREE.DynamicDrawUsage);
@@ -20,6 +20,7 @@ export function createLeafMesh(L, autumn) {
         float hh = fract(aH + floor(length(position.xz) * 2.) * .37); vL = hh < .3 ? ${cols[0]} : hh < .6 ? ${cols[1]} : hh < .8 ? ${cols[2]} : ${cols[3]};`);
     s.fragmentShader = 'varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vL;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
   };
+  mat.customProgramCacheKey = () => (autumn ? 'leaf-autumn' : 'leaf'); // Same source text, different colours
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true;
   return {
     mesh: m,

@@ -43,15 +43,15 @@ export function createScreens(root, api) {
     },
     confirmGrow() { open('sheet', '<div><h2>Let it grow back?</h2><p>The weeds return overnight and you can clear the hole again with everything you own. You keep your cash and upgrades, and finishing it again pays a smaller bonus.</p><div class="row"><button class="go" data-do="yes">Let it grow</button><button class="plain" data-do="no">Leave it tidy</button></div></div>', { yes: () => api.growBack(), no: () => S.holes() }, () => S.holes()); },
     shelf() { const g = api.game(); open('sheet', `<div><h2>Lost things</h2><table><tbody>${HOLES.flatMap((h) => (g.log[h.id]?.finds ?? []).slice().sort().map((i) => `<tr><td>${h.id}</td><td>${FINDS[h.id][i]}</td></tr>`)).join('')}</tbody></table><div class="row"><button class="go" data-do="ok">Back</button></div></div>`, { ok: () => S.holes() }, () => S.holes()); },
-    result({ n, bonus, first, last, putt }) {
+    result({ n, bonus, last, putted, putt }) {
       const g = api.game(), rec = g.log[n];
       open('sheet result', `<div><h2>Hole ${n} is open</h2><div class="big"><div><b>${money(bonus)}</b><span>for the hole</span></div><div><b>${time(rec.spent ?? 0)}</b><span>on your feet</span></div><div><b>${rec.finds.length} of 5</b><span>lost things</span></div><div><b>${putt ? putt.putts : rec.best ?? 'None yet'}</b><span>${putt ? (putt.putts === 1 ? 'putt' : 'putts') : 'best putting'}</span></div></div>
         <blockquote>${putt ? `${putt.line} The Treasurer adds ${money(putt.pay)}.` : FINISHED[n]}</blockquote>
-        <div class="row">${putt ? '' : '<button class="go" data-do="putt">Putt for a bonus</button>'}${last && first ? `<button class="${putt ? 'go' : 'plain'}" data-do="end">Knock on the clubhouse door</button>` : n < HOLES.length ? `<button class="${putt ? 'go' : 'plain'}" data-do="next">Walk to hole ${n + 1}</button>` : ''}<button class="plain" data-do="stay">Stay and admire it</button></div></div>`,
-      { putt: () => api.putt(), next: () => api.travel(n + 1), stay: () => api.play(), end: () => S.end() }, () => api.play());
+        <div class="row">${putt || putted ? '' : '<button class="go" data-do="putt">Putt for a bonus</button>'}${last && !g.ended ? `<button class="${putt || putted ? 'go' : 'plain'}" data-do="end">Knock on the clubhouse door</button>` : n < HOLES.length ? `<button class="${putt || putted ? 'go' : 'plain'}" data-do="next">Walk to hole ${n + 1}</button>` : ''}<button class="plain" data-do="stay">Stay and admire it</button></div></div>`,
+      { putt: () => api.putt(), next: () => api.travel(n + 1), stay: () => api.seen(), end: () => S.end() }, () => api.seen());
     },
     end() {
-      const g = api.game(), T = g.totals, found = Object.values(g.log).reduce((a, r) => a + (r.finds?.length ?? 0), 0);
+      api.ending(); const g = api.game(), T = g.totals, found = Object.values(g.log).reduce((a, r) => a + (r.finds?.length ?? 0), 0);
       open('sheet result', `<div><h2>Fernhollow is open</h2><p>The door gives on the third pull. Eleven people, one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald's hoof, then the mower's handle.</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${Math.round(T.leaves).toLocaleString('en-US')}</b><span>leaves noticed</span></div><div><b>${found} of ${HOLES.length * 5}</b><span>lost things</span></div></div>
         <blockquote>The Committee has voted, unanimously and for the first time, to say thank you. It then voted on the weather. We have a rusty sign for a tenth hole somewhere. Do not look for it yet.</blockquote><div class="row"><button class="go" data-do="play">Keep mowing</button><button class="plain" data-do="holes">See all nine</button></div></div>`, { play: () => api.play(), holes: () => S.holes() }, () => api.play());
     },

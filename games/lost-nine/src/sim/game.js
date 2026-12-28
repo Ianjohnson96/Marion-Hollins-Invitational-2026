@@ -69,7 +69,7 @@ export function createGame(data = null) {
       this.player = { ...this.player, x: 0, z: 1.5, vx: 0, vz: 0, yaw: 0, mowYaw: 0 };
       const [tx, tz] = def.trailer;
       this.trailer = { x: tx, z: tz, yaw: 0.4, tx, tz, moving: false };
-      this.helpers = createHelpers(); this.bombs = []; this.time = 0;
+      this.helpers = createHelpers(); this.bombs = []; this.time = 0; this.lastMoan = -9;
       this.events.push({ type: 'enter', n });
     },
     stash() {
@@ -84,7 +84,7 @@ export function createGame(data = null) {
     growBack() {
       const rec = this.rec;
       if (!rec.done) return false;
-      delete rec.grid; delete rec.leaves; rec.jobsDone = []; rec.again = true; rec.finished = false;
+      delete rec.grid; delete rec.leaves; rec.jobsDone = []; rec.again = true; rec.finished = false; delete rec.pending;
       this.hole = /** @type {any} */ (null);
       this.enter(this.at, true);
       return true;
@@ -425,6 +425,8 @@ export function createGame(data = null) {
           for (let i = 0; i < L.n; i++) if (L.state[i] !== 2) { L.state[i] = 2; v += this.leafValue(); }
           L.moved = true; hole.jobs.leaves.left = 0;
         }
+        else for (const o of hole.objects) if (o.hp > 0 && JOBS[id].types.includes(o.type)) { o.hp = 0; v += OBJECTS[o.type].pay * this.baseRate(); this.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z }); }
+        if (id === 'moles') hole.spareMoles = 0;
         this.earnCash(v, 'job');
         this.events.push({ type: 'job', id, name: JOBS[id].name });
       }
@@ -436,7 +438,9 @@ export function createGame(data = null) {
         const bonus = HOLE_BONUS * hole.def.pay * this.stats.letters * this.stats.income * (first ? 1 : 0.4);
         this.earnCash(bonus, 'hole');
         if (first && this.at === this.open && this.open < HOLES.length) this.open++;
-        this.events.push({ type: 'holedone', n: this.at, bonus, first, last: this.at === HOLES.length });
+        // Kept in the save until the player has seen it, so closing the game mid-celebration loses nothing.
+        rec.pending = { n: this.at, bonus, first, last: this.at === HOLES.length };
+        this.events.push({ type: 'holedone', ...rec.pending });
       }
     },
   };

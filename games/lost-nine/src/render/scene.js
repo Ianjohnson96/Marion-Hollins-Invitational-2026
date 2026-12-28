@@ -36,8 +36,14 @@ export class View {
   }
   setQuality(q, game) { this.quality = q; this.dynamic = 1; this.resize(); this.load(game); }
 
+  /** Give back everything the last hole put on the graphics card. */
+  clear() {
+    this.scene?.remove(this.particles.mesh);
+    this.scene?.traverse((o) => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m && m !== M.propMaterial) { m.map?.dispose(); m.dispose(); } });
+    if (this.scene) { this.scene.background = null; this.skyRT?.texture.dispose(); this.skyRT?.dispose(); }
+  }
   load(game) {
-    this.scene?.traverse((o) => { o.geometry?.dispose?.(); }); this.skyRT?.dispose(); this.tex?.dispose(); this.fullTex?.dispose();
+    this.clear(); this.tex?.dispose(); this.fullTex?.dispose();
     const { hole } = game, def = hole.def, look = this.look = LOOKS[def.look], scene = this.scene = new THREE.Scene(), q = QUALITY[this.quality];
     this.game = game; this.hole = hole;
     const [az, el] = look.sun.map((d) => d * Math.PI / 180);
@@ -63,7 +69,7 @@ export class View {
     if (def.snow) scene.add(createSnow(hole)); else scene.add(createFlowers(hole));
     if (def.brambles?.length) scene.add(createBrambles(hole));
     if (def.pond) { scene.add(createWater(hole, look), createLilies(hole)); }
-    this.leaves = game.leaves.n ? createLeafMesh(game.leaves, def.look === 'dusk') : null; if (this.leaves) { game.leaves.moved = true; scene.add(this.leaves.mesh); }
+    this.leaves = game.leaves.n ? createLeafMesh(game.leaves, def.look === 'dusk', { low: 6, medium: 12, high: 16 }[this.quality]) : null; if (this.leaves) { game.leaves.moved = true; scene.add(this.leaves.mesh); }
     scene.add(this.particles.mesh); this.particles.clear();
 
     // Furniture
@@ -82,7 +88,7 @@ export class View {
     this.butterflies = Array.from({ length: 12 }, (_, i) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.03, -0.075, 0, -0.06, -0.06, 0, 0.055, 0, 0, -0.03, 0.06, 0, 0.055, 0.075, 0, -0.06], 3)); const b = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ['#fff3b0', '#ff9d5c', '#a9d4ff', '#ffffff'][i % 4], side: THREE.DoubleSide })); const a = def.spine[1 + (i % (def.spine.length - 1))]; b.userData = { x: a[0] + rand(5), z: a[1] + rand(9), p: i * 2.1 }; scene.add(b); return b; });
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
-    this.toolKey = ''; this.mowerKey = '';
+    this.toolKey = ''; this.mowerKey = ''; this.mower = null; this.renderer.shadowMap.needsUpdate = true;
   }
 
   syncGrid() {
@@ -226,7 +232,9 @@ export class View {
 
     this.leaves?.sync(); particles.step(dt, 0.75 + this.look.sunPower * 0.09); this.grass.lod(camera.position, QUALITY[this.quality].grass * Math.min(1, this.dynamic + 0.1));
     this.animateHeld(game, dt, using);
-    const r = this.renderer; r.info.reset(); r.clear(); r.render(scene, camera);
+    const r = this.renderer; r.info.reset(); r.clear();
+    // Shadows cost a whole extra drawing of the hole, so they take turns.
+    const every = { low: 3, medium: 2, high: 1 }[this.quality]; r.shadowMap.autoUpdate = false; if (cam.free || (this.tick = (this.tick ?? 0) + 1) % every === 0) r.shadowMap.needsUpdate = true; r.render(scene, camera);
     if (!cam.free && this.toolKey && !cam.noHands) { r.clearDepth(); r.render(this.hand, this.handCam); }
   }
 }

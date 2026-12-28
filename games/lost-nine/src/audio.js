@@ -24,7 +24,7 @@ export function createAudio() {
 
   /** A short burst of filtered noise. */
   function hiss(f, q, peak, d, { a = 0.004, to = f, type = 'bandpass', t = now(), rate = 1, out = fx } = {}) {
-    const s = src(rate), b = filt(type, f, q), g = gain(); b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + a + d); env(g, t, a, peak, d); chain(s, b, g, out); s.stop(t + a + d + 0.05);
+    const s = src(rate), b = filt(type, f, q), g = gain(); b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + a + d); env(g, t, a, type === 'bandpass' ? peak * 2.4 : peak, d); chain(s, b, g, out); s.stop(t + a + d + 0.05);
   }
   function tone(type, f, peak, d, { a = 0.004, to = f, t = now(), out = fx } = {}) { const o = osc(type, f), g = gain(); o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + a + d); env(g, t, a, peak, d); chain(o, g, out); o.start(t); o.stop(t + a + d + 0.05); }
   /** Something like a marimba. */
@@ -37,7 +37,7 @@ export function createAudio() {
     const en = src(0.5), eb = filt('bandpass', 190, 0.8), eg = gain(0.9); chain(en, eb, eg, eng); out.gain.value = 1; out.connect(fx);
     return { reel, eng, lfo, lp, set(f) { for (const [o, k] of [[a, 1], [c, 0.5], [d, 2], [ch, 0.5]]) o.frequency.setTargetAtTime(f * k, now(), 0.09); } };
   }
-  function wind() { const n = src(0.35), b = filt('bandpass', 420, 0.6), g = gain(0.045); chain(n, b, g, fx); const l = osc('sine', 0.09), d = gain(0.02); l.connect(d); d.connect(g.gain); l.start(); return g; }
+  function wind() { const n = src(0.35), b = filt('bandpass', 420, 0.6), g = gain(0.013); chain(n, b, g, fx); const l = osc('sine', 0.09), d = gain(0.007); l.connect(d); d.connect(g.gain); l.start(); return g; }
   function blower() { const g = gain(), n = src(1), b = filt('bandpass', 900, 0.7), w = osc('sawtooth', 210), wg = gain(0.09), lp = filt('lowpass', 900); chain(n, b, g, fx); chain(w, lp, wg, g); w.start(); return { g, b, w }; }
   function saw() { const g = gain(), a = osc('sawtooth', 82), b = osc('sawtooth', 123.7), lp = filt('lowpass', 1500, 2), m = gain(0.32), n = src(1.4), nb = filt('bandpass', 2600, 1), ng = gain(0.2); a.connect(m); b.connect(m); chain(m, lp, g, fx); chain(n, nb, ng, g); a.start(); b.start(); return { g, a, b }; }
   function spray() { const g = gain(), n = src(1.6), b = filt('highpass', 2600, 0.6), n2 = src(0.7), b2 = filt('bandpass', 700, 0.8), g2 = gain(0.5); chain(n, b, g, fx); chain(n2, b2, g2, g); return g; }
@@ -68,11 +68,11 @@ export function createAudio() {
     update(dt, { player: p, using, stats: s, tool, mode, surface, snow, progress, live, combo }) {
       if (!ctx) return; if (live) tune(); else nextNote = Math.max(nextNote, now() + 0.2);
       const L = loops, mow = live && tool === 1, v = Math.min(1, p.speed / 3), run = mow && using;
-      to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.22 : 0.1) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
-      const big = s.ride === 2 ? 0.62 : s.ride ? 0.78 : 1; to(L.mower.eng.gain, mow && s.engine ? (run ? 0.26 : 0.12) : 0, 0.12); L.mower.set((run ? 62 + v * 24 - p.load * 15 : 40 + v * 8) * big); to(L.mower.lp.frequency, run ? 640 - p.load * 170 : 330);
-      const blow = live && using && tool === 2 && mode !== 'rake', jet = mode === 'jet'; to(L.blower.g.gain, blow ? (jet ? 0.5 : 0.26) : 0, 0.08); to(L.blower.b.frequency, jet ? 480 : mode === 'vac' ? 1500 : 950 + p.load * 250, 0.1); to(L.blower.w.frequency, blow ? (jet ? 420 : mode === 'vac' ? 330 : 235) : 90, 0.2);
-      const saw = live && tool === 3 && s.chainsaw; to(L.saw.g.gain, saw ? (using ? 0.2 : 0.05) : 0, 0.05); const sf = using ? 128 + R() * 8 : 58; to(L.saw.a.frequency, sf, 0.05); to(L.saw.b.frequency, sf * 1.507, 0.05);
-      to(L.spray.gain, live && tool === 6 && using ? 0.17 : 0, 0.03); to(L.wind.gain, 0.045 + (snow ? 0.03 : 0), 0.5);
+      to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.42 : 0.2) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
+      const big = s.ride === 2 ? 0.62 : s.ride ? 0.78 : 1; to(L.mower.eng.gain, mow && s.engine ? (run ? 0.2 : 0.1) : 0, 0.12); L.mower.set((run ? 62 + v * 24 - p.load * 15 : 40 + v * 8) * big); to(L.mower.lp.frequency, run ? 640 - p.load * 170 : 330);
+      const blow = live && using && tool === 2 && mode !== 'rake', jet = mode === 'jet'; to(L.blower.g.gain, blow ? (jet ? 1.15 : mode === 'vac' ? 0.42 : 0.24) : 0, 0.08); to(L.blower.b.frequency, jet ? 480 : mode === 'vac' ? 1500 : 950 + p.load * 250, 0.1); to(L.blower.w.frequency, blow ? (jet ? 420 : mode === 'vac' ? 330 : 235) : 90, 0.2);
+      const saw = live && tool === 3 && s.chainsaw; to(L.saw.g.gain, saw ? (using ? 0.42 : 0.12) : 0, 0.05); const sf = using ? 128 + R() * 8 : 58; to(L.saw.a.frequency, sf, 0.05); to(L.saw.b.frequency, sf * 1.507, 0.05);
+      to(L.spray.gain, live && tool === 6 && using ? 0.2 : 0, 0.03); to(L.wind.gain, 0.013 + (snow ? 0.014 : 0), 0.5);
       const t = now(); if (live && t > birdAt && !snow) { birdAt = t + 0.6 + R() * (7 - progress * 5.6); if (R() < 0.35 + progress * 0.6) chirp(); }
       if (live && p.speed > 0.7 && !(tool === 1 && s.ride)) { stepAt -= dt * p.speed; if (stepAt < 0) { stepAt = 1.55; if (surface === 6) hiss(700, 1, 0.2, 0.16, { to: 260 }); else if (snow) hiss(1500, 0.8, 0.09, 0.1, { to: 500 }); else if (surface === 7) { hiss(900, 1.5, 0.08, 0.04); tone('sine', 150, 0.07, 0.04, { to: 80 }); } else hiss(430, 0.8, 0.09, 0.07, { to: 200 }); } }
       this.combo = combo;

@@ -3,6 +3,7 @@ import { createGame, toolsOwned } from '../src/sim/game.js';
 import { HOLES } from '../src/data/holes.js';
 import { NODES } from '../src/data/tree.js';
 import { buy } from '../src/sim/upgrades.js';
+import { restore, serialize } from '../src/sim/save.js';
 import { createPutt, MAX_PUTTS, puttBonus } from '../src/sim/putting.js';
 
 const go = (g, secs, i) => { for (let t = 0; t < secs; t += 0.05) g.step(0.05, { x: 0, z: 0, yaw: 0, using: false, ...i }); };
@@ -25,3 +26,10 @@ describe('putting', () => {
   it('a good putt drops', () => { g.enter(1); let best = 9; for (let q = 0.3; q < 1; q += 0.02) for (const o of [-0.06, -0.03, 0, 0.03, 0.06]) { const p = createPutt(g.hole, () => 0.5), b = p.ball; p.hit(Math.atan2(-(p.cup.x - b.x), -(p.cup.z - b.z)) + o, q); while (p.moving) p.step(0.05); if (p.holed) best = 1; } expect(best).toBe(1); });
   it('pays less for more', () => { for (let i = 2; i <= 6; i++) expect(puttBonus(i)).toBeLessThan(puttBonus(i - 1)); });
 });
+it('keeps the finish waiting until it has been seen, and clears stray molehills', () => {
+  const g = createGame(); g.open = 5; g.enter(5); const moles = g.hole.objects.filter((o) => o.type === 'mole'); g.hole.spareMoles = 0; for (const o of moles.slice(1)) g.damage(o, 99);
+  g.hole.jobs.moles.left = 1; g.hole.jobs.moles.total && (g.hole.jobs.moles.total = Math.max(g.hole.jobs.moles.total, 21)); g.step(0.05, { yaw: 0 }); expect(g.hole.objects.filter((o) => o.type === 'mole' && o.hp > 0)).toHaveLength(0);
+  for (const id in g.hole.jobs) if (!g.hole.jobs[id].done) { if (id === 'leaves') for (let i = 0; i < g.leaves.n; i++) { g.leaves.state[i] = 2; g.leafGone(); } else g.hole.finishJob(id); } g.step(0.05, { yaw: 0 });
+  expect(g.rec.pending).toMatchObject({ n: 5, first: true, last: false }); const b = createGame(restore(serialize(g))); expect(b.rec.pending.bonus).toBeCloseTo(g.rec.pending.bonus, 5);
+});
+it('says the bag is full again on the next hole', () => { const g = createGame(); g.open = 2; g.bag.units = g.stats.bag; go(g, 40, { using: true, tool: 1 }); g.enter(2); g.bag.units = g.stats.bag; g.events.length = 0; go(g, 1, { using: true, tool: 1 }); expect(g.events.some((e) => e.type === 'moan')).toBe(true); });

@@ -141,9 +141,9 @@ export const NODES = [
   { id: 'lunch', name: 'Packed lunches', limb: 'staff', req: 'grin', ranks: 2, cost: 2400, growth: 3.4, hole: 3, icon: 'lunch', joke: 'Kevin does not eat. Kevin likes to be asked.',
     show: (r) => `All staff work ${pct(1 + r * 0.2)} as hard`, fx: (s, r) => { s.staff += r * 0.2; } },
   { id: 'interns', name: 'Interns', limb: 'staff', req: 'lunch', ranks: 2, cost: 38000, growth: 2.4, hole: 6, icon: 'people', joke: 'Paid. In experience. We are told that is being looked into.',
-    show: (r) => r ? `+${r} Kevin, goat and drone` : 'No interns', fx: (s, r) => { s.interns = r; } },
+    show: (r) => r ? `${r} more of each kind you already employ` : 'No interns', fx: (s, r) => { s.interns = r; } },
   { id: 'union', name: 'Union rep', limb: 'staff', req: 'interns', ranks: 1, cost: 132000, hole: 7, icon: 'megaphone', joke: 'It is Kevin.',
-    show: (r) => r ? 'All staff work half as hard again' : 'Morale is described as "present"', fx: (s) => { s.staff += 0.5; } },
+    show: (r) => r ? 'All staff work half as hard again' : 'Morale is described as "present"', fx: (s) => { s.staff *= 1.5; } },
 
   // ---- Clubhouse
   { id: 'streak', name: 'Hot streak', limb: 'clubhouse', req: 'root', ranks: 4, cost: 20, growth: 4, icon: 'flame', joke: 'You are in the zone. The zone is a field.',
@@ -165,7 +165,7 @@ export const NODES = [
   { id: 'gifts', name: 'Gift shop', limb: 'clubhouse', req: 'fees', ranks: 2, cost: 14000, growth: 3, hole: 4, icon: 'gift', joke: 'Tea towels featuring Gerald. He gets nothing.',
     show: (r) => `Everything pays ${pct(1 + r * 0.12)}`, fx: (s, r) => { s.income += r * 0.12; } },
   { id: 'trophy', name: 'A suspicious trophy', limb: 'clubhouse', req: 'gifts', ranks: 1, cost: 156000, hole: 8, icon: 'trophy', joke: 'It has someone else\'s name on it.',
-    show: (r) => r ? 'Everything pays half as much again' : 'The cabinet is empty', fx: (s) => { s.income += 0.5; } },
+    show: (r) => r ? 'Everything pays half as much again' : 'The cabinet is empty', fx: (s) => { s.income *= 1.5; } },
 ];
 
 export const LIMBS = {
