@@ -46,6 +46,7 @@ export function restore(text) {
   const d = JSON.parse(text);
   if (!d || typeof d !== 'object' || !(d.v >= 4)) throw new Error('not a save');
     if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
+  if (d.built?.roof && !d.built.proshop) d.built.proshop = true; // From before there was a pro shop
   for (const n in d.log) {
     const r = d.log[n]; if (!r.grid) continue;
     const dir = unpack(r.grid.dir);

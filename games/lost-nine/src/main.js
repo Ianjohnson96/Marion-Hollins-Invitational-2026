@@ -14,6 +14,7 @@ import { KEVIN_NAMES } from './sim/helpers.js';
 import { clamp, lerp, smooth } from './sim/rng.js';
 import { dayAt, DRY_SAYS, SHOWER_SAYS } from './sim/day.js';
 import { MOWERS, NODES, STALLS } from './data/upgrades.js';
+import { STEPS } from './data/golf.js';
 import { REPAIRS } from './data/club.js';
 import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
@@ -61,6 +62,7 @@ function fresh(data) { game = createGame(data); tool = 1; hud.reset(game); view.
 
 const api = {
   game: () => game, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
+  pickDay(id) { if (game.pickDay(id)) audio.ui('buy'); drain(); save(); },
   takeJob(i) { if (game.board.take(i)) audio.ui('buy'); save(); api.play(); },
   /** What the automatic graphics have settled on, in words */ looks() { const c = view.renderer.domElement; return `${settings.quality === 'auto' ? `Keeps a steady 60. Now: ${view.quality}, ` : ''}${c.width} by ${c.height}`; },
   setting(k, v) { settings[k] = v; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* kept for this visit only */ } audio.setVolume(settings); cam.fov = settings.fov; cam.calm = settings.calm; if (k === 'quality') { if (v === 'auto') { view.setQuality(knew?.tier ?? first.tier, game, true); autoStart(); } else view.setQuality(v, game); } redraw(); },
@@ -86,6 +88,7 @@ function atCounter(dt) {
   if (!shotOf) { const c = view.camera; cam.pos.copy(c.position); cam.look.set(0, 0, -5).applyQuaternion(c.quaternion).add(c.position); cam.free = true; if (cam.pos.distanceTo(shotAt) > 26) { cam.pos.copy(shotAt); cam.look.copy(shotTo); } }
   shotOf = counter.limb; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
 }
+function openCounter() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.golf(); }
 function openBoard() { if (mode !== 'play' && mode !== 'shop') return; if (mode === 'shop') closeShop(); game.seen.board = 1; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.board(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); setTimeout(() => { if (mode === 'pause' && rate.heavy) { lighten(); redraw(); } }, 120); }
 input.onUnlock = () => pause();
@@ -106,6 +109,8 @@ addEventListener('pagehide', () => save()); addEventListener('resize', () => { v
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => view.load(game));
 
 let cleanAt = /** @type {any} */ (null); const CLEAN = ['Clean cut', 'Lovely', 'Like butter', 'Textbook', 'Oh, nice'], TIMBER = ['Timber!', 'Timber! Sort of.', 'Mind your toes', 'It went that way'];
+/** Comes in by itself all day. The running total says so; it only pops up when you are there to see it. */
+const STEADY = new Set(['fee', 'fare', 'loop']);
 const LOUD = new Set(['pile', 'letter', 'job', 'hole', 'find', 'staff', 'skill', 'pipe', 'oddjob']);
 /** Pass on what happened in the rules to eyes and ears. */
 function drain() {
@@ -120,7 +125,7 @@ function drain() {
       case 'pile': hud.float(`${e.n > 60 ? 'Mountain' : e.n > 30 ? 'Big heap' : 'Heap'} of ${e.n}, +${money(e.v)}`, 'heap'); break;
       case 'broke': if (e.what === 'sapling' && far < 6) hud.float(pick(TIMBER), 'neat'); break;
       case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
-      case 'cash': if (e.why === 'bag') break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
+      case 'cash': if (e.why === 'bag' || (STEADY.has(e.why) && far > 30)) break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
       case 'empty': hud.pour(e.v, e.lucky, e.full ? 'Full load, 10% extra' : ''); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
       case 'parade': if (game.stats.trumpet) audio.event({ type: 'trumpet' }); if (game.stats.trumpet || game.stats.ticker) hud.pour(e.v, false, 'Up the tube, lately', false); break;
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
@@ -132,12 +137,13 @@ function drain() {
       case 'news': hud.post(`<b>${e.title || 'News'}</b>${e.text}`, 'news', 5.5); break;
       case 'job': hud.post(`<b>${e.name}: done</b>${e.id === 'weeds' ? 'The last few tufts gave themselves up.' : 'Tick.'}`, 'news', 3.4); break;
       case 'enter': arrive(e.n); break;
-      case 'holedone': hud.banner(e.n === game.course.lawn ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : e.done < game.course.holes.length ? `${e.done} of ${game.course.holes.length}. The course is ${game.total()}% restored.` : 'That is all eighteen.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
+      case 'holedone': hud.banner(e.n === game.course.lawn ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : game.stats.golf ? `Open for play: about ${money(game.guests.rate(e.n))} a minute here, ${money(game.guests.rate())} from all ${e.done}.${STEPS.some((q) => q.at === e.done) ? ` ${STEPS.find((q) => q.at === e.done).name}: every hole pays more.` : ''}` : 'Open a pro shop at the clubhouse and people will pay to play it.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
       case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>From the Greens Committee</b>${LEG_SAYS[(e.leg - 1) % LEG_SAYS.length]}`, 'letter', 8); save(); break; }
       case 'scaffold': hud.say('Now hold <kbd>E</kbd> and build', 4, 'build'); save(); break;
-      case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
+      case 'built': hud.banner(e.job.did, e.job.id === 'proshop' ? `Golfers now pay about ${money(game.guests.rate())} a minute, wherever you are. More holes, more money.` : e.job.gives, e.job.id === 'proshop' ? 7 : 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'openshop': openShop(e.limb); break;
       case 'openboard': openBoard(); break;
+      case 'opencounter': openCounter(); break;
       case 'oddgone': hud.post(`<b>Grubb</b>Never mind "${e.text.toLowerCase()}". Somebody got there first.`, 'news', 5); break;
       case 'oddjob': hud.banner('Odd job done', e.text, 3.2, 'won'); hud.pour(e.v, false, 'From Grubb, in a biscuit tin'); hud.post(`<b>Grubb</b>${pick(ODD_DONE)}`, 'news', 5); view.fx.confetti(p.x, p.z, 24); save(); break;
       case 'putt': startPutt(); break;
@@ -208,7 +214,7 @@ function prompts() {
   const E = '<kbd>E</kbd> ', H = 'Hold <kbd>E</kbd> ';
   if (a.id === 'build') hud.action(`${H}to work<small>${a.job.name}</small>`, a.done);
   else if (a.id === 'repair') hud.action(a.locked ? `${a.job.name}: finish ${a.job.needs} hole${a.job.needs > 1 ? 's' : ''} first` : `${a.ok ? E : ''}${a.job.name}, <b class="${a.ok ? '' : 'short'}">${money(a.job.cost)}</b><small>${a.job.gives}</small>`);
-  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'board') hud.action(`${E}${game.board.now ? 'Look at the odd jobs' : 'See the odd jobs'}`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'planks') hud.action(`${E}Pick up the planks`); else if (a.id === 'turf') hud.action(`${H}and walk to roll out turf`, a.done);
+  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'counter') hud.action(`${E}Pro shop<small>Today: ${game.day().name}</small>`); else if (a.id === 'board') hud.action(`${E}${game.board.now ? 'Look at the odd jobs' : 'See the odd jobs'}`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'planks') hud.action(`${E}Pick up the planks`); else if (a.id === 'turf') hud.action(`${H}and walk to roll out turf`, a.done);
   else if (a.id === 'mend') hud.action(a.need ? `This ${MENDS[a.what].name.slice(7)} needs planks<small>There is a stack nearby</small>` : a.what === 'cup' ? `${H}to cut the cup and plant the flag` : `${H}to mend the ${MENDS[a.what].name.slice(7)}`, a.need ? -1 : a.done);
   else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }

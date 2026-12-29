@@ -44,11 +44,11 @@ it('has Grubb walk to where you are, talk about what you buy, and never stand in
 it('building work costs money once, takes work, and changes something', () => {
   const g = createGame(); put(g, ...frontOf(g.course.buildings.barn)); go(g, 0.1); expect(g.action).toMatchObject({ id: 'repair', ok: false }); g.step(0.05, { yaw: 0, interact: true }); expect(g.sites).toEqual({});
   g.cash = ALL_REPAIRS.find((r) => r.id === 'doors').cost + 100; go(g, 0.1); g.step(0.05, { yaw: 0, interact: true }); expect(g.cash).toBeCloseTo(100, 0); expect(g.action.id).toBe('build'); go(g, 5, { holding: true }); expect(g.built.doors).toBeUndefined(); go(g, 8, { holding: true }); expect(g.built.doors).toBe(true); expect(g.stats.cart).toBe(1);
-  put(g, ...frontOf(g.course.buildings.club)); g.cash = 1e9; go(g, 0.1); for (let i = 0; i < 9; i++) { g.step(0.05, { yaw: 0, interact: true }); go(g, 30, { holding: true }); } expect(g.nextRepair('club').id).toBe('roof'); // Needs a finished hole
+  put(g, ...frontOf(g.course.buildings.club)); g.cash = 1e9; go(g, 0.1); for (let i = 0; i < 9; i++) { g.step(0.05, { yaw: 0, interact: true }); go(g, 30, { holding: true }); } expect(g.nextRepair('club').id).toBe('proshop'); // Needs a finished hole
 });
 it('finishing a hole pays once, opens it, and play goes straight on', () => {
   const g = createGame(); on(g, 1); g.events.length = 0; finish(g, 1); expect(type(g, 'holedone')).toMatchObject([{ n: 1, done: 1, all: false }]); expect(g.done).toBe(1); const x = g.player.x; go(g, 1, { z: 1, yaw: 0 }); expect(g.player.x !== x || g.player.speed > 0).toBe(true);
-  g.events.length = 0; go(g, 3); expect(type(g, 'holedone')).toHaveLength(0); expect(g.guests.list.length).toBe(1); go(g, 14); expect(type(g, 'cash').some((e) => e.why === 'fee')).toBe(true);
+  g.built.proshop = true; g.refresh(); g.events.length = 0; go(g, 3); expect(type(g, 'holedone')).toHaveLength(0); expect(g.guests.list.length).toBe(2); go(g, 14); expect(type(g, 'cash').some((e) => e.why === 'fee')).toBe(true);
 });
 it('opens the course when all eighteen are done and the door is fixed', () => { const g = createGame(); for (let n = 1; n <= 18; n++) finish(g, n); expect(g.done).toBe(18); expect(g.ready()).toBe(false); g.built.door = true; expect(g.ready()).toBe(true); });
 it('makes the next course a little quicker', () => { const a = createGame(), b = createGame({ courses: 1 }); expect(b.stats.walk).toBeGreaterThan(a.stats.walk); expect(b.stats.income).toBeCloseTo(1.25); });

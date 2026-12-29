@@ -1,12 +1,18 @@
+import { worth } from './golf.js';
 import { GOLFER_SAYS } from '../data/letters.js';
 import { greenOf } from './hole.js';
 import { turn } from './rng.js';
 
-const MOST = 30, FEE = 12, BALL = 1.6, R = () => Math.random();
+/** `FEE` is dollars a minute from the plainest hole, on its own. */
+const MOST = 36, FEE = 400, /** a new hole opens with this many seconds in the till */ FIRST = 25, BALL = 1.6, R = () => Math.random();
 
-/** Golfers on finished holes. They pay to start, play badly, and lose balls worth picking up. They never undo your work. */
+/**
+ * Golfers on finished holes. Once there is a pro shop, every finished hole is open and earns by the minute: the money builds up as they come
+ * through the gate, and is paid over whenever somebody tees off or holes out. They play badly, lose balls worth picking up,
+ * and never undo your work.
+ */
 export function createGuests(game) {
-  const list = /** @type {any[]} */ ([]), share = () => Math.min(game.stats.party, Math.max(1, Math.floor(MOST / Math.max(1, game.done)))), lost = /** @type {any[]} */ ([]);
+  const list = /** @type {any[]} */ ([]), share = () => Math.min(1 + game.stats.party, Math.max(1, Math.floor(MOST / Math.max(1, game.done)))), lost = /** @type {any[]} */ ([]);
   const say = (g, text = GOLFER_SAYS[Math.floor(R() * GOLFER_SAYS.length)]) => { g.say = text; g.sayFor = 3.2; };
   /** Stops for the ball down the hole, roughly where a hopeful person would aim. */
   const plan = (def) => {
@@ -17,19 +23,20 @@ export function createGuests(game) {
     const [tx, tz] = def.tee, g = { hole: def, i, x: tx + (R() - 0.5) * 3, z: tz + 1 + i * 0.9, yaw: 0, look: Math.floor(R() * 1000), stops: plan(def), state: 'wait', t: 2 + i * 7 + R() * 5, ball: /** @type {any} */ (null), say: '', sayFor: 0, swing: 0 };
     g.ball = { x: tx, z: tz - 0.5, y: 0, rest: true }; return g;
   };
-  /** With the course full, a group is one golfer paying for all of them. */
-  const fee = (def) => FEE * def.pay * game.stats.fees * game.stats.income * game.stats.party / share();
+  /** Dollars a minute from one hole, or from the whole course. However many of a group there is room to draw, they all pay. */
+  const isOpen = (def) => game.stats.golf && !def.grounds && !def.path && !!game.logOf(def.id).finished, of = (def) => (isOpen(def) ? FEE * def.pay ** 0.05 * worth(game.stats, game.done) : 0);
+  const rate = (n = 0) => (n ? of(game.holes[n - 1].def) : game.course.holes.reduce((a, d) => a + of(d), 0)), till = /** @type {Record<number, number>} */ ({});
+  const fee = (def) => of(def) / 3, pay = (g) => { const v = till[g.hole.id] ?? 0; till[g.hole.id] = 0; game.earnCash(v, 'fee', g.x, g.z); };
   /** Whoever was out when the game was saved has paid. */
   let back = game.totals.time > 0;
   return {
-    list, lost, fee,
+    list, lost, rate,
     step(dt) {
       const s = game.stats, p = game.player, fleet = s.fleet ? 3.4 : 1.7;
       const most = share(); for (const def of game.course.holes) {
-        if (!game.logOf(def.id).finished) continue;
-        const here = list.filter((g) => g.hole === def).length;
-        if (here < most && list.length < MOST) list.push(Object.assign(start(def, here), back ? { paid: true } : {}));
-      } if (list.length) back = false;
+        if (!isOpen(def)) continue; till[def.id] = (till[def.id] ?? (back ? 0 : of(def) * FIRST / 60)) + of(def) * dt / 60;
+        for (let here = list.filter((g) => g.hole === def).length; here < most && list.length < MOST; here++) list.push(Object.assign(start(def, here), back ? { paid: true } : {}));
+      } back = false;
       for (let k = list.length - 1; k >= 0; k--) {
         const g = list[k], b = g.ball; g.t -= dt; g.sayFor -= dt; g.swing = Math.max(0, g.swing - dt * 1.6); g.pace = 0; g.flop = Math.max(0, (g.flop ?? 0) - dt);
         if (!b.rest) {
@@ -37,7 +44,7 @@ export function createGuests(game) {
           if (b.aim && Math.hypot(p.x - b.x, p.z - b.z) < 1.1 && u > 0.6) { b.aim = false; game.events.push({ type: 'bonked', x: b.x, z: b.z }); game.earnCash(fee(g.hole) * 1.5, 'sorry', p.x, p.z); say(g, 'Fore! Oh. Sorry. Here, take this.'); }
           if (u >= 1) { b.rest = true; if (b.gone) { this.lose(b.x, b.z, g.hole); say(g, 'Was that mine?'); b.x = b.back[0]; b.z = b.back[1]; } }
         }
-        if (g.state === 'wait') { if (g.t <= 0) { g.state = 'aim'; g.t = 1.6; if (g.hole && !g.paid) { g.paid = true; game.totals.golfers++; game.earnCash(fee(g.hole), 'fee', g.x, g.z); } } continue; }
+        if (g.state === 'wait') { if (g.t <= 0) { g.state = 'aim'; g.t = 1.6; if (g.hole && !g.paid) { g.paid = true; game.totals.golfers++; pay(g); } } continue; }
         const [tx, tz] = g.stops[0] ?? [g.x, g.z];
         if (g.state === 'aim') {
           g.yaw = turn(g.yaw, Math.atan2(-(tx - g.x), -(tz - g.z)), 1 - Math.exp(-6 * dt));
@@ -53,7 +60,7 @@ export function createGuests(game) {
           if (g.t > 0 || !b.rest) continue;
           const dx = b.x - g.x, dz = b.z - g.z, d = Math.hypot(dx, dz);
           if (d > 0.7) { g.yaw = turn(g.yaw, Math.atan2(-dx, -dz), 1 - Math.exp(-5 * dt)); const v = d > 9 ? fleet : 1.7; g.pace = v; g.riding = s.fleet && d > 9; g.x += dx / d * v * dt; g.z += dz / d * v * dt; continue; }
-          g.riding = false; if (g.stops.length) { g.state = 'aim'; g.t = 1.4 + R(); } else { g.state = 'cheer'; g.t = 3; say(g, ['Four! Or nine.', 'Put me down for a five.', 'A personal best.', 'And that is why we play.'][Math.floor(R() * 4)]); }
+          g.riding = false; if (g.stops.length) { g.state = 'aim'; g.t = 1.4 + R(); } else { g.state = 'cheer'; g.t = 3; pay(g); say(g, ['Four! Or nine.', 'Put me down for a five.', 'A personal best.', 'And that is why we play.'][Math.floor(R() * 4)]); }
         } else if (g.t <= 0) list.splice(k, 1);
       }
       for (let i = lost.length - 1; i >= 0; i--) {

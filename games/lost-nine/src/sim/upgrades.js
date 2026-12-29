@@ -1,6 +1,7 @@
 import { NODES, BASE } from '../data/upgrades.js';
 import { ALL_REPAIRS } from '../data/club.js';
 import { SPECIALS, SPECIAL_AT } from '../data/specials.js';
+import { dayOf } from '../data/golf.js';
 import { COMBOS } from '../data/combos.js';
 
 export const byId = new Map(NODES.map((n) => [n.id, n]));
@@ -21,6 +22,7 @@ export function deriveStats(owned, built = {}, courses = 0, specials = {}, legac
   s.goats += s.goats ? s.interns : 0;
   s.drones += s.drones ? s.interns : 0;
   for (const limb in SPECIALS) SPECIALS[limb].find((g) => g.id === specials[limb])?.fx(s);
+  if (s.golf) dayOf(specials).fx(s);
   // Each course already restored makes the next one a little quicker.
   s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.02;
   return s;

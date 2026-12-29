@@ -17,7 +17,7 @@ export function createHud(root) {
   const el = document.createElement('div'); el.className = 'hud';
   el.innerHTML = `<div class="card"><h2></h2><div class="whole"><i><b></b></i><em></em></div><ul></ul><div class="job" hidden><span></span><p></p><i><b></b></i></div></div>
     <div class="compass"><i></i></div><div class="tip" role="status"><p></p><i><b></b></i></div>
-    <div class="money"><strong></strong><span class="streak"><i></i><b></b></span><button type="button" class="shopbtn" tabindex="-1">Upgrades <kbd>Tab</kbd><em hidden></em></button></div>
+    <div class="money"><strong></strong><p class="takings" hidden></p><span class="streak"><i></i><b></b></span><button type="button" class="shopbtn" tabindex="-1">Upgrades <kbd>Tab</kbd><em hidden></em></button></div>
     <div class="dot"></div><div class="pour" aria-hidden="true"><b></b><span></span></div><div class="floats"></div><div class="act" hidden><p></p><i><b></b></i></div><div class="prompt" role="status"></div><ol class="belt"></ol>
     <div class="bag"><div></div><p></p></div>
     <div class="mark bin" hidden><span></span></div><div class="mark shop" hidden><span></span></div><div class="mark mess" hidden></div><div class="mark mend" hidden><span></span></div><div class="soak"></div><div class="says"></div><div class="banner"><h2></h2><p></p></div><aside class="letters"></aside><p class="fps" hidden></p>`;
@@ -25,7 +25,7 @@ export function createHud(root) {
   /** Where the two corner cards are. Measured twice a second: they only change when a job does. */
   let boxes = /** @type {DOMRect[]} */ ([]), boxed = -1e9; const cards = () => { const now = performance.now(); if (now - boxed > 500) { boxed = now; boxes = [el.querySelector('.card').getBoundingClientRect(), el.querySelector('.money').getBoundingClientRect()]; } return boxes; };
   const $ = (s) => el.querySelector(s), jobs = $('.card ul'), belt = $('.belt'), floats = $('.floats'), prompt = $('.prompt'), letters = $('.letters'), compass = $('.compass'), act = $('.act'), says = $('.says'), banner = $('.banner');
-  let bagWas = 0, bagHop = 0, jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
+  let takeT = 0, takeKey = '', bagWas = 0, bagHop = 0, jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
 
   return {
     el, onShop(f) { $('.shopbtn').addEventListener('click', f); },
@@ -44,6 +44,7 @@ export function createHud(root) {
         pours.t += dt; const k = Math.min(1, pours.t / pours.secs), e = k * k * (3 - 2 * k); if (pours.hold) target = Math.max(0, target - pours.v * (1 - e)); $('.pour b').textContent = `+${money(pours.v * e)}`; if (k >= 1 && !pours.done) { pours.done = true; $('.pour').classList.add('done'); $('.money').classList.remove('bump'); void $('.money').offsetWidth; $('.money').classList.add('bump'); } if (pours.t > pours.secs + 0.7) { pours = null; $('.pour').classList.remove('on', 'done'); }
       }
       shownCash += (target - shownCash) * Math.min(1, dt * 9); if (Math.abs(target - shownCash) < 0.05) shownCash = target; $('.money strong').textContent = money(shownCash);
+      if ((takeT -= dt) < 0) { takeT = 0.5; const v = (game.guests.rate() + game.hire.rate() * 60), t = v >= 1 ? `${svg('people', 17)}+${money(v)} a minute` : ''; if (t !== takeKey) { takeKey = t; $('.takings').innerHTML = t; $('.takings').hidden = !t; } }
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
       const em = $('.shopbtn em'); em.hidden = !affordable; em.textContent = String(affordable); $('.shopbtn').classList.toggle('on', affordable > 0); $('.shopbtn').classList.toggle('here', shop.d <= 0);
       if (s.carry !== bagKey) { bagKey = s.carry; $('.bag div').innerHTML = bagSvg(bagKey); $('.bag').title = CARRY[bagKey].name; }

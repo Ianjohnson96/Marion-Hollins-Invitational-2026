@@ -20,6 +20,7 @@ export function suggest(game, { ready, shop }) {
   if (game.ready() && !game.ended) return q('open', 'Walk up to the clubhouse. It is <b>opening day</b>.');
   if (game.bagWorth && !game.bagFull()) return q('worth', `There is <b>${money(game.bag.value)}</b> in the bag. That buys an upgrade.`);
   for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && game.sites[j.id] !== undefined) return q('build', `Finish the job at the <b>${REPAIRS[id].name.toLowerCase()}</b>`, game.sites[j.id] / j.work); }
+  if (game.done && !game.stats.golf) { const j = game.nextRepair('club'), club = REPAIRS.club.jobs.find((q) => q.id === 'proshop'); return q('golf', j === club ? `Golfers want to play. <b>Open the pro shop</b> at the clubhouse, ${money(j.cost)}` : `Golfers want to play. The clubhouse needs <b>its boards off</b>, then a pro shop`, game.cash / j.cost); }
   if (T > 60 && !s.rake && h.jobs.leaves && !h.jobs.leaves.done) return q('rake', 'Press <kbd>2</kbd> and pick up some leaves. They pay too.');
   if (T > 60 && !s.chop && h.objects.some((o) => o.hp > 0 && o.type === 'bush')) return q('chop', 'Press <kbd>3</kbd> and have a go at a bush');
   if (T > 60 && !s.auto) return q('auto', 'Tired finger? <kbd>F</kbd> keeps the tool going.');

@@ -16,4 +16,6 @@ it('the whole course takes four to five hours, with something to buy all the way
   // The best toy in the yard has to arrive while there is still something to play with
   expect(at('colossus'), 'the Colossus').toBeLessThan(minutes - 6);
   expect(share('staff'), 'plays itself').toBeLessThan(0.45); expect(share('fare'), 'hire carts are worth having').toBeGreaterThan(0.03); expect(share('fare'), 'and are not the whole game').toBeLessThan(0.45); expect(game.paths).toBeGreaterThan(9);
+  // Golf opens after the first hole and a pro shop, and grows into the biggest earner without being the only one
+  expect(at('proshop'), 'the pro shop').toBeGreaterThan(done.find((d) => d.hole === 1).at); expect(at('proshop')).toBeLessThan(75); expect(share('fee'), 'golf is worth opening').toBeGreaterThan(0.2); expect(share('fee'), 'and is not the whole game').toBeLessThan(0.6);
 }, 280000);

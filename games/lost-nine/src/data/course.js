@@ -45,6 +45,8 @@ export const STATIONS = {
   mowing: { x: -21.3, z: 1, hw: 1.9, hd: 3.9, face: 1 }, leaves: { x: -21.2, z: -6.7, hw: 1.7, hd: 2.4, face: 1 }, clearing: { x: -21.2, z: 9, hw: 1, hd: 2.9, face: 1 },
   staff: { x: -15.6, z: -11.4, hw: 2.6, hd: 1.5, face: 0 }, hauling: { x: -14.8, z: 13, hw: 2.8, hd: 1.7, face: 2 }, carts: { x: -7.9, z: 13.2, hw: 2.7, hd: 2.1, face: 2 }, club: { x: -2.6, z: 7, hw: 1.5, hd: 2.2, face: 3 },
 };
+/** Where you stand to talk to the pro shop, at the end of the clubhouse porch. */
+export const COUNTER = [7.3, -13.4];
 /** The jobs board, just inside the gate, facing the yard. */
 export const BOARD = { x: -5.4, z: -4.1 };
 /** Where each mower lives when you are not using it, oldest first: x, z, which way it points, and how much room it takes up. */
@@ -99,6 +101,6 @@ function tidy(def) {
 const holes = HOLES.map((h) => tidy(place(h, PLACES[h.id - 1]))).map((d) => { const q = { ...d, ...spotsFor(d, BROKEN[d.id] ?? {}) }; return { ...q, objects: [...(q.objects ?? []), ...plantBushes(q)] }; });
 tidy(GROUNDS); GROUNDS.objects.push(...plantBushes(GROUNDS));
 
-const fernhollow = { id: 'fernhollow', name: 'Fernhollow', holes, areas: [...holes, GROUNDS], lawn: LAWN, hub: HUB, yard: YARD, stations: STATIONS, bays: BAYS, buildings: BUILDINGS, start: [3, 11.5], seed: 5, /** legs of the cart paths, one a hole */ legs: /** @type {any[]} */ ([]), loops: [[1, 9], [10, 18]] };
+const fernhollow = { id: 'fernhollow', name: 'Fernhollow', holes, areas: [...holes, GROUNDS], lawn: LAWN, hub: HUB, yard: YARD, stations: STATIONS, bays: BAYS, buildings: BUILDINGS, counter: COUNTER, start: [3, 11.5], seed: 5, /** legs of the cart paths, one a hole */ legs: /** @type {any[]} */ ([]), loops: [[1, 9], [10, 18]] };
 layPaths(fernhollow);
 export const COURSES = [fernhollow];

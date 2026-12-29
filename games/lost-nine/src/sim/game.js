@@ -1,3 +1,4 @@
+import { DAYS, dayOf } from '../data/golf.js';
 import { BAYS, BOARD, COURSES, frontOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
@@ -120,6 +121,9 @@ export function createGame(data = null) {
     // ---- Building work
     /** The next job on a building, or null when it is finished. */
     nextRepair(b) { return REPAIRS[b].jobs.find((j) => !this.built[j.id]) ?? null; },
+    /** Who plays today, or null before there is a pro shop. */
+    day() { return this.stats.golf ? dayOf(this.specials) : null; },
+    pickDay(id) { const d = DAYS.find((q) => q.id === id); if (!d || !this.stats.golf || d.needs > this.done || this.day() === d) return false; this.specials.day = id; this.refresh(); this.events.push({ type: 'day', day: d }); return true; },
     siteNear() {
       const p = this.player; let best = null, bd = 3.4;
       for (const id in REPAIRS) { const b = this.course.buildings[id], front = frontOf(b), d = Math.min(Math.hypot(front[0] - p.x, front[1] - p.z), Math.max(Math.abs(p.x - b.x) - b.hw, Math.abs(p.z - b.z) - b.hd) + 1.2); if (d < bd) { bd = d; best = { id, b, front, job: this.nextRepair(id) }; } }
@@ -183,6 +187,7 @@ export function createGame(data = null) {
     act(input) {
       const p = this.player, s = this.stats, list = [];
       const show = this.shows.action(); if (show) list.push(show);
+      const C = this.course.counter; if (s.golf && this.sites[this.site?.job.id] === undefined && Math.hypot(C[0] - p.x, C[1] - p.z) < 1.9) list.push({ id: 'counter', do: () => this.events.push({ type: 'opencounter' }) });
       if (this.site && !this.site.far) {
         const j = this.site.job, going = this.sites[j.id] !== undefined;
         list.push(going ? { id: 'build', job: j, done: this.sites[j.id] / j.work } : { id: 'repair', job: j, building: this.site.id, ok: j.needs <= this.done && this.cash >= j.cost, locked: j.needs > this.done, do: () => this.startWork(this.site) });

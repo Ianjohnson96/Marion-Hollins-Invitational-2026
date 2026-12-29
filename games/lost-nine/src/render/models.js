@@ -92,10 +92,11 @@ export function object(type) {
 
 /** A board that says how far along a hole is, filling up as you work. */
 export function progressBoard(title, scale = 1) {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let was = -1;
-  const show = (n) => {
-    if (n === was) return; was = n; const won = n >= 100; c.fillStyle = won ? '#24513a' : '#f7f0da'; c.fillRect(0, 0, 256, 192); c.strokeStyle = won ? '#f0bd3a' : '#5c4330'; c.lineWidth = 6; c.strokeRect(9, 9, 238, 174); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = won ? '#f3efd8' : '#5c4330'; c.font = '27px Caprasimo, Georgia, serif'; c.fillText(title, 128, 38, 220); c.fillStyle = won ? '#f0bd3a' : '#24513a'; c.font = '66px Caprasimo, Georgia, serif'; c.fillText(won ? 'Done' : `${n}%`, 128, 94); c.fillStyle = won ? '#3d7f63' : '#cdbf9c'; c.fillRect(28, 140, 200, 24); c.fillStyle = won ? '#f0bd3a' : '#7fb241'; c.fillRect(28, 140, 2 * n, 24); tex.needsUpdate = true;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let was = '';
+  /** `earns`: what an open hole brings in a minute, in words. */
+  const show = (n, earns = '') => {
+    if (n + earns === was) return; was = n + earns; const won = n >= 100; c.fillStyle = won ? '#24513a' : '#f7f0da'; c.fillRect(0, 0, 256, 192); c.strokeStyle = won ? '#f0bd3a' : '#5c4330'; c.lineWidth = 6; c.strokeRect(9, 9, 238, 174); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = won ? '#f3efd8' : '#5c4330'; c.font = '27px Caprasimo, Georgia, serif'; c.fillText(earns ? 'Open for play' : title, 128, 38, 220); c.fillStyle = won ? '#f0bd3a' : '#24513a'; c.font = '66px Caprasimo, Georgia, serif'; c.fillText(earns || (won ? 'Done' : `${n}%`), 128, 94, 216); if (earns) { c.fillStyle = '#f3efd8'; c.font = '27px Caprasimo, Georgia, serif'; c.fillText('a minute', 128, 150, 220); tex.needsUpdate = true; return; } c.fillStyle = won ? '#3d7f63' : '#cdbf9c'; c.fillRect(28, 140, 200, 24); c.fillStyle = won ? '#f0bd3a' : '#7fb241'; c.fillRect(28, 140, 2 * n, 24); tex.needsUpdate = true;
   };
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.72), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })); face.position.set(0, 1.0, 0.045);
   const g = group(mesh([part(box(1.04, 0.8, 0.07), '#5c4330', { p: [0, 1.0, 0] }), part(cyl(0.05, 0.06, 1.0, 8), '#5c4330', { p: [0, 0.4, -0.02] })]), face); g.scale.setScalar(scale); g.rotation.z = -0.03; g.userData.show = show; show(0); return g;

@@ -1,5 +1,6 @@
 import { K, S } from '../sim/hole.js';
 import { STALLS } from '../data/upgrades.js';
+import { money } from './format.js';
 
 const RGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const WOODS = RGB('#4c6b45'), ROUGH = RGB('#74884a'), TAR = RGB('#ded6c4'), MOSS = RGB('#a9a56f'), COL = { [S.FAIRWAY]: RGB('#93bd58'), [S.GREEN]: RGB('#c2e283'), [S.TEE]: RGB('#b2d474'), [S.FRINGE]: RGB('#83ab4e'), [S.BUNKER]: RGB('#f4e2b4'), [S.WATER]: RGB('#5fa9c4'), [S.PATH]: RGB('#d6cdb9') }, WILD = { [K.WEED]: RGB('#8f8f45'), [K.TALL]: RGB('#a39649'), [K.BRAMBLE]: RGB('#5d4a3c'), [K.SAND]: RGB('#8a8a48'), [K.ALGAE]: RGB('#6b8a35'), [K.DIRT]: RGB('#6b6245') };
@@ -16,7 +17,7 @@ export function drawMap(cv, game, ground) {
   for (const d of game.course.holes) {
     const done = game.logOf(d.id).finished, g = d.spine[d.spine.length - 1], [gx, gy] = at(g[0], g[1]), mid = d.spine[Math.floor(d.spine.length / 2)], [x, y] = at(mid[0], mid[1]);
     c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, gy - 11); c.stroke(); c.fillStyle = done ? '#ffcf3c' : '#c8402f'; c.beginPath(); c.moveTo(gx, gy - 11); c.lineTo(gx + 9, gy - 8); c.lineTo(gx, gy - 5); c.fill();
-    const n = game.percent(d.id), t = done ? 'Done' : `${n}%`; c.fillStyle = 'rgba(255,253,242,.35)'; c.beginPath(); c.arc(x, y, 14.5, 0, 7); c.fill(); if (n) { c.strokeStyle = done ? '#ffcf3c' : '#c8402f'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 13, -Math.PI / 2, -Math.PI / 2 + n / 100 * Math.PI * 2); c.stroke(); }
+    const n = game.percent(d.id), t = done ? game.stats.golf ? money(game.guests.rate(d.id)).replace(/^\$(\d+),(\d)\d+$/, "$$$1.$2k") : 'Done' : `${n}%`; c.fillStyle = 'rgba(255,253,242,.35)'; c.beginPath(); c.arc(x, y, 14.5, 0, 7); c.fill(); if (n) { c.strokeStyle = done ? '#ffcf3c' : '#c8402f'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 13, -Math.PI / 2, -Math.PI / 2 + n / 100 * Math.PI * 2); c.stroke(); }
     c.fillStyle = done ? '#1c3d30' : '#fffdf2'; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.fillStyle = done ? '#ffcf3c' : '#1c3d30'; c.font = '400 14px Caprasimo, Georgia, serif'; c.fillText(d.id, x, y + 1);
     c.font = '700 13px "Familjen Grotesk Variable", sans-serif'; const w = c.measureText(t).width + 10; c.fillStyle = 'rgba(23,50,39,.82)'; c.beginPath(); c.roundRect(x - w / 2, y + 16, w, 17, 4); c.fill(); c.fillStyle = done ? '#ffcf3c' : '#fffdf2'; c.fillText(t, x, y + 25);
   }

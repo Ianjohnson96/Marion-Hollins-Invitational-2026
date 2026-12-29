@@ -1,0 +1,20 @@
+import { STEPS } from '../data/golf.js';
+import { NODES } from '../data/upgrades.js';
+import { REPAIRS } from '../data/club.js';
+import { cost, deriveStats, nodeState } from './upgrades.js';
+
+/** How much each further open hole adds to what every one of them earns. */
+const CROWD = 0.04;
+export const stepUp = (done) => STEPS.reduce((a, s) => (done >= s.at ? a * s.by : a), 1);
+/** The next number of holes that is worth a jump, if there is one. */
+export const nextStep = (done) => STEPS.find((s) => s.at > done) ?? null;
+/** Everybody after the first in a group pays half. What golf is worth with these stats and this many open holes, against one plain hole. Nothing without a pro shop. */
+export const worth = (s, done) => (s.golf && done ? s.fees * s.income * (1 + s.party) / 2 * (1 + CROWD * s.crowd * (done - 1)) * stepUp(done) : 0);
+
+/** Whatever you could buy or build next that makes golf pay more, cheapest first, with what each would add a minute. */
+export function golfOffers(game) {
+  const now = worth(game.stats, game.done), rate = game.guests.rate(), out = [], add = (name, limb, building, price, s) => { const v = worth(s, game.done) / now; if (v > 1.001) out.push({ name, limb, building, price, gain: rate * (v - 1) }); }; if (!now) return out;
+  for (const n of NODES) if (!n.cosmetic && ['ready', 'poor'].includes(nodeState(game, n))) add(n.name, n.limb, null, cost(n, game.owned[n.id] ?? 0), deriveStats({ ...game.owned, [n.id]: (game.owned[n.id] ?? 0) + 1 }, game.built, game.courses, game.specials, game.legacy));
+  for (const b in REPAIRS) { const j = game.nextRepair(b); if (j && j.needs <= game.done && game.sites[j.id] === undefined) add(j.name, null, b, j.cost, deriveStats(game.owned, { ...game.built, [j.id]: true }, game.courses, game.specials, game.legacy)); }
+  return out.sort((a, b) => a.price - b.price);
+}
