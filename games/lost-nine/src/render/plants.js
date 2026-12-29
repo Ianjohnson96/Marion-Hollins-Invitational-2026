@@ -230,7 +230,7 @@ const trunkOf = (h, r, branches) => mergeGeometries([part(cyl(r * 0.55, r, h, 9)
 
 /** Trunk and leaves as one mesh. The trunk samples a solid corner of the leaf picture and keeps its own colour. */
 function whole(trunk, leaf) {
-  const t = trunk.clone(), n = t.attributes.position.count, w = (g, v) => { g.setAttribute('aWood', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1)); return g.index ? g.toNonIndexed() : g; };
+  const t = trunk.clone(); t.deleteAttribute('stuff'); const n = t.attributes.position.count, w = (g, v) => { g.setAttribute('aWood', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v), 1)); return g.index ? g.toNonIndexed() : g; };
   t.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2)); return mergeGeometries([w(t, 1), w(leaf, 0)]);
 }
 const FOREST = 62, WOODY = 'attribute float aWood;';

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { grain, stuffOf } from './stuff.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -63,7 +64,9 @@ export function patch(material, { vertexHead = '', fragmentHead = '', vertex = {
 // ---- Building props out of simple shapes, merged into one mesh each.
 const tmp = new THREE.Color();
 export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) {
-  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  let g = geo.index ? geo.toNonIndexed() : geo.clone(); geo.computeBoundingBox();
+  const kind = stuffOf(color), P = g.attributes.position, U = g.attributes.uv, made = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { const [across, along] = grain(geo, P.getX(i), P.getY(i), P.getZ(i), U?.getX(i) ?? 0, U?.getY(i) ?? 0); made[i * 3] = kind; made[i * 3 + 1] = across; made[i * 3 + 2] = along; }
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
   const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...(typeof s === 'number' ? [s, s, s] : s)));
   g.applyMatrix4(m);
@@ -71,7 +74,7 @@ export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }
   tmp.set(color);
   const n = g.attributes.position.count, c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { c[i * 3] = tmp.r; c[i * 3 + 1] = tmp.g; c[i * 3 + 2] = tmp.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('stuff', new THREE.BufferAttribute(made, 3));
   return g;
 }
 /** A block with softened edges. Small softening needs only one step: planks and posts are most of what is built here. */
@@ -88,11 +91,28 @@ export function rod(a, b, r, color, n = 8) {
   const m = A.add(B).multiplyScalar(0.5);
   return part(g, color, { p: [m.x, m.y, m.z] });
 }
+/** A flat shape cut from sheet, `t` thick with softened edges. Points are [forward, up] and it stands on edge, facing sideways. */
+export function plate(points, t, color, { p, r, bevel = Math.min(0.004, t * 0.45), hole = null } = {}) {
+  const s = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))); if (hole) s.holes.push(new THREE.Path(hole.map(([a, b]) => new THREE.Vector2(a, b))));
+  const d = Math.max(0.0005, t - bevel * 2), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: 6 });
+  g.translate(0, 0, -d / 2); g.rotateY(Math.PI / 2); return part(g, color, { p, r });
+}
+/** A bent bar or pipe through these points. */
+export const bent = (points, r, color, n = 8, steps = points.length * 5) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))), steps, r, n), color);
 /** Anything painted in one of these two colours is laid in blocks, with mortar between them. */
 export const STONE = '#aaa594', PALE = '#cbb893';
+/** Which way the camera points, for reflections: set before the world is drawn and again before the tool in your hands. */
+export const LOOK = new THREE.Matrix3();
 /** Paint, wood and tin: a little grain, a little wear, and a cool edge where the sky catches it. */
 const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }), PROPS = {
-  key: 'props', vertexHead: 'varying vec3 vOwn, vFace;', fragmentHead: 'varying vec3 vOwn, vFace;', vertex: { begin_vertex: '#include <begin_vertex>\n vOwn = position; vFace = normal;' },
+  key: 'props', vertexHead: 'attribute vec3 stuff; varying vec3 vOwn, vFace, vStuff;', vertex: { begin_vertex: '#include <begin_vertex>\n vOwn = position; vFace = normal; vStuff = stuff;' },
+  // The sky and the ground as a polished thing would see them, without photographing either.
+  fragmentHead: `varying vec3 vOwn, vFace, vStuff; uniform mat3 uLook; int made; vec3 tint; float fine;
+    vec3 mirrored(vec3 d, float rough) {
+      float day = clamp(dot(uSunCol, vec3(.4)), .18, 1.), edge = mix(.03, .3, rough); vec3 up = mix(vec3(.62, .78, .92), vec3(.13, .3, .62), smoothstep(0., .9, d.y)), low = mix(vec3(.2, .24, .11), vec3(.05, .06, .025), smoothstep(0., -.7, d.y));
+      vec2 q = d.xz / (abs(d.y) + .35); up = mix(up, vec3(1.), smoothstep(.5, .75, vnoise(q * 2.2 + 3.)) * .6 * (1. - rough)); low *= .7 + .6 * vnoise(q * 5.);
+      vec3 c = mix(low, up, smoothstep(-edge, edge, d.y)) * day; return c + uSunCol * pow(max(dot(d, uSunDir), 0.), mix(180., 14., rough)) * mix(5., .7, rough);
+    }`,
   fragment: {
     color_fragment: `#include <color_fragment>
       vec2 g1 = vOwn.xy * vec2(3.1, 2.6) + vOwn.z * vec2(2.3, 3.7); float wear = vnoise(g1) * .6 + vnoise(g1 * 3.7) * .4, streak = vnoise(vec2(vOwn.x * 31. + vOwn.z * 27., vOwn.y * 3.1)), near = smoothstep(16., 3., length(vViewPosition));
@@ -101,10 +121,21 @@ const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughne
         vec2 id = floor(q), f = fract(q), e = min(f, 1. - f) * vec2(.57, .32); float tone = hash12(id + 2.), gap = smoothstep(.012, .04, min(e.x, e.y));
         diffuseColor.rgb *= mix(vec3(.5, .5, .47), (.8 + .4 * tone) * mix(vec3(1.06, 1., .9), vec3(.92, .97, 1.04), hash12(id + 7.)), gap) * (.94 + .12 * f.y); float lichen = smoothstep(.62, .8, vnoise(q * 1.3 + 5.)); diffuseColor.rgb = mix(diffuseColor.rgb, ${glc('#8f9455')}, lichen * .4);
       }
+      made = int(vStuff.x + .5); tint = diffuseColor.rgb; fine = smoothstep(5., .8, length(vViewPosition)); float u = vStuff.y, v = vStuff.z;
+      if (made == 2) { float ring = vnoise(vec2(u * 95. + vnoise(vec2(u * 9., v * 2.)) * 5., v * 5.)), pore = vnoise(vec2(u * 620., v * 26.)); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.62, .56, .5), vec3(1.16, 1.13, 1.06), ring), .35 + .5 * fine); diffuseColor.rgb *= 1. - .28 * fine * smoothstep(.62, .85, pore); }
+      else if (made == 6) { vec2 q = vec2(u, v) * 26.; vec2 b = abs(fract(q) - .5); float wide = smoothstep(.23, .2, b.x) + smoothstep(.23, .2, b.y), thin = step(.46, b.x) + step(.46, b.y); diffuseColor.rgb = mix(diffuseColor.rgb * 1.08, vec3(.045, .1, .2), wide * .42); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .74, .58), min(thin, 1.) * .55); diffuseColor.rgb *= 1. - .22 * fine * step(.5, fract((u + v) * 420.)); }
+      else if (made == 5) { diffuseColor.rgb *= .8 + .34 * vnoise(vOwn.xy * 60. + vOwn.z * 47.) * (.6 + .4 * vnoise(vOwn.zx * 210.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .5, .44), smoothstep(.55, .8, vnoise(vOwn.xz * 24. + vOwn.y * 31.)) * .5); }
+      else if (made == 3) diffuseColor.rgb *= .85 + .5 * vnoise(vOwn.xy * 90. + vOwn.z * 70.);
       diffuseColor.rgb *= .86 + .24 * wear + (streak - .5) * .16 * near; diffuseColor.rgb *= 1. / (1. + .55 * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * 1.1;`,
-    roughnessmap_fragment: 'float roughnessFactor = clamp(roughness + (wear - .5) * .35, .2, 1.);',
-    emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * rim * .5;',
-  },
+    roughnessmap_fragment: 'float roughnessFactor = clamp((made == 1 ? .34 : made == 4 ? .4 : made == 3 || made == 5 ? .85 : made == 6 ? 1. : roughness) + (wear - .5) * .35, .2, 1.);',
+    // Bare metal shows the sky and almost nothing of itself; good paint shows a little of it at the edges.
+    lights_physical_fragment: `if (made == 1 || made == 4) { vec3 V = normalize(vViewPosition), n = normal; float scratch = (vnoise(vec2(vStuff.y * 900., vStuff.z * 14.)) - .5) * fine; if (made == 1) n = normalize(n + scratch * .16);
+        vec3 R = uLook * reflect(-V, n); float fr = pow(1. - max(dot(V, n), 0.), 5.), grime = smoothstep(.45, .8, wear);
+        if (made == 1) { diffuseColor.rgb *= mix(.3, .8, grime); totalEmissiveRadiance += mirrored(R, .22 + grime * .5) * min(tint * 1.25, vec3(1.)) * mix(.62 + .3 * fr, .18, grime); }
+        else { totalEmissiveRadiance += mirrored(R, .12 + grime * .5) * (.045 + .75 * fr) * (1. - grime * .7); } }
+      #include <lights_physical_fragment>`,
+    emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * (made == 1 ? 0. : rim * .5);',
+  }, uniforms: { uLook: { value: LOOK } },
 };
 export const propMaterial = patch(paint(), PROPS);
 /** The same paint and wood under warm lamps, for the rooms of the clubhouse. `LAMPS` are [x, z] in the building's own metres. */
@@ -120,7 +151,7 @@ export function mesh(parts, { shadow = true, material = propMaterial } = {}) {
 /** Melts everything painted that never moves again into one piece, so a parked machine is one drawing instead of forty. */
 export function still(g) {
   g.updateMatrixWorld(true); const back = g.matrixWorld.clone().invert(), bits = [], gone = [];
-  g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.material !== propMaterial) return; for (let q = o; q && q !== g.parent; q = q.parent) if (!q.visible) return; let c = o.geometry.clone(); if (c.index) c = c.toNonIndexed(); for (const k in c.attributes) if (!['position', 'normal', 'color'].includes(k)) c.deleteAttribute(k); bits.push(c.applyMatrix4(back.clone().multiply(o.matrixWorld))); gone.push(o); });
+  g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.material !== propMaterial) return; for (let q = o; q && q !== g.parent; q = q.parent) if (!q.visible) return; let c = o.geometry.clone(); if (c.index) c = c.toNonIndexed(); for (const k in c.attributes) if (!['position', 'normal', 'color', 'stuff'].includes(k)) c.deleteAttribute(k); if (!c.attributes.stuff) c.setAttribute('stuff', new THREE.BufferAttribute(new Float32Array(c.attributes.position.count * 3), 3)); bits.push(c.applyMatrix4(back.clone().multiply(o.matrixWorld))); gone.push(o); });
   if (bits.length < 2) return g; const all = mergeGeometries(bits); if (!all) return g; const one = new THREE.Mesh(all, propMaterial); one.castShadow = one.receiveShadow = true; for (const o of gone) { o.geometry.dispose(); if (o.children.length) o.geometry = new THREE.BufferGeometry(); else o.removeFromParent(); } g.add(one); return g;
 }
 

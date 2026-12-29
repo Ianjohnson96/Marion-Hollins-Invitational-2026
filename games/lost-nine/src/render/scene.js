@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LOOKS } from './looks.js';
-import { gridUniforms } from './shared.js';
+import { LOOK, gridUniforms } from './shared.js';
 import { bakeSky } from './sky.js';
 import { createGround } from './ground.js';
 import { createTerrain } from './terrain.js';
@@ -127,12 +127,13 @@ export class View {
   within(o, root) { for (let q = o; q; q = q.parent) if (q === root) return true; return false; }
   celebrate(n) { const h = this.world.byId(n), [x, z] = h.def.grounds ? [0, 0] : greenOf(h.def); this.wave = { x, z, r: 0, far: h.def.grounds ? 40 : h.def.path ? 60 : 170 }; for (const p of this.ponds) if (p.hole === h) p.stale(); }
 
+  madeHeld(id) { const g = M.HELD[id](); g.traverse((o) => { o.castShadow = o.receiveShadow = false; }); return g; }
   /** Swap the tool in view when the player or their gear changes. */
   syncTools(game) {
     const p = game.player, s = game.stats, key = `${s.ride}${s.engine}${s.cutWidth.toFixed(2)}${s.cup}${s.disco}`;
     if (key !== this.mowerKey) { if (this.mower) { this.scene.remove(this.mower); this.mower.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== M.propMaterial) o.material.dispose(); }); } this.mower = machine(s); this.mowerKey = key; this.scene.add(this.mower); }
     const id = look(game, p.tool).key, show = game.rolling ? '' : game.hammering ? 'hammer' : game.mending ? (MENDS[game.mending.type].wood ? 'hammer' : game.mending.type === 'cup' ? 'cutter' : 'wrench') : id;
-    if (show !== this.toolKey) { for (const k in this.held) this.held[k].visible = false; if (show) { if (!this.held[show]) { this.held[show] = M.HELD[show](); this.held[show].traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.rig.add(this.held[show]); } this.held[show].visible = true; } this.toolKey = show; this.draw = 0; }
+    if (show !== this.toolKey) { for (const k in this.held) this.held[k].visible = false; if (show) { if (!this.held[show]) this.rig.add(this.held[show] = this.madeHeld(show)); this.held[show].visible = true; } this.toolKey = show; this.draw = 0; }
   }
 
   animateHeld(game, dt, using) {
@@ -149,7 +150,7 @@ export class View {
     else if (id === 'loppers') { pose(0.1, -0.33, -1.0, 0.12, 0.08, 0.3); const o = 0.28 * (1 - Math.sin(sw * Math.PI)); h.userData.a.rotation.y = o; h.userData.b.rotation.y = -o; }
     else if (id === 'chainsaw') { pose(0.26, -0.34 + (using ? rand(0.004) : 0), -0.72 - (using ? 0.1 : 0), using ? 0.02 : 0.1, 0.13, using ? 0.35 : 0.1); h.userData.bar.position.z = using ? rand(0.006) : 0; }
     else if (id === 'net') { const k = Math.sin(sw * Math.PI); pose(0.32, -0.29 - k * 0.07, -0.95 + k * 0.25, -0.1 - k * 0.12, 0.34, 0); }
-    else if (id === 'washer') pose(0.27, -0.29, -0.62 + (using ? rand(0.004) : 0), -0.02, 0.16);
+    else if (id === 'washer') pose(0.21, -0.25, -0.74 + this.kick * 0.05 + (using ? rand(0.004) : 0), -0.02, 0.2);
     else if (id === 'hammer') { const k = sw > 0.62 ? (1 - sw) / 0.38 : sw / 0.62, a = sw > 0.62 ? lerp(0.35, -1.75, 1 - (sw - 0.62) / 0.38) : lerp(0.35, -1.75, sw / 0.62); pose(0.42 - k * 0.2, -0.5 + k * 0.1, -1.15 - k * 0.18, a * (sw > 0 ? 1 : 1), 0, -0.22 * (1 - k)); if (sw <= 0) h.rotation.x = 0.35; }
     else if (id === 'wrench') pose(0.16 + Math.sin(this.t * 9) * 0.03, -0.24, -0.72, -0.5, 0.5 + Math.sin(this.t * 9) * 0.45, 0.2);
     else if (id === 'cutter') pose(0, -0.62 - Math.abs(Math.sin(this.t * 3)) * 0.06, -0.95, 0.12, Math.sin(this.t * 5) * 0.8, 0);
@@ -174,7 +175,7 @@ export class View {
     }
     const fov = cam.fov + (cam.calm ? 0 : clamp((p.speed - 4.2) * 1.4, 0, 12)); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-6 * dt)); camera.updateProjectionMatrix(); }
     this.swayX = lerp(this.swayX ?? 0, clamp(cam.dx * -0.0012, -0.05, 0.05), 1 - Math.exp(-10 * dt)); this.swayY = lerp(this.swayY ?? 0, clamp(cam.dy * 0.0012, -0.05, 0.05), 1 - Math.exp(-10 * dt));
-    u.uPlayer.value.set(p.x, 0, p.z); u.uGirth.value = lerp(u.uGirth.value, riding && !cam.free ? s.cutWidth : carting ? 1.6 : 0, 1 - Math.exp(-5 * dt));
+    u.uPlayer.value.set(p.x, 0, p.z); u.uGirth.value = lerp(u.uGirth.value, riding && !cam.free ? s.cutWidth : carting ? 1.6 : p.tool === 1 && !byHand(game) && !p.off ? 0.7 : 0, 1 - Math.exp(-5 * dt));
 
     // Light follows you, and the day goes by
     this.weather.frame(dt, this.clock ?? game.totals.time, !!cam.dry);
@@ -182,11 +183,13 @@ export class View {
     this.sun.target.position.set(lx, 0, lz); this.sun.position.set(lx, 0, lz).addScaledVector(this.sunDir, 85); this.handSun.position.copy(this.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
 
     // Machine
+    this.turnIn = lerp(this.turnIn ?? 0, clamp(cam.lean * 0.5 + (cam.dx ?? 0) * 0.03, -0.7, 0.7), 1 - Math.exp(-7 * dt)); if (this.cart.userData.wheel) this.cart.userData.wheel.rotation.z = this.turnIn;
     const mow = this.mower, on = p.tool === 1 && !byHand(game) && !p.off && !cam.free && !carting && !game.hammering && !game.mending && !game.rolling, using = cam.using, sin = Math.sin(p.mowYaw), cos = Math.cos(p.mowYaw), d = s.ride ? ride.back : 1.25, mx = p.x - sin * d, mz = p.z - cos * d, slope = (l) => Math.atan((y(mx - sin * l, mz - cos * l) - y(mx + sin * l, mz + cos * l)) / (2 * l)), U = mow.userData;
     mow.visible = on;
     if (on) {
       const big = 0.5 + s.ride * 0.5, k = (U.shake ?? 0) * (using ? 1.6 : 1); mow.position.set(mx, floor(mx, mz) + rand(k), mz); mow.rotation.set(slope(big) + this.bite * 0.012, p.mowYaw, rand(k * 0.6), 'YXZ');
       for (const [m, v] of U.spins) m.rotation.x -= ((using ? 9 : 0) + p.speed * 4) * v * dt; if (U.disco) { U.disco.rotation.y += dt * 1.5; U.disco.material.emissive.setHSL((t * 0.3) % 1, 0.8, 0.35); }
+      if (U.wheel) U.wheel.rotation.z = this.turnIn;
       if (s.engine) for (const pipe of [U.pipe, U.pipe2]) if (pipe && Math.random() < dt * (using ? 14 : 5)) { const e = mow.localToWorld(new THREE.Vector3(...pipe)); if (s.bubbles) { for (let i = 0; i < 2; i++) particles.add(e.x, e.y, e.z, rand(0.7), 0.9 + Math.random() * 0.7, rand(0.7), { color: ['#cfeaff', '#ffdff0', '#e4ffd9', '#fff6c8'][i + (Math.random() < 0.5 ? 2 : 0)], size: 0.09 + Math.random() * 0.13, kind: 3, life: 2.6 + Math.random() * 1.6, gravity: -0.12, drag: 0.9, alpha: 0.9 }); continue; } particles.add(e.x, e.y, e.z, rand(0.2), 1.2, rand(0.2), { color: this.bite > 0.6 ? '#5f6266' : '#8f9296', size: U.puff, kind: 1, life: 1.1, gravity: -0.7, grow: U.puff * 3, alpha: 0.32 }); }
       if (s.ride > 3 && p.speed > 1 && Math.random() < dt * 12) this.fx.puff(p.x + rand(3), g0 + 0.2, p.z + rand(3), 1, '#cdbd9a', 1);
     }
@@ -229,7 +232,7 @@ export class View {
     for (const l of this.leaves) { const h = l.h, far = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); l.mesh.visible = far < 45; if (l.mesh.visible) l.sync(); }
     particles.step(dt, 0.75 + this.look.sunPower * 0.09); const high = clamp((C.y - g0 - 3) / 12, 0, 1), far = cam.free ? 1 + high * 0.6 : 1; this.meadow.lod(C, q.reach * far * this.step.reach, dt, (this.quality === 'low' ? 0.8 : 1) * this.step.thin); this.trees.lod(C, q.woods * far * (0.5 + 0.5 * this.step.reach)); this.terrain.lod(C);
     this.animateHeld(game, dt, using);
-    const r = this.renderer; r.info.reset(); r.shadowMap.autoUpdate = false;
+    const r = this.renderer; LOOK.setFromMatrix4(camera.matrixWorld); r.info.reset(); r.shadowMap.autoUpdate = false;
     for (const w of this.ponds) { w.step(dt, r, scene, C); }
     this.finish.begin(r, q.samples, q.glow && this.step.glow); r.clear();
     // Shadows cost a whole extra drawing of the course, so they take turns.

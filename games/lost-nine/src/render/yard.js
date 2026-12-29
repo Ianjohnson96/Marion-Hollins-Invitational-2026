@@ -170,7 +170,7 @@ export function createYard(view, scene, world) {
       const lv = Math.min(3, Math.round(sum / 7 * 1.15)); if (lv !== gateLv) { gateLv = lv; dressGate(lv); } lights.count = Math.min(bulbs.length, bought); cable.visible = bought > 0;
       const s = game.stats, now = game.parked(), top = s.ride ? s.ride + 1 : s.engine ? 1 : 0; bays.forEach(([x, z, yaw], i) => {
         const here = now.includes(i), wide = Math.min(s.cutWidth, [1.6, 2.2, 2.8, 5.2, 6.4, 9][i]), key = here ? `${wide.toFixed(1)}${i === top ? `${s.cup}${s.disco}` : ''}` : ''; if (parked[i]?.key === key) return; if (parked[i]?.g) drop(parked[i].g); let g = null;
-        if (here) { g = still(shadow(machine({ ...s, ride: Math.max(0, i - 1), engine: i > 0 ? Math.max(1, s.engine) : 0, cutWidth: wide, cup: i === top && s.cup, disco: i === top && s.disco }))); g.position.set(x, y(x, z), z); g.rotation.set(0, yaw, 0, 'YXZ'); root.add(g); } parked[i] = { key, g };
+        if (here) { g = still(shadow(onShow(() => machine({ ...s, ride: Math.max(0, i - 1), engine: i > 0 ? Math.max(1, s.engine) : 0, cutWidth: wide, cup: i === top && s.cup, disco: i === top && s.disco })))); g.position.set(x, y(x, z), z); g.rotation.set(0, yaw, 0, 'YXZ'); root.add(g); } parked[i] = { key, g };
       });
     },
     frame(dt, game, C) {
