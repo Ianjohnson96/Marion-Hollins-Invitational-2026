@@ -90,7 +90,7 @@ export function lostShelf(n) {
   return mesh(ps, { material: roomMaterial });
 }
 
-export function club(has) {
+export function club(has, words) {
   const done = has('paint'), wallC = done ? MINT : OLD, trim = done ? WHITE : '#cfc3a3', open = has('windows'), pro = has('proshop'), ver = has('veranda'), roofed = has('roof'), tile = roofed ? TILE : OLDTILE, plaster = done ? '#efe6cc' : '#c9bd9c', ps = [], ins = [], g = new THREE.Group();
   const isOpen = (d) => has(d.job);
   // ---- Walls with real holes in them, then floors, ceiling and skirting
@@ -134,10 +134,10 @@ export function club(has) {
   { const pos = quads.flatMap((q) => [...q.attributes.position.array]), nor = quads.flatMap((q) => [...q.attributes.normal.array]); glass.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); glass.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); glass.material.side = THREE.DoubleSide; glass.castShadow = false; if (open) g.add(glass); }
   // ---- Doors. The big pair stays shut until the very end
   const paint = done ? GREEN : '#6a6a52', doors = [-1, 1].map((s) => { const q = door(s * 0.85, F, 0.84, paint, has('door') ? s * 1.9 : 0, -s); g.add(q); return q; });
-  g.add(door(3.4 - 0.75, F - 0.02, 1.48, paint, pro ? 1.75 : 0)); for (const [id, note, sz] of [['lockers', ['Lockers', 'One is humming'], 1], ['tea', ['Tea room', 'Kettle on order'], 1], ['hall', ['Meeting', 'Since 1987'], 1]]) { const d = DOORS[id], on = isOpen(d); g.add(door(d.at - d.w / 2, M, d.w - 0.02, done ? '#3d7f63' : '#6a6a52', on ? 1.65 : 0)); if (!on) for (const s of id === 'tea' ? [-1] : [-1, 1]) if (!(id === 'hall' && s > 0)) g.add(card([[note[0], 1.2], [note[1], 0.8]], 0.7, 0.42 * sz, [d.at, Y + 1.1, M + s * 0.09], s > 0 ? 0 : PI)); }
+  g.add(door(3.4 - 0.75, F - 0.02, 1.48, paint, pro ? 1.75 : 0)); for (const [id, note, sz] of [['lockers', ['Lockers', 'One is humming'], 1], ['tea', ['Tea room', 'Kettle on order'], 1], ['hall', ['Meeting', `Since ${words.year}`], 1]]) { const d = DOORS[id], on = isOpen(d); g.add(door(d.at - d.w / 2, M, d.w - 0.02, done ? '#3d7f63' : '#6a6a52', on ? 1.65 : 0)); if (!on) for (const s of id === 'tea' ? [-1] : [-1, 1]) if (!(id === 'hall' && s > 0)) g.add(card([[note[0], 1.2], [note[1], 0.8]], 0.7, 0.42 * sz, [d.at, Y + 1.1, M + s * 0.09], s > 0 ? 0 : PI)); }
   if (!has('door')) g.add(card([['Pull', 1.5]], 0.5, 0.24, [0, Y + 1.0, F + 0.13], 0)); else g.add(mesh([slab(1.7, 0.03, 1.6, RED, [0, Y + 0.012, 4.5])]));
   const clock = clockFace(has('clock')); clock.position.set(0, TOP + 1.05, F + 0.1); g.add(clock);
-  const name = sign([['Fernhollow Golf Club', 1.05], [has('door') ? 'Open. Please wipe your feet' : 'Closed for a fortnight', 0.7]], { w: 3.6, h: 0.92, post: 0, tilt: done ? 0 : -0.05, size: 41 }); name.children[0].visible = false; name.position.set(0, ver ? Y + 2.98 : Y + 2.6, ver ? P + 0.32 : F + 0.62); name.scale.setScalar(0.8); g.add(name);
+  const name = sign([[words.sign[0], 1.05], [has('door') ? 'Open. Please wipe your feet' : words.sign[1], 0.7]], { w: 3.6, h: 0.92, post: 0, tilt: done ? 0 : -0.05, size: 41 }); name.children[0].visible = false; name.position.set(0, ver ? Y + 2.98 : Y + 2.6, ver ? P + 0.32 : F + 0.62); name.scale.setScalar(0.8); g.add(name);
   if (pro) g.add(card([['Pro shop', 1.5]], 1.7, 0.42, [3.4, ver ? Y + 2.3 : Y + 2.88, ver ? pz + 0.1 : F + 0.62], 0, { bg: RED }), card([['Golf today', 1.3], ['Pay inside', 0.95]], 0.8, 0.86, [5.1, 0.56, P + 0.75], 0.2), card([['Gloves', 1.2], ['Left only. Nine in stock', 0.75]], 1.05, 0.42, [X - 0.13, Y + 2.62, 0.85], -PI / 2), card([['Fees and prices', 1.1], ['Ask. We have forgotten', 0.75]], 1.2, 0.5, [4.7, Y + 2.62, M + 0.13], 0));
   if (pro) g.add(mesh([slab(0.86, 1.0, 0.04, DARK, [5.1, 0.5, P + 0.7], [-0.06, 0.2, 0]), slab(0.8, 0.95, 0.04, DARK, [5.05, 0.47, P + 0.45], [0.22, 0.2, 0])]));
   if (has('lockers')) g.add(card([['Lost property', 1.2], ['Finders, please stop', 0.75]], 1.5, 0.44, [-2.35, Y + 1.95, B + 0.13], 0));

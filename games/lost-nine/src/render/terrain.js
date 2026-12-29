@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { canvasTexture, glc, patch } from './shared.js';
 import { makeRng } from '../sim/rng.js';
 import { YARD } from '../data/course.js';
+import { SEA_Y } from '../sim/world.js';
 
 /** Short blades of grass, thousands of them, drawn once and laid over the whole course. Grey, so any turf can wear it. */
 const bladeTexture = () => {
@@ -57,6 +58,15 @@ const GROUND = /* glsl */`
     // Light rough between the holes: shaggy, a little dry, and never mown.
     vec3 rough = mix(${glc('#4b7036')}, ${glc('#66853f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.05, 1.02, .82), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
     col = mix(forest, rough, smoothstep(-.8, 1.6, landAt(xz).y + (n2 - .5) * 1.6));
+    if (uShore > .5) {
+      // By the sea: thin gold turf, then dunes held together by marram, then sand with the ripples still in it, wet where the last wave reached.
+      float e = landAt(xz).y, up = vWorld.y - (${SEA_Y.toFixed(2)}), rip = sin(dot(xz, vec2(1.7, 2.9)) * 2.1 + vnoise(xz * .7) * 7.) * .5 + .5, grit = hash12(floor(xz * 70.));
+      vec3 sand = mix(${glc('#dcc590')}, ${glc('#f3e5bd')}, vnoise(xz * .35) * .6 + n1 * .4) * (.93 + .08 * grit) * mix(1., .9 + .15 * rip, smoothstep(30., 6., eye) * smoothstep(-6., -11., e));
+      vec3 turf = rough * mix(vec3(1.32, 1.14, .84), vec3(1.1, 1.06, .9), vnoise(xz * .13)), marram = mix(${glc('#8f9a4e')}, ${glc('#c3b670')}, n1) * (.55 + .85 * blade);
+      float held = smoothstep(.42, .6, vnoise(xz * .22 + 3.) * .65 + n1 * .35 + (e + 6.) * .035); col = mix(sand, turf, smoothstep(-1.2, 1.4, e + (n1 - .5) * 3.)); col = mix(col, marram, held * smoothstep(1.6, -1., e) * smoothstep(-17., -9., e));
+      // The tide line: a ribbon of weed and shells, then dark wet sand.
+      float line = smoothstep(.16, .0, abs(up - 1.0 - vnoise(xz * .25) * .5)) * smoothstep(.4, .62, vnoise(xz * 1.6)); col = mix(col, ${glc('#5a5a32')}, line * .7 * smoothstep(-6., -10., e)); col *= mix(vec3(.62, .58, .54), vec3(1.), smoothstep(.12, .75, up + (n1 - .5) * .25));
+    }
   }
   else if (c.surf > 4.5 && c.surf < 5.5) {
     float perp = dot(xz, vec2(mow.y, -mow.x)) + (n2 - .5) * .03;
@@ -74,7 +84,7 @@ const GROUND = /* glsl */`
   } else if (c.own > 19.5) {
     // A cart path: pale old tarmac with grit in it, a few cracks, and whatever has grown over the top.
     float grit = hash12(floor(xz * 46.)), crack = smoothstep(.035, .0, abs(vnoise(xz * 1.4 + 3.) - .5)) * smoothstep(.45, .62, vnoise(xz * .7)), patchy = vnoise(xz * .8 + 17.);
-    vec3 tar = mix(${glc('#aaa496')}, ${glc('#c2baa8')}, patchy * .7 + n2 * .3) * (.9 + .2 * grit); tar = mix(tar, ${glc('#d9c9a2')}, bloom * .28); tar = mix(tar, ${glc('#5f5b4c')}, crack * (.75 - .5 * bloom)); tar = mix(tar, ${glc('#8f8b80')}, step(.62, vnoise(xz * .33 + 41.)) * .4);
+    vec3 tar = mix(${glc('#aaa496')}, ${glc('#c2baa8')}, patchy * .7 + n2 * .3) * (.9 + .2 * grit); tar = mix(tar, ${glc('#d9c9a2')}, bloom * .28); tar = mix(tar, ${glc('#5f5b4c')}, crack * (.75 - .5 * bloom)); tar = mix(tar, ${glc('#8f8b80')}, step(.62, vnoise(xz * .33 + 41.)) * .4 * (1. - uShore)); if (uShore > .5) tar = mix(tar, ${glc('#efe2c0')} * (.9 + .16 * grit), .55);
     vec3 moss = mix(${glc('#5a6a2c')}, ${glc('#7c8a3e')}, n2) * (.6 + .85 * blade); float over = smoothstep(.0, .22, c.h);
     col = mix(tar, moss, over * (.62 + .38 * smoothstep(.25, .6, n1 * .6 + n2 * .4)));
   } else if (c.surf > 6.5 && c.own > 18.5 && abs(xz.x - ${(YARD.x - 0.5).toFixed(1)}) < ${(YARD.hw + 1).toFixed(1)} && abs(xz.y - ${YARD.z.toFixed(1)}) < ${(YARD.hd + 0.7).toFixed(1)}) {
@@ -89,7 +99,12 @@ const GROUND = /* glsl */`
     float gap = smoothstep(0., .07, min(min(f.x, 1. - f.x) / 1.4, min(f.y, 1. - f.y)));
     vec3 stone = mix(${glc('#cfc6b4')}, ${glc('#b3b9bd')}, r); stone = mix(stone, ${glc('#d9b99a')}, step(.82, r)) * (.86 + .2 * n3);
     stone = mix(${glc('#8c8671')}, stone, gap);
-    vec3 muck = mix(${glc('#3f3a24')}, ${glc('#56602b')}, n2) * (.8 + .3 * n3);
+    if (uShore > .5) {
+      // A boardwalk: silvered planks across the way you walk, with a nail at each end.
+      bool down = c.own > 5.5 && c.own < 6.5; vec2 w = down ? xz.yx : xz; float n = floor(w.x * 3.6), g = fract(w.x * 3.6), tone = hash12(vec2(n, 4.)); float grain = vnoise(vec2(w.x * 60., w.y * 2.2 + tone * 30.));
+      stone = mix(${glc('#a8977c')}, ${glc('#cbbd9f')}, tone) * (.78 + .34 * grain); stone *= mix(.3, 1., smoothstep(0., .09, min(g, 1. - g))); stone = mix(stone, ${glc('#ecdcae')}, smoothstep(.55, .8, vnoise(xz * .9 + 8.)) * .5);
+    }
+    vec3 muck = uShore > .5 ? mix(${glc('#d2b97e')}, ${glc('#efdfb0')}, n2) * (.86 + .2 * n3) : mix(${glc('#3f3a24')}, ${glc('#56602b')}, n2) * (.8 + .3 * n3);
     col = mix(stone, muck, smoothstep(0., .34, left) * .55 + smoothstep(.34, 1., left) * .43);
   } else {
     vec3 soil = mix(${glc('#5c5a2c')}, ${glc('#6f7a35')}, n2);
@@ -107,7 +122,11 @@ const GROUND = /* glsl */`
     turf *= green ? mix(.72, 1., rim) : mix(1.2, 1., rim);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
-    if (c.kind > 7.5) {
+    if (c.kind > 8.5) {
+      // Sand blown over the grass, thinner at the edges, rippled by whatever blew it.
+      float rip = sin(dot(xz, vec2(2.3, 1.4)) * 3.4 + vnoise(xz * 1.1) * 5.) * .5 + .5; vec3 sand = mix(${glc('#dcc28a')}, ${glc('#f6e8c0')}, rip * .55 + n1 * .45) * (.95 + .08 * hash12(floor(xz * 60.)));
+      float deep = smoothstep(.01, .13, c.h + (blade - .4) * .06); col = mix(turf * vec3(1.06, 1., .82), sand, max(deep, smoothstep(.0, .02, c.h) * .35)); col *= mix(1., .8, (1. - rim) * .4 * deep);
+    } else if (c.kind > 7.5) {
       // Scorched to the soil, or fresh from the roll with the joins still showing.
       if (c.h > .01) { float crack = smoothstep(.05, .0, abs(vnoise(xz * 2.3 + 11.) - .5)); col = mix(${glc('#7d6242')}, ${glc('#a88a5c')}, n2 * .6 + n3 * .4) * (.72 + .5 * blade); col = mix(col, ${glc('#4a3826')}, crack * .75); col = mix(col, ${glc('#b7a562')}, step(.7, b1) * .5); }
       else { float perp = dot(xz, vec2(mow.y, -mow.x)), run = dot(xz, mow); vec2 f = abs(fract(vec2(perp / 1.1, run / 2.3 + floor(perp / 1.1) * .5)) - .5); float seam = max(smoothstep(.45, .5, f.x), smoothstep(.478, .5, f.y)); col = turf * mix(vec3(.84, 1.13, .78), vec3(.94, 1.08, .9), bloom) * (.94 + .12 * step(.5, fract(perp / 2.2))); col *= 1. - seam * .5 * (1. - bloom * .7); }

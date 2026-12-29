@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WATER_Y } from '../sim/hole.js';
+import { SEA_Y } from '../sim/world.js';
 import { GRID_GLSL, HAZE, glc, gridUniforms } from './shared.js';
 
 /**
@@ -56,4 +57,40 @@ export function createPond(hole, look) {
     },
     dispose() { rt.dispose(); },
   };
+}
+
+/**
+ * The sea, all the way round and as far as you can see: one flat sheet. Colour, waves, foam and glitter are worked out from how deep it is,
+ * so it runs up the beach and back by itself.
+ */
+export function createSea(world, look) {
+  const geo = new THREE.CircleGeometry(900, 72); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { ...gridUniforms, top: { value: new THREE.Color(look.top) }, hor: { value: new THREE.Color(look.horizon) }, fogC: { value: new THREE.Color(look.fog) }, fogR: { value: new THREE.Vector2(look.fogNear, look.fogFar) } },
+    vertexShader: `varying vec3 vWorld; void main(){ vWorld = vec3(position.x, ${SEA_Y.toFixed(3)}, position.z); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.); }`,
+    fragmentShader: GRID_GLSL + HAZE + /* glsl */`
+      varying vec3 vWorld; uniform vec3 top, hor, fogC; uniform vec2 fogR;
+      float swell(vec2 p) { return vnoise(p * .16 + vec2(uTime * .22, uTime * .13)) * 1.5 + vnoise(p * .55 - vec2(uTime * .3, uTime * .42)) * .5 + vnoise(p * 1.9 + vec2(-uTime * .7, uTime * .6)) * .16 + vnoise(p * 6. + vec2(uTime * 1.1, -uTime * .8)) * .05; }
+      void main(){
+        vec2 xz = vWorld.xz, in0 = xz - uLandAt.xy, out0 = max(max(-in0, in0 - uLandAt.zw + 1.), 0.); float lie = landAt(clamp(xz, uLandAt.xy + 1., uLandAt.xy + uLandAt.zw - 2.)).r;
+        float depth = vWorld.y - lie + length(out0) * .2, dist = distance(cameraPosition, vWorld);
+        // The wash: the edge of the water breathes in and out, a little differently along the beach.
+        float beat = uTime * .62 + vnoise(xz * .045) * 9., wash = (sin(beat) * .5 + .5) * .3 + (vnoise(xz * .9 + uTime * .15) - .5) * .12; float d = depth + wash - .16; if (d < 0.) discard;
+        float e = .12, h0 = swell(xz); vec2 rip = vec2(swell(xz + vec2(e, 0.)) - h0, swell(xz + vec2(0., e)) - h0) / e * .13 * mix(.35, 1., smoothstep(.1, 1.6, d)) * mix(1., .28, smoothstep(12., 150., dist));
+        vec3 V = normalize(cameraPosition - vWorld), N = normalize(vec3(-rip.x, 1., -rip.y)), R = reflect(-V, N); R.y = abs(R.y) + .02; R = normalize(R); float fr = .02 + .9 * pow(1. - max(dot(N, V), 0.), 5.);
+        vec3 sky = mix(hor, top, pow(clamp(R.y, 0., 1.), .55)); float light = .5 + .5 * clamp(dot(uSunCol, vec3(.33)), 0., 1.);
+        vec3 water = mix(${glc('#8fd6c4')}, ${glc('#2f9fae')}, smoothstep(.05, 1.3, d)); water = mix(water, ${glc('#17688f')}, smoothstep(1., 4.6, d)); water = mix(water, ${glc('#124a73')}, smoothstep(4., 14., d + h0)); water *= light * (.9 + .16 * smoothstep(.7, 1.6, h0)) * cloudAt(xz);
+        vec3 col = mix(water, sky, fr); col += uSunCol * pow(max(dot(R, uSunDir), 0.), 260.) * 4.; col += uSunCol * step(.985, vnoise(xz * 9. + uTime * vec2(1.4, .9))) * pow(max(dot(normalize(R + vec3(0., .25, 0.)), uSunDir), 0.), 6.) * 2.2 * smoothstep(90., 12., dist);
+        // Foam where it meets the sand, then two rollers coming in behind.
+        float lace = vnoise(xz * 2.6 + uTime * .2) * .6 + vnoise(xz * 7. - uTime * .3) * .4, foam = smoothstep(.2, .0, d) * .95; float roll = 0.; for (int k = 0; k < 2; k++) { float at = 2.1 - fract(beat / 6.28318 * .5 + float(k) * .5) * 2.1; roll += smoothstep(.17, .0, abs(d - at - .08)) * smoothstep(2.1, 1.5, at) * smoothstep(.0, .25, at); }
+        foam = max(foam * smoothstep(.18, .5, lace + .2), roll * smoothstep(.38, .62, lace) * .85); float crest = smoothstep(1.62, 1.84, h0) * smoothstep(.45, .65, lace) * .55 * smoothstep(3., 6., d); foam = max(foam, crest); col = mix(col, vec3(.95, .98, .97) * light, clamp(foam, 0., 1.));
+        float a = max(max(smoothstep(.0, 1.5, d) * .6 + smoothstep(1., 3.6, d) * .4, fr), foam); a = max(a, .3 * smoothstep(0., .04, d));
+        vec4 haze = hazeOf(vWorld - cameraPosition, fogC, fogR.x * 1.5, fogR.y * 1.35); gl_FragColor = vec4(mix(col, haze.rgb, haze.a), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  // Only what is under the horizon and past the dunes is ever seen, so the middle of the disc costs nothing: the land hides it.
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.position.y = 0; return { mesh, stale() {}, sea: true };
 }

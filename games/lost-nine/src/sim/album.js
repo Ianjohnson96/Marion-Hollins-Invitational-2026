@@ -1,12 +1,12 @@
-import { CHAPTERS, STAMPS } from '../data/album.js';
+import { STAMPS } from '../data/album.js';
 export { STAMP } from './upgrades.js';
 
 /**
- * The club album: a stamp for every milestone and for every full set of lost things, and the story of 1987, which the lost things
+ * The club album: a stamp for every milestone and for every full set of lost things, and the story of why the club closed, which the lost things
  * give away bit by bit. `fresh` counts what has been added to each page since you last turned to it.
  */
 export function createAlbum(game, data = null, old = false) {
-  const own = game.holes.filter((h) => !h.def.path), pages = () => ({ things: 0, stamps: 0, story: 0, photos: 0 }); let look = 0, first = /** a game from before there was an album fills it in without a fuss */ old;
+  const CHAPTERS = game.course.words.chapters, own = game.holes.filter((h) => !h.def.path), pages = () => ({ things: 0, stamps: 0, story: 0, photos: 0 }); let look = 0, first = /** a game from before there was an album fills it in without a fuss */ old;
   const A = {
     stamps: { ...(data?.stamps ?? {}) }, chapters: data?.chapters ?? 0, seenThings: data?.things ?? 0, fresh: { ...pages(), ...(data?.fresh ?? {}) }, sets: own.length,
     get count() { return Object.keys(this.stamps).length; }, get all() { return STAMPS.length + own.length; }, get news() { return Object.values(this.fresh).reduce((a, b) => a + b, 0); },

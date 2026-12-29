@@ -1,5 +1,5 @@
 import { TOY, byId } from '../sim/upgrades.js';
-import { JOBS, doneAt } from '../sim/hole.js';
+import { doneAt, jobName } from '../sim/hole.js';
 import { toolsOwned } from '../sim/game.js';
 import { CARRY, look } from '../data/ladders.js';
 import { ODD } from '../data/oddjobs.js';
@@ -9,7 +9,7 @@ import { money, pour } from './format.js';
 import { avoid } from './place.js';
 
 /** Which tool each job wants. */
-export const JOB_TOOL = { weeds: 1, leaves: 2, brambles: 3, logs: 3, sand: 4, pond: 5, paths: 6, junk: 7, moles: 7, growth: 1, holes: 7, sprinklers: 'E', repairs: 'E', turf: 'E', flag: 'E' };
+export const JOB_TOOL = { weeds: 1, leaves: 2, brambles: 3, logs: 3, sand: 4, drifts: 4, pond: 5, paths: 6, junk: 7, moles: 7, growth: 1, holes: 7, sprinklers: 'E', repairs: 'E', turf: 'E', flag: 'E' };
 /** What stands between you and a tool, by tool number. */
 const GET = { 4: 'a dinner fork', 5: 'a teacup', 6: 'a toothbrush', 7: 'a shoe' };
 import { golfLine } from '../sim/golf.js';
@@ -37,7 +37,7 @@ export function createHud(root) {
     },
     update(dt, game, { right = 0, affordable, auto, shop, tip }) {
       el.classList.toggle('inside', !!game.room()); const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = [...toolsOwned(game), 'E'], k = game.at + ids.join() + game.rec.finished + own.length;
-      if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds || h.def.path ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
+      if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds || h.def.path ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${jobName(id, h.def)} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
       for (const li of jobs.children) { const b = li.querySelector('b'); if (!b) continue; const id = li.dataset.id, q = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); b.style.width = `${q * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(q * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
       if ((pctT -= dt) < 0) { pctT = 0.3; const n = game.percent(game.at); $('.whole b').style.width = `${n}%`; $('.whole em').textContent = n >= 100 ? 'Restored' : `${n}% restored`; for (const q of points) if (q.n) q.m.firstChild.style.width = `${game.percent(q.n)}%`; }
       const J = game.board.now, jb = $('.job'); jb.hidden = !J; if (J) { const O = ODD[J.id], t = `${J.text} <b>${money(J.pay)}</b>`; if (jobKey !== t) { jobKey = t; jb.firstChild.innerHTML = svg(O.icon, 20); jb.children[1].innerHTML = t; } jb.lastChild.firstChild.style.width = `${game.board.progress() * 100}%`; }

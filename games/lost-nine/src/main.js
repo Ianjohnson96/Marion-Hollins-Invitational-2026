@@ -20,13 +20,12 @@ import { pickTool } from './sim/pick.js';
 import { KEEPER, MINUTES } from './data/clubhouse.js';
 import { golfLine } from './sim/golf.js';
 import { REPAIRS } from './data/club.js';
-import { CHAPTERS, STAMPS } from './data/album.js';
+import { STAMPS } from './data/album.js';
 import { createPhotos } from './photos.js';
 import { takePhoto } from './render/photo.js';
 import { trinket } from './ui/trinkets.js';
-import { THINGS } from './data/things.js';
 import { svg } from './ui/icons.js';
-import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
+import { SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
@@ -82,7 +81,7 @@ const api = {
   toTitle() { save(); mode = 'title'; cam.free = true; hud.show(false); screens.title({ saved: true, notice: null }); },
   newGame() { photos.clear(); try { store.removeItem(KEY); } catch { /* nothing saved */ } screens.close(); curtain(() => fresh(null)); },
   /** Do it all again, a little quicker, keeping the running jokes. */
-  nextCourse() { const { courses, seen } = game, legacy = game.legacy + (game.owned.tin ?? 0); screens.close(); curtain(() => { fresh({ courses: courses + 1, legacy, seen: { ...seen, boss: false, enter: null } }); hud.banner('Fernhollow Lower', 'Closed for a fortnight. You know how this goes.', 6); }); },
+  nextCourse() { const { courses, seen } = game, legacy = game.legacy + (game.owned.tin ?? 0); screens.close(); curtain(() => { fresh({ courses: courses + 1, legacy, seen: { ...seen, boss: false, enter: null } }); hud.banner(game.course.words.title, game.course.words.closed, 6); }); },
   /** A lift to a tee, once there is a cart. */
   travel(n) { screens.close(); input.live = false; curtain(() => { const d = game.holes[n - 1].def, p = game.player, [x, z] = d.grounds ? game.course.start : d.tee; p.x = x; p.z = z; p.vx = p.vz = 0; game.at = n; input.yaw = d.grounds ? 0 : d.turn; if (game.stats.gerald) { game.trailer.x = x + 3; game.trailer.z = z + 3; game.trailer.path = []; } api.play(); arrive(n); save(); }); },
 };
@@ -145,16 +144,16 @@ function drain() {
       case 'tough': hud.say(`${byHand(game) && game.stats.cutter < 4 ? 'Not with those.' : 'This grass is winning.'} It wants a ${MOWERS[e.need - 1].toLowerCase()} or better. Holes 1 and 2 are kinder.`, 3.4, 'tough'); break;
       case 'valet': if (!game.seen.valet) { game.seen.valet = 1; hud.say('The big ones wait outside. Hold the button to call it in.', 4.5, 'valet'); } break;
       case 'whistle': hud.say(pick(SMALL_TALK.gerald), 2.4, 'gerald'); break;
-      case 'letter': hud.post(`<b>From the Greens Committee</b>${e.text}<i>Enclosed: ${money(e.v)}</i>`, 'letter', 10); break;
-      case 'find': hud.post(`${trinket(THINGS[e.hole][e.i], 54)}<b>Lost thing found</b>${FINDS[e.hole][e.i]}`, 'find', 6.5); break;
+      case 'letter': hud.post(`<b>${game.course.words.from}</b>${e.text}<i>Enclosed: ${money(e.v)}</i>`, 'letter', 10); break;
+      case 'find': hud.post(`${trinket(game.course.words.things[e.hole][e.i], 54)}<b>Lost thing found</b>${game.course.words.finds[e.hole][e.i]}`, 'find', 6.5); break;
       case 'stamp': { const s = STAMPS.find((q) => q.id === e.id); hud.post(`<span>${svg(s?.icon ?? 'ball', 34)}</span><b>${e.name}</b><i>${s?.how ?? 'A full set of lost things'}</i><em>New stamp: everything pays 2% more</em>`, 'stuck', 5.5); break; }
-      case 'chapter': hud.post(`<b>1987, part ${e.i + 1}</b>The lost things are starting to add up: "${CHAPTERS[e.i].title}". It is in the album.`, 'news', 6); break;
+      case 'chapter': hud.post(`<b>${game.course.words.year}, part ${e.i + 1}</b>The lost things are starting to add up: "${game.course.words.chapters[e.i].title}". It is in the album.`, 'news', 6); break;
       case 'album': hud.post(`<b>The keeper has started an album</b>It already has ${e.n} stamp${e.n === 1 ? '' : 's'} in it, and each one makes everything pay 2% more. Press B to look.`, 'letter', 10); break;
       case 'news': hud.post(`<b>${e.title || 'News'}</b>${e.text}`, 'news', 5.5); break;
       case 'job': hud.post(`<b>${e.name}: done</b>${e.id === 'weeds' ? 'The last few tufts gave themselves up.' : 'Tick.'}`, 'news', 3.4); break;
       case 'enter': arrive(e.n); break;
-      case 'holedone': hud.banner(e.n === game.course.lawn ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : game.stats.golf ? `Open for play: about ${money(game.guests.rate(e.n))} a minute here, ${money(game.guests.rate())} from all ${e.done}.${STEPS.some((q) => q.at === e.done) ? ` ${STEPS.find((q) => q.at === e.done).name}: every hole pays more.` : ''}` : 'Open a pro shop at the clubhouse and people will pay to play it.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
-      case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>From the Greens Committee</b>${LEG_SAYS[(e.leg - 1) % LEG_SAYS.length]}`, 'letter', 8); save(); break; }
+      case 'holedone': hud.banner(e.n === game.course.lawn ? game.course.words.lawn : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : game.stats.golf ? `Open for play: about ${money(game.guests.rate(e.n))} a minute here, ${money(game.guests.rate())} from all ${e.done}.${STEPS.some((q) => q.at === e.done) ? ` ${STEPS.find((q) => q.at === e.done).name}: every hole pays more.` : ''}` : 'Open a pro shop at the clubhouse and people will pay to play it.'}`, 6.5, 'won'); hud.post(`<b>${game.course.words.from}</b>${game.course.words.finished[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
+      case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>${game.course.words.from}</b>${game.course.words.legs[(e.leg - 1) % game.course.words.legs.length]}`, 'letter', 8); save(); break; }
       case 'scaffold': if (mode === 'play') hud.say('Hold <kbd>E</kbd> to hammer. It goes up by itself too, only slower.', 4.5, 'build'); save(); break;
       case 'built': hud.banner(e.job.did, e.job.id === 'proshop' ? `Golfers now pay about ${money(game.guests.rate())} a minute, wherever you are. More holes, more money.` : e.job.gives, e.job.id === 'proshop' ? 7 : 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'openshop': openShop(e.limb); break;
@@ -180,7 +179,7 @@ function openingDay() {
 }
 function runShow(dt) {
   const f = show; f.t += dt; const k = clamp(f.t / f.T, 0, 1), s = smooth(0, 1, k) * 0.35 + k * 0.65; cam.free = cam.noHands = true; f.path.getPointAt(s, cam.pos); const ahead = f.path.getPointAt(Math.min(1, s + 0.035)), end = smooth(0.9, 0.99, k); cam.look.set(lerp(ahead.x, 1.5, end), lerp(ahead.y - 6, 2.6, end), lerp(ahead.z, -17, end)); if (s > 0.97) cam.look.set(1.5, 2.6, -17);
-  let near = null, bd = 34; for (const d of game.course.holes) { const m = d.spine[Math.floor(d.spine.length / 2)], q = Math.hypot(m[0] - cam.pos.x, m[1] - cam.pos.z); if (q < bd) { bd = q; near = d; } } const text = k > 0.93 ? 'Fernhollow is open' : near ? near.name : ''; if (text) cine.textContent = text; cine.classList.toggle('on', !!text);
+  let near = null, bd = 34; for (const d of game.course.holes) { const m = d.spine[Math.floor(d.spine.length / 2)], q = Math.hypot(m[0] - cam.pos.x, m[1] - cam.pos.z); if (q < bd) { bd = q; near = d; } } const text = k > 0.93 ? game.course.words.open : near ? near.name : ''; if (text) cine.textContent = text; cine.classList.toggle('on', !!text);
   if (Math.random() < dt * 3 && k > 0.92) view.fx.confetti(1.5 + (Math.random() - 0.5) * 12, -8, 30, 5);
   if (f.t >= f.T + 5) { cine.classList.remove('on'); show = null; mode = 'result'; screens.end(); }
 }
@@ -327,7 +326,7 @@ function tick(dt) {
   if (mode === 'play') play(dt); else if (mode === 'title') idle(); else if (mode === 'show') runShow(dt); else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
   if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) { if (mode === 'play' || mode === 'title') snaps(dt); view.frame(dt, game, cam); }
-  audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game) || game.player.off, surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
+  audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game) || game.player.off, surface: game.surfaceAt(game.player.x, game.player.z), shore: game.course.shore ? Math.min(1, Math.max(0, (6 - game.world.edge(game.player.x, game.player.z)) / 20)) : null, progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
 if (settings.quality === 'auto') { if (knew && knew.tier !== view.quality) view.setQuality(knew.tier, game, true); autoStart(); }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);

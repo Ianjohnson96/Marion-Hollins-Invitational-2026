@@ -1,15 +1,12 @@
-import { CHAPTERS } from '../data/album.js';
-import { FINDS } from '../data/letters.js';
-import { THINGS } from '../data/things.js';
 import { STAMP } from '../sim/album.js';
 import { svg } from './icons.js';
 import { trinket } from './trinkets.js';
 
-const TABS = [['things', 'Lost things'], ['stamps', 'Stamps'], ['story', '1987'], ['photos', 'Before and after']], PICTURE = ['sign', 'umbrella', 'photo', 'handle', 'biscuit', 'card', 'flask', 'map', 'key', 'hinge'];
+const TABS = [['things', 'Lost things'], ['stamps', 'Stamps'], ['story', ''], ['photos', 'Before and after']];
 const pct = (n) => `${Math.round(n * STAMP * 100)}%`;
-/** The club album. Four pages: what you have found, what you have done, what happened in 1987, and what it all used to look like. */
+/** The club album. Four pages: what you have found, what you have done, what happened here, and what it all used to look like. */
 export function openAlbum(open, api, page = null) {
-  const g = api.game(), A = g.album, own = [...g.course.holes, g.holes[g.course.lawn - 1].def], where = (d) => (d.grounds ? 'The lawn' : `${d.id}. ${d.name}`), photos = api.photos; let hole = /** @type {any} */ (null);
+  const g = api.game(), A = g.album, W = g.course.words, { finds: FINDS, things: THINGS, chapters: CHAPTERS } = W, own = [...g.course.holes, g.holes[g.course.lawn - 1].def], where = (d) => (d.grounds ? 'The lawn' : `${d.id}. ${d.name}`), photos = api.photos; let hole = /** @type {any} */ (null);
   const at = () => TABS.find(([id]) => A.fresh[id])?.[0] ?? 'things'; page ??= at();
   const el = open('albumscreen', `<div class="book"><header><h2>Club album</h2><p>${A.count} of ${A.all} stamps${A.count ? `<b>+${pct(A.count)} on everything you earn</b>` : '<b>Each one makes everything pay 2% more</b>'}</p><button class="shut" data-do="ok" aria-label="Close the album">Close <kbd>B</kbd></button></header><nav></nav><main tabindex="-1"></main></div>`, { ok: () => api.play() }, () => api.play());
   const main = el.querySelector('main'), nav = el.querySelector('nav');
@@ -29,7 +26,7 @@ export function openAlbum(open, api, page = null) {
     },
     story(i = A.chapters - 1) {
       const found = A.found(); main.className = 'story'; const c = CHAPTERS[i];
-      main.innerHTML = `<ol>${CHAPTERS.map((q, k) => `<li>${k < A.chapters ? `<button class="${k === i ? 'on' : ''}" data-i="${k}">${q.title}</button>` : `<span>${k === A.chapters ? `Find ${q.at - found} more lost thing${q.at - found === 1 ? '' : 's'}` : 'Not known yet'}</span>`}</li>`).join('')}</ol><article>${c ? `<h3>${c.title}</h3><p>${c.text}</p><div>${trinket(PICTURE[i], 132)}</div>` : '<h3>What happened here?</h3><p>The club closed for a fortnight in 1987 and never opened again. Nobody will say why. The things people dropped on the way out might.</p>'}</article>`;
+      main.innerHTML = `<ol>${CHAPTERS.map((q, k) => `<li>${k < A.chapters ? `<button class="${k === i ? 'on' : ''}" data-i="${k}">${q.title}</button>` : `<span>${k === A.chapters ? `Find ${q.at - found} more lost thing${q.at - found === 1 ? '' : 's'}` : 'Not known yet'}</span>`}</li>`).join('')}</ol><article>${c ? `<h3>${c.title}</h3><p>${c.text}</p><div>${trinket(c.picture, 132)}</div>` : '<h3>What happened here?</h3><p>${W.mystery}</p>'}</article>`;
       for (const b of main.querySelectorAll('button')) b.addEventListener('click', () => { api.sound('tap'); pages.story(+b.dataset.i); main.querySelectorAll('button')[+b.dataset.i]?.focus(); });
     },
     photos() {
@@ -40,6 +37,6 @@ export function openAlbum(open, api, page = null) {
       for (const q of main.querySelectorAll('button')) q.addEventListener('click', () => { api.sound('tap'); hole = own.find((d) => d.id === +q.dataset.n); const y = main.querySelector('ol').scrollTop; pages.photos(); main.querySelector('ol').scrollTop = y; main.querySelector('.on')?.focus({ preventScroll: true }); });
     },
   };
-  const turn = (id) => { page = id; A.look(id); nav.innerHTML = TABS.map(([k, name]) => `<button class="${k === id ? 'on' : ''}" data-p="${k}" ${k === id ? 'aria-current="page"' : ''}>${name}${A.fresh[k] ? `<em>${A.fresh[k]}</em>` : ''}</button>`).join(''); for (const b of nav.children) b.addEventListener('click', () => { api.sound('tap'); turn(b.dataset.p); nav.querySelector('.on').focus(); }); pages[id](); main.scrollTop = 0; };
+  const turn = (id) => { page = id; A.look(id); nav.innerHTML = TABS.map(([k, name]) => `<button class="${k === id ? 'on' : ''}" data-p="${k}" ${k === id ? 'aria-current="page"' : ''}>${name || W.year}${A.fresh[k] ? `<em>${A.fresh[k]}</em>` : ''}</button>`).join(''); for (const b of nav.children) b.addEventListener('click', () => { api.sound('tap'); turn(b.dataset.p); nav.querySelector('.on').focus(); }); pages[id](); main.scrollTop = 0; };
   turn(page); nav.querySelector('.on').focus({ preventScroll: true });
 }

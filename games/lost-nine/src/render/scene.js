@@ -4,7 +4,9 @@ import { LOOK, gridUniforms } from './shared.js';
 import { bakeSky } from './sky.js';
 import { createGround } from './ground.js';
 import { createTerrain } from './terrain.js';
-import { createPond } from './water.js';
+import { createPond, createSea } from './water.js';
+import { regatta } from './shoremarks.js';
+import { SEA_Y } from '../sim/world.js';
 import { createMeadow, createBrambles, createPondPlants, createTrees, beechCrown } from './plants.js';
 import { createParticles } from './particles.js';
 import { createLeafMesh } from './leaves.js';
@@ -77,12 +79,14 @@ export class View {
     const sc = this.sun.shadow; sc.mapSize.set(q.shadow, q.shadow); sc.map?.dispose(); sc.map = null; Object.assign(sc.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 170 }); sc.camera.updateProjectionMatrix(); sc.bias = -0.0006; sc.normalBias = 0.05;
     scene.add(this.sun, this.sun.target, this.hemi);
     this.handSun.color.copy(this.sun.color); this.handSun.intensity = look.sunPower * 0.9; this.handHemi.color.copy(this.hemi.color); this.handHemi.groundColor.copy(this.hemi.groundColor); this.handHemi.intensity = look.ambient * 1.25;
-    const u = gridUniforms; u.uSunDir.value.copy(dir); u.uSunCol.value.set(look.sunColor); u.uWave.value.z = -99; world.course.areas.forEach((d) => { u.uBloom.value[d.id] = game.logOf(d.id).finished ? 1 : 0; });
+    const u = gridUniforms; u.uSunDir.value.copy(dir); u.uSunCol.value.set(look.sunColor); u.uWave.value.z = -99; u.uShore.value = world.course.shore ? 1 : 0; world.course.areas.forEach((d) => { u.uBloom.value[d.id] = game.logOf(d.id).finished ? 1 : 0; });
 
     this.ground = createGround(world); this.terrain = createTerrain(world); this.trees = createTrees(world); this.meadow = createMeadow(world, q.density); scene.add(this.terrain.group, this.trees.group, this.meadow.group, createBrambles(world));
     this.ponds = world.holes.filter((h) => h.def.pond).map((h) => { const p = createPond(h, look); scene.add(p.mesh, createPondPlants(h)); return p; });
-    this.weather = createWeather(this, scene, this.ponds); this.weather.frame(0, game.totals.time, true);
-    this.leaves = world.holes.filter((h) => h.leaves.n).map((h) => { const m = createLeafMesh(h.leaves, h.def.leaves > 3000, q.leaf); h.leaves.moved = true; scene.add(m.mesh); return { ...m, h }; });
+    this.sea = world.course.shore ? createSea(world, look) : null; if (this.sea) scene.add(this.sea.mesh);
+    this.regatta = this.sea ? this.launch(world) : null; if (this.regatta) scene.add(this.regatta);
+    this.weather = createWeather(this, scene, this.ponds, this.sea); this.weather.frame(0, game.totals.time, true);
+    this.leaves = world.holes.filter((h) => h.leaves.n).map((h) => { const m = createLeafMesh(h.leaves, h.def.leaves > 3000, q.leaf, !!world.course.shore); h.leaves.moved = true; scene.add(m.mesh); return { ...m, h }; });
     scene.add(this.particles.mesh); this.particles.clear();
 
     // What stands on each hole
@@ -110,13 +114,19 @@ export class View {
     this.toolKey = ''; this.mowerKey = ''; this.mower = null; this.renderer.shadowMap.needsUpdate = true; this.dressClub(game); this.yard.dress(game);
   }
 
+  /** Put the rowing committee out at sea, on the end of a rope from the pier: the nearest water deep enough to be embarrassed in. */
+  launch(world) {
+    const pier = world.holes.find((h) => h.def.landmark === 'pier')?.def; if (!pier) return null; const [px, pz] = pier.mark; let best = null;
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); for (let d = 14; d < 70; d++) if (world.y(px + s * d, pz + c * d) < SEA_Y - 1.4) { if (!best || d < best.d) best = { d, s, c }; break; } }
+    if (!best) return null; const d = best.d + 13, from = [px + best.s * 5, world.y(px, pz) + 1.35, pz + best.c * 5]; return regatta(from, [px + best.s * d, SEA_Y + 0.35, pz + best.c * d]);
+  }
   /** Draw each building as far as its repairs have got, with scaffolding while work is going on. */
   dressClub(game) {
     for (const id in REPAIRS) {
       const next = game.nextRepair(id), busy = !!next && game.sites[next.id] !== undefined, ok = !!next && next.needs <= game.done, can = ok && game.cash >= next.cost, found = id === 'club' && game.built.lockers ? Math.min(30, Math.ceil((game.totals.finds ?? 0) / 3)) : 0, key = `${next?.id}${busy}${ok}${can}${found}`, had = this.buildings[id]; if (had?.key === key) continue;
       const b = game.course.buildings[id]; let house = had?.house; const g = new THREE.Group(); g.position.set(b.x, Math.min(this.world.y(b.x - b.hw, b.z), this.world.y(b.x + b.hw, b.z), this.world.y(b.x, b.z + b.hd), this.world.y(b.x, b.z)) - 0.04, b.z); g.rotation.y = b.face * Math.PI / 2;
       if (had) { this.scene.remove(had.g); had.g.traverse((o) => { if (had.next === next?.id && this.within(o, house)) return; o.geometry?.dispose(); if (o.material && o.material !== M.propMaterial) { o.material.map?.dispose(); o.material.dispose(); } }); }
-      if (!had || had.next !== next?.id) { house = building(id, game.built); } g.add(house); if (found) g.add(lostShelf(found));
+      if (!had || had.next !== next?.id) { house = building(id, game.built, game.course.words); } g.add(house); if (found) g.add(lostShelf(found));
       const w = b.face % 2 ? b.hd : b.hw, d = b.face % 2 ? b.hw : b.hd;
       if (busy) { const s = scaffold(b.round ? 3 : w * 1.7, b.round ? 2 : 2.9); s.position.z = b.round ? -b.hd - 0.6 : d - 0.55; g.add(s); }
       if (next && !busy) { const s = notice([next.name, ok ? money(next.cost) : 'Later', ok ? 'Press E here' : `Finish ${next.needs} hole${next.needs > 1 ? 's' : ''} first`], can); s.position.set(b.round ? 0 : id === 'club' ? 1.7 : Math.min(w - 0.6, 2.6), 0.04, d + 0.75); s.rotation.y = 0.12; g.add(s); }
@@ -203,7 +213,8 @@ export class View {
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;
-    if (this.wave) { const w = this.wave; w.r += dt * (10 + w.r * 0.35); u.uWave.value.set(w.x, w.z, w.r); if (w.r > w.far) { this.wave = null; u.uWave.value.z = -99; } }
+    this.regatta?.userData.live(t);
+    if (this.wave) { const w = this.wave; w.r += dt * (10 + w.r * 0.35); u.uWave.value.set(w.x, w.z, w.r); if (w.r > w.far) { this.wave = null; u.uWave.value.z = -99; u.uShore.value = world.course.shore ? 1 : 0; } }
     for (const a of this.areas) {
       const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < (d.path ? 45 : 130); if (a.g.visible && a.detail !== near < 48) { a.detail = near < 48; for (const c of a.g.children) if (c !== a.flag) c.visible = a.detail; } if (a.board && a.g.visible && near < 50) a.board.userData.show(game.percent(d.id), rec.finished && !d.path && !d.grounds && game.stats.golf ? money(game.guests.rate(d.id)) : '');
       if (a.mark) { const far = Math.hypot(a.mark.position.x - C.x, a.mark.position.z - C.z); a.mark.visible = far < (cam.free ? 330 : 185); if (far < 160) a.mark.userData.live(t, a.k, dt, WATER_Y - a.mark.position.y); if (a.lit !== far < 65) { a.lit = far < 65; for (const l of a.mark.userData.lamps ?? []) l.visible = a.lit; } const sm = a.mark.userData.smoke; if (sm && a.k > 0.5 && far < 90 && Math.random() < dt * 3) this.smoke(a.mark, sm); }
@@ -212,7 +223,7 @@ export class View {
       if (a.dry === undefined) a.dry = h.mends.filter((o) => o.type === 'sprinkler').length; if (a.dry) { const w = h.mends.filter((o) => o.type === 'sprinkler' && o.done).length / a.dry; a.wet = lerp(a.wet ?? w, w, 1 - Math.exp(-0.5 * dt)); u.uLush.value[d.id] = a.wet; } else u.uLush.value[d.id] = 0;
       h.objects.forEach((o, i) => {
         if (o.type === 'bush' || o.type === 'sapling') return; // All together, in bushes.js
-        let m = a.objects[i]; const vis = o.hp > 0 && (o.x - C.x) ** 2 + (o.z - C.z) ** 2 < 4900; if (vis && !m) { m = a.objects[i] = M.object(o.type); m.position.set(o.x, y(o.x, o.z), o.z); m.rotation.y = o.rot; m.userData.s = o.type === 'mole' ? 0.85 + o.v * 0.4 : 1; m.userData.g = o.fresh ? 0 : 1; scene.add(m); } if (!m) return; m.visible = vis; if (!vis) return;
+        let m = a.objects[i]; const vis = o.hp > 0 && (o.x - C.x) ** 2 + (o.z - C.z) ** 2 < 4900; if (vis && !m) { m = a.objects[i] = M.object(o.type === 'mole' && world.course.shore ? 'sandcastle' : o.type); m.position.set(o.x, y(o.x, o.z), o.z); m.rotation.y = o.rot; m.userData.s = o.type === 'mole' ? 0.85 + o.v * 0.4 : 1; m.userData.g = o.fresh ? 0 : 1; scene.add(m); } if (!m) return; m.visible = vis; if (!vis) return;
         o.shake = Math.max(0, (o.shake ?? 0) - dt * 4); m.userData.g = Math.min(1, m.userData.g + dt * 2); const k = m.userData.s * m.userData.g; m.scale.set(k * (1 + o.shake * 0.08), k * (1 - o.shake * 0.14), k * (1 + o.shake * 0.08)); m.position.x = o.x + rand(o.shake * 0.03);
       });
       if (near < 20 && Math.random() < dt * 5) d.finds.forEach(([x, z], i) => { if (rec.finds.includes(i) || Math.hypot(x - p.x, z - p.z) > s.findRange) return; particles.add(x + rand(0.25), y(x, z) + 0.5 + Math.random() * 1.3, z + rand(0.25), 0, 0.35, 0, { color: '#ffeea0', size: 0.3, kind: 2, life: 0.9, gravity: 0, spin: 3 }); });

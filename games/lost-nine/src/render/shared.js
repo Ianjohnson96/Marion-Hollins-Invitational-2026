@@ -18,13 +18,13 @@ export const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r
 /** Shared by everything that reads the picture of the course on the graphics card (see ground.js). */
 export const gridUniforms = {
   uState: { value: null }, uFull: { value: null }, uLand: { value: null }, uGrid: { value: new THREE.Vector4(0, 0, 4, 0) }, uGridSize: { value: new THREE.Vector2(1, 1) }, uLandAt: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, /** how much room the machine takes */ uGirth: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uHazeSun: { value: hazeSun }, /** how wet the ground is after rain */ uWet: { value: 0 },
+  uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() }, /** how much room the machine takes */ uGirth: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uHazeSun: { value: hazeSun }, /** how wet the ground is after rain */ uWet: { value: 0 }, /** 1 on a course by the sea */ uShore: { value: 0 },
   /** A ring of light that runs out from here when a hole is finished: x, z, radius. */
   uWave: { value: new THREE.Vector3(0, 0, -99) }, /** 0 wild to 1 restored, by hole number */ uBloom: { value: new Array(40).fill(0) }, /** how much of a hole is being watered */ uLush: { value: new Array(40).fill(0) }, uPonds: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, -9)) },
 };
 
 export const GRID_GLSL = /* glsl */`
-uniform sampler2D uState, uFull, uLand; uniform vec4 uGrid, uLandAt; uniform vec2 uGridSize; uniform float uTime, uGirth, uWet, uBloom[40], uLush[40]; uniform vec3 uPlayer, uSunDir, uSunCol, uWave, uPonds[4];
+uniform sampler2D uState, uFull, uLand; uniform vec4 uGrid, uLandAt; uniform vec2 uGridSize; uniform float uTime, uGirth, uWet, uShore, uBloom[40], uLush[40]; uniform vec3 uPlayer, uSunDir, uSunCol, uWave, uPonds[4];
 struct Cell { float h; float dir; float kind; float surf; float full; float own; };
 Cell cellAt(vec2 xz) {
   ivec2 c = ivec2(floor((xz - uGrid.xy) * uGrid.z));
@@ -168,3 +168,7 @@ export function canvasTexture(w, h, draw, { mip = true } = {}) {
   if (!mip) t.minFilter = THREE.LinearFilter;
   return t;
 }
+
+/** The colour of a lit window, and a small light that is only worth drawing close to. */
+export const LIT = '#ffdf9a';
+export const lamp = (x, y, z, r = 0.1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: LIT })); m.position.set(x, y, z); m.userData.lamp = true; return m; };

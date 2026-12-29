@@ -1,3 +1,6 @@
+import { CHAPTERS } from './album.js';
+import { THINGS } from './things.js';
+
 /** Letters from the Greens Committee. `at` is progress on the hole; `cheque` is scaled by the hole's pay. */
 export const LETTERS = {
   1: [
@@ -181,3 +184,11 @@ export const GOLFER_SAYS = ['Fore! Oh. Sorry.', 'Was that mine?', 'I meant to do
 export const HIRE_SAYS = ['Is this the way to the sea?', 'We only came in for a cup of tea.', 'Slow down, Malcolm.', 'Speed up, Malcolm.', 'I think that goat is staff.', 'It said "scenic". That is a skip.', 'Round again!', 'Which pedal is the good one?', 'We have been overtaken by a robot.', 'I can see the clubhouse. It is waving.', 'Lovely path. Somebody has been at it.', 'Are we meant to be holding the wheel?'];
 /** What the Secretary has to say about each new leg, in order. */
 export const LEG_SAYS = ['There is tarmac under here. The Treasurer has won five pounds.', 'The pothole on this leg had a name. We have informed the family.', 'You may now drive somewhere. We recommend back.', 'It is wide enough for two carts, or one Captain.', 'A road sign has been found. It says "No".', 'We have had the path resurfaced, in the sense that you found the surface.', 'Several carts are already queueing. Two of them are empty.', 'The snails have been told to use the verge.', 'It goes all the way round. Everybody thought it might.'];
+
+/** Everything that is only said at Fernhollow. Each course has one of these, and the rest of the game reads it from `game.course.words`. */
+export const WORDS = {
+  year: '1987', sign: ['Fernhollow Golf Club', 'Closed for a fortnight'], from: 'From the Greens Committee', title: 'Fernhollow', closed: 'Closed for a fortnight. You know how this goes.', letters: LETTERS, finished: FINISHED, finds: FINDS, things: THINGS, chapters: CHAPTERS, legs: LEG_SAYS, gopher: GOPHER_SAYS,
+  open: 'Fernhollow is open', end: 'It was a pull door. Eleven people come out, blinking, with one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald\'s hoof, then each Kevin in turn, which takes a while.',
+  thanks: 'The Committee has voted, unanimously and for the first time, to say thank you. It then voted on the weather. The gopher abstained.',
+  lure: 'Fernhollow has written to ask if you would come back. It has all grown again. They only went inside for a moment. They shut the door behind them.', mystery: 'The club closed for a fortnight in 1987 and never opened again. Nobody will say why. The things people dropped on the way out might.', lawn: 'The lawn is a lawn',
+};

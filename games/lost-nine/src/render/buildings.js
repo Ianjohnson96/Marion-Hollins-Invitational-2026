@@ -95,7 +95,7 @@ function stand(has) {
 }
 
 const DRAW = { stand, club, barn, workshop, shop, fountain };
-export const building = (id, built) => DRAW[id]((j) => !!built[j]);
+export const building = (id, built, words) => DRAW[id]((j) => !!built[j], words);
 
 /** Poles and planks along the front of a building with work going on. */
 export function scaffold(w, h) {

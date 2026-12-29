@@ -293,7 +293,7 @@ export const NODES = [
     show: (r) => `Hire carts and golfers both pay ${r * 25}% more`, fx: (s, r) => { s.fares *= 1 + r * 0.25; s.fees *= 1 + r * 0.25; } },
   { id: 'stretch', name: 'Stretch carts', limb: 'carts', req: 'trolley', ranks: 1, cost: 48000000, needs: 9, big: true, icon: 'cart', joke: 'Eleven seats. Turning is a matter of opinion.',
     show: (r) => r ? 'Hire carts carry twice as many, and pay double' : 'Hire carts seat two, if they are close', fx: (s) => { s.fares *= 2; } },
-  { id: 'prix', name: 'The Fernhollow Grand Prix', limb: 'carts', req: 'stretch', ranks: 1, cost: 120000000, needs: 13, icon: 'trophy', joke: 'Top speed: brisk. The gopher is favourite.',
+  { id: 'prix', name: 'The Cart Grand Prix', limb: 'carts', req: 'stretch', ranks: 1, cost: 120000000, needs: 13, icon: 'trophy', joke: 'Top speed: brisk. The gopher is favourite.',
     show: (r) => r ? 'Hire carts go half as fast again, and pay half as much again' : 'Nobody is racing. Nobody is admitting to racing.', fx: (s) => { s.hireSpeed *= 1.5; s.fares *= 1.5; } },
 
   // ---- The club
@@ -333,7 +333,7 @@ export const NODES = [
     show: (r) => (r ? 'A small fanfare every time you empty the bag' : 'You work in dignified silence'), fx: (s) => { s.trumpet = true; } },
   { id: 'statue2', name: 'A bronze of Grubb', limb: 'club', req: 'trumpet', ranks: 1, cost: 19000000, needs: 7, cosmetic: true, silly: true, icon: 'medal', joke: 'He says he hates it. He has asked for it to be moved somewhere with more people.',
     show: (r) => (r ? 'Grubb stands on the lawn, twice life size, holding a spanner' : 'There is only one Grubb'), fx: (s) => { s.bronze = true; } },
-  { id: 'blimp', name: 'An airship', limb: 'club', req: 'statue2', ranks: 1, cost: 120000000, needs: 11, cosmetic: true, silly: true, icon: 'balloon', joke: 'It says "Fernhollow". There was room for "Golf Club", but not in this wind.',
+  { id: 'blimp', name: 'An airship', limb: 'club', req: 'statue2', ranks: 1, cost: 120000000, needs: 11, cosmetic: true, silly: true, icon: 'balloon', joke: 'It has the club\'s name on both sides. There was room for "Golf Club", but not in this wind.',
     show: (r) => (r ? 'An airship goes round the course, slowly, being looked at' : 'The sky is empty, and frankly it shows'), fx: (s) => { s.blimp = true; } },
   { id: 'tin', name: 'The biscuit tin', limb: 'club', req: 'gifts', ranks: 4, cost: 19000000, growth: 4, needs: 7, icon: 'tin', joke: 'There are no biscuits in it. There is a future in it.',
     show: (r) => `Everything pays ${[0, 20, 42, 68, 100][r]}% more, on this course and every one after it`, fx: (s, r) => { s.income *= [1, 1.2, 1.42, 1.68, 2][r]; } },
@@ -345,5 +345,5 @@ export const STALLS = {
   mowing: { tint: '#4f9440', name: 'Mower bay', at: 'at the mower bay', note: 'Three walls and a leak.' }, leaves: { tint: '#d9792a', name: 'Leaf shed', at: 'at the leaf shed', note: 'It has leaves in it. Nobody brought them.' },
   clearing: { tint: '#b8433a', name: 'Tool wall', at: 'at the tool wall', note: 'All of the outlines, none of the tools.' }, hauling: { tint: '#93683a', name: 'Compost heap', at: 'at the compost heap', note: 'It is warm. We do not know why it is warm.' },
   staff: { tint: '#3f86b8', name: 'Kevin\'s charging dock', at: 'at Kevin\'s dock', note: 'One plug. It is sparking, but in a friendly way.' }, carts: { tint: '#7a66bf', name: 'Cart garage', at: 'at the cart garage', note: 'A tarpaulin, and something under the tarpaulin.' },
-  club: { tint: '#c99a1c', name: 'Club office', at: 'at the club office', note: 'The last meeting was in 1987. It is still going.' },
+  club: { tint: '#c99a1c', name: 'Club office', at: 'at the club office', note: 'The last meeting has not finished yet.' },
 };

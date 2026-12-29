@@ -1,11 +1,10 @@
 import { PLAN, ROOMS, roomAt } from '../data/clubhouse.js';
 import { DAYS, dayOf } from '../data/golf.js';
 import { BAYS, BOARD, COURSES, frontOf, spotOf } from '../data/course.js';
-import { LETTERS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
-import { MENDS, greenOf, JOBS, OBJECTS, S, doneAt } from './hole.js';
+import { MENDS, greenOf, JOBS, jobName, OBJECTS, S, doneAt } from './hole.js';
 import { stepMends, swingPlanks } from './mends.js';
-import { createWorld, WOODS } from './world.js';
+import { createWorld } from './world.js';
 import { stepLeaves } from './leaves.js';
 import { createHelpers, stepHelpers } from './helpers.js';
 import { createShows } from './shows.js';
@@ -278,7 +277,7 @@ export function createGame(data = null) {
 
     /** Walk anywhere, a little way into the woods, and slide along where they get too thick. */
     slide(dt) {
-      const p = this.player, edge = (x, z) => this.world.edge(x, z) + WOODS, e = 0.5; let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+      const p = this.player, edge = (x, z) => this.world.edge(x, z) + this.world.reach, e = 0.5; let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
       if (edge(nx, nz) < 0.3) {
         let gx = edge(nx + e, nz) - edge(nx - e, nz), gz = edge(nx, nz + e) - edge(nx, nz - e); const l = Math.hypot(gx, gz) || 1; gx /= l; gz /= l;
         const out = p.vx * gx + p.vz * gz; if (out < 0) { p.vx -= out * gx; p.vz -= out * gz; }
@@ -327,7 +326,7 @@ export function createGame(data = null) {
     checkJobs() {
       for (const h of this.holes) {
         const n = h.def.id, rec = this.logOf(n); if (rec.finished && !(n === this.at)) continue;
-        const next = (LETTERS[n] ?? [])[rec.letters];
+        const next = (course.words.letters[n] ?? [])[rec.letters];
         if (next && h.overall() >= next.at) {
           rec.letters++; const v = next.cheque * this.stats.letters * this.stats.income * (h.def.grounds ? 1 : 0.5 + 0.5 * h.def.pay);
           this.earnCash(v, 'letter'); this.events.push({ type: 'letter', text: next.text, v });
@@ -342,7 +341,7 @@ export function createGame(data = null) {
           else if (id === 'leaves') { const L = h.leaves; for (let i = 0; i < L.n; i++) if (L.state[i] !== 2) { L.drop(i); v += this.leafValue(h); } h.jobs.leaves.left = 0; }
           else for (const o of h.objects) if (o.hp > 0 && JOBS[id].types.includes(o.type)) { o.hp = 0; v += OBJECTS[o.type].pay * this.rate(h); this.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z }); }
           if (id === 'moles') h.spareMoles = 0;
-          this.earnCash(v, 'job', this.player.x, this.player.z); this.events.push({ type: 'job', id, name: JOBS[id].name, hole: n });
+          this.earnCash(v, 'job', this.player.x, this.player.z); this.events.push({ type: 'job', id, name: jobName(id, h.def), hole: n });
         }
         if (!all) continue;
         rec.finished = true; this.refresh();

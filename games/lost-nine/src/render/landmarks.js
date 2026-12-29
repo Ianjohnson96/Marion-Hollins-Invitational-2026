@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALE, STONE, ball, box, cap, cyl, mesh, part, rod, torus } from './shared.js';
+import { LIT, PALE, STONE, ball, box, cap, cyl, lamp, mesh, part, rod, torus } from './shared.js';
 import { group, object } from './models.js';
 import { bunting } from './buildings.js';
+import { SHORE_MARKS } from './shoremarks.js';
 import { makeRng } from '../sim/rng.js';
 
-const PI = Math.PI, WOOD = '#8a6242', LIT = '#ffdf9a';
+const PI = Math.PI, WOOD = '#8a6242';
 /**
  * One big thing beside each hole, so you always know where you are. Each faces +z, and has a `live(t, k, dt)`
  * that shows it coming back to life as k goes from 0 (lost) to 1 (restored).
  */
-const lamp = (x, y, z, r = 0.1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: LIT })); m.position.set(x, y, z); m.userData.lamp = true; return m; };
 const shingle = (w, d, y, h, col, ry = 0) => part(new THREE.CylinderGeometry(0.02, Math.SQRT1_2, 1, 4, 1).rotateY(PI / 4), col, { p: [0, y + h / 2, 0], s: [w, h, d], r: [0, ry, 0] });
 
 const MAKE = {
@@ -138,10 +138,12 @@ const MAKE = {
     g.userData = { live: (t, k, dt) => { spin.rotation.y += dt * 0.35 * k; spin.rotation.z = (1 - k) * 0.3; moss.visible = k < 0.4; crown.visible = k > 0.5; crown.position.y = 5.55 + Math.sin(t * 1.3) * 0.05; for (const l of L) l.material.color.set(k > 0.5 ? LIT : '#5d6a66'); } }; return g;
   },
 };
-const WHITE_ = '#f2ecda';
+const WHITE_ = '#f2ecda', ALL = { ...MAKE, ...SHORE_MARKS };
+/** Everything there is a landmark for. */
+export const MARKS = Object.keys(ALL);
 /** @returns a landmark standing at the hole's mark, turned towards play */
 export function landmark(def, world) {
-  const g = MAKE[def.landmark](), [x, z] = def.mark; let near = def.spine[0], bd = 1e9;
+  const g = ALL[def.landmark](), [x, z] = def.mark; let near = def.spine[0], bd = 1e9;
   for (let i = 1; i < def.spine.length; i++) for (let t = 0; t <= 1; t += 0.1) { const a = def.spine[i - 1], b = def.spine[i], q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; near = q; } }
   if (def.landmark === 'boathouse' && def.pond) near = def.pond; let low = 99; for (let a = 0; a < 6.3; a += 0.8) low = Math.min(low, world.y(x + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4));
   g.position.set(x, low, z); g.rotation.y = def.landmark === 'arch' ? def.turn : Math.atan2(near[0] - x, near[1] - z);

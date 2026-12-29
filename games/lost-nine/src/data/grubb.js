@@ -3,7 +3,7 @@
  * He complains about all of it. He is very proud of you, and would rather you did not find out.
  */
 export const HELLO = [
-  'You are late. The last groundskeeper was here at eight, in 1987.', 'Shut the gate. There is no gate. Shut it anyway.', 'Do not touch that. Or that. That one is fine.', 'I was just closing. I have been just closing since lunch.',
+  'You are late. The last groundskeeper was here at eight. Mind you, that was a while ago.', 'Shut the gate. There is no gate. Shut it anyway.', 'Do not touch that. Or that. That one is fine.', 'I was just closing. I have been just closing since lunch.',
   'Oh, it is you. I had a chair out. I have put it away.', 'If it is about the noise, that is the goat.', 'Wipe your feet. On the way out, mostly.', 'I suppose you will be wanting something.', 'You again. The kettle is broken. It is not, but it is.',
 ];
 /** While you stand about. The second list is for later, when he has begun to give himself away. */

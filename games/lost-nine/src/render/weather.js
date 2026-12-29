@@ -6,6 +6,8 @@ import { dayAt } from '../sim/day.js';
 
 /** Where the sun stands in each part of the day. It crosses from one side of the course to the other. */
 const DAY = { morning: { ...LOOKS.morning }, midday: { ...LOOKS.midday, sun: [22, 54], sunPower: 3.6, ambient: 2.15 }, golden: { ...LOOKS.golden, sun: [74, 17] } };
+/** The same three by the sea: whiter light, a paler and further horizon, and bluer everything. */
+const SEASIDE = { morning: { ...DAY.morning, sunColor: '#fff0d2', sunPower: 4, sky: '#b8dcf6', ground: '#c9b98a', top: '#2f8ad4', horizon: '#e2f3f6', fog: '#dcecee' }, midday: { ...DAY.midday, sunPower: 3.8, ground: '#cbbb8c', top: '#1f7fd4', horizon: '#d6f0f6', fog: '#d6eaee' }, golden: { ...DAY.golden, ground: '#c0a070', top: '#4f8fc9', horizon: '#ffd9a4', fog: '#f4cfa2' } };
 const COLS = ['sunColor', 'sky', 'ground', 'fog', 'top', 'horizon'], NUMS = ['sunPower', 'ambient', 'fogNear', 'fogFar', 'exposure'];
 const mix = (a, b, k) => a + (b - a) * k, dirOf = ([az, el], v) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
 
@@ -45,7 +47,7 @@ function drops(n) {
 }
 
 /** Turns the time played into light, sky and showers. */
-export function createWeather(view, scene, ponds) {
+export function createWeather(view, scene, ponds, sea = null) {
   const sky = dome(), rain = drops(view.quality === 'low' ? 500 : 1100), U = sky.material.uniforms, painted = new Map(), dir = new THREE.Vector3(), C = {}, GREY = new THREE.Color('#b9c6cb'), cols = Object.fromEntries(Object.entries(DAY).map(([n, l]) => [n, Object.fromEntries(COLS.map((c) => [c, new THREE.Color(l[c])]))]));
   for (const c of COLS) C[c] = new THREE.Color(); scene.add(sky, rain); let seen = '', wet = 0;
   /** Each sky is painted once, the first time it is wanted. */
@@ -55,17 +57,17 @@ export function createWeather(view, scene, ponds) {
     dispose() { for (const t of painted.values()) t.dispose(); painted.clear(); },
     /** @param {boolean} dry no showers, for the title and opening day */
     frame(dt, time, dry) {
-      const d = dayAt(time), a = DAY[d.now], b = DAY[d.next], k = d.k; this.day = d.day; this.part = d.now; this.rain = dry ? 0 : d.rain; this.bow = dry ? 0 : d.bow; const w = this.rain;
+      const d = dayAt(time), T = sea ? SEASIDE : DAY, a = T[d.now], b = T[d.next], k = d.k; this.day = d.day; this.part = d.now; this.rain = dry ? 0 : d.rain; this.bow = dry ? 0 : d.bow; const w = this.rain;
       for (const c of COLS) C[c].copy(cols[d.now][c]).lerp(cols[d.next][c], k); const N = {}; for (const n of NUMS) N[n] = mix(a[n], b[n], k);
       // Overnight the sun goes down one side and comes up the other, quickly, and never quite dark.
       let sun = [mix(a.sun[0], b.sun[0], k), mix(a.sun[1], b.sun[1], k)], night = 0; if (d.now === 'golden' && k > 0) { sun = k < 0.5 ? [74 + k * 40, mix(17, 7, k * 2)] : [mix(-72, -48, k * 2 - 1), mix(7, 33, k * 2 - 1)]; night = Math.max(0, 1 - Math.abs(k - 0.5) * 5); }
       dirOf(sun, dir); const power = N.sunPower * (1 - night * 0.6) * (1 - w * 0.62), day = 1 - night * 0.18;
       view.sunDir.copy(dir); view.sun.color.copy(C.sunColor); view.sun.intensity = power; view.hemi.color.copy(C.sky).lerp(GREY, w * 0.6); view.hemi.groundColor.copy(C.ground); view.hemi.intensity = N.ambient * day * (1 + w * 0.12); view.exposure = N.exposure * 1.16; view.look = { sunPower: power };
       view.handSun.color.copy(C.sunColor); view.handSun.intensity = power * 0.9; view.handHemi.color.copy(view.hemi.color); view.handHemi.groundColor.copy(C.ground); view.handHemi.intensity = view.hemi.intensity * 1.25;
-      const f = scene.fog; f.color.copy(C.fog).lerp(GREY, w * 0.75).multiplyScalar(day); f.near = mix(N.fogNear, 28, w); f.far = mix(N.fogFar, 190, w);
+      const f = scene.fog; f.color.copy(C.fog).lerp(GREY, w * 0.75).multiplyScalar(day); f.near = mix(N.fogNear * (sea ? 1.4 : 1), 28, w); f.far = mix(N.fogFar * (sea ? 1.3 : 1), 190, w);
       const u = gridUniforms; u.uSunDir.value.copy(dir); u.uSunCol.value.copy(C.sunColor).multiplyScalar((1 - w * 0.85) * (1 - night * 0.8)); u.uHazeSun.value.copy(dir).multiplyScalar(1 - Math.max(w * 0.5, night * 0.4)); wet += ((w > 0.3 ? 1 : 0) - wet) * (1 - Math.exp(-dt * (w > 0.3 ? 0.25 : 0.05))); u.uWet.value = wet;
       U.a.value = skyOf(d.now); U.b.value = k > 0 ? skyOf(d.next) : U.a.value; U.k.value = k; U.sun.value.copy(dir); U.col.value.copy(u.uSunCol.value); U.fogC.value.copy(f.color); U.wet.value = Math.max(w, night * 0.35); U.bow.value = this.bow;
-      for (const p of ponds) { const q = p.mesh.material.uniforms; q.top.value.copy(C.top).lerp(GREY, w * 0.6); q.hor.value.copy(C.horizon).lerp(GREY, w * 0.6); q.fogC.value.copy(f.color); q.fogR.value.set(f.near, f.far); }
+      for (const p of sea ? [...ponds, sea] : ponds) { const q = p.mesh.material.uniforms; q.top.value.copy(C.top).lerp(GREY, w * 0.6); q.hor.value.copy(C.horizon).lerp(GREY, w * 0.6); q.fogC.value.copy(f.color); q.fogR.value.set(f.near, f.far); }
       const now = `${d.now}${k > 0.5 ? 1 : 0}${w > 0.6 ? 'w' : ''}`; if (now !== seen) { if (seen) for (const p of ponds) p.stale(); seen = now; }
       rain.visible = w > 0.01; if (!rain.visible) return; const e = view.camera.position; rain.material.uniforms.rain.value = w; rain.material.uniforms.eye.value.copy(e);
       // Little crowns where it lands, on the ground and on the water

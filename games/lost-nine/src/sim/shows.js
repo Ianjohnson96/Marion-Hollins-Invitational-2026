@@ -1,4 +1,4 @@
-import { GOPHER_SAYS, KEVIN_DID } from '../data/letters.js';
+import { KEVIN_DID } from '../data/letters.js';
 import { K, S, greenOf, toSheet } from './hole.js';
 import { turn } from './rng.js';
 
@@ -22,9 +22,9 @@ export function createShows(game) {
     /** Pops up, takes a bow, and wants bonking. */
     gopher(h, boss = false) {
       const at = boss ? h.moleSpot() : spot(h); if (!at) return null;
-      const n = Math.floor(game.seen.gopher ?? 0); if (!boss) { game.seen.gopher = n + 1; news(GOPHER_SAYS[n % GOPHER_SAYS.length], 'He is back'); }
+      const n = Math.floor(game.seen.gopher ?? 0); if (!boss) { game.seen.gopher = n + 1; news(game.course.words.gopher[n % game.course.words.gopher.length], 'He is back'); }
       return {
-        kind: 'gopher', boss, look: n % GOPHER_SAYS.length, hole: h, x: at[0], z: at[1], up: 0, t: boss ? 5 : 4.5, hits: 0, goal: boss ? 8 : 3, left: boss ? 12 : 9, shake: 0,
+        kind: 'gopher', boss, look: n % game.course.words.gopher.length, hole: h, x: at[0], z: at[1], up: 0, t: boss ? 5 : 4.5, hits: 0, goal: boss ? 8 : 3, left: boss ? 12 : 9, shake: 0,
         step(dt) {
           this.t -= dt; this.shake = Math.max(0, this.shake - dt * 3); const want = this.t > 0.35 ? 1 : 0; this.up += (want - this.up) * (1 - Math.exp(-12 * dt));
           if (boss && away(this) > 70) return false; // He waits. Come back and he starts again.

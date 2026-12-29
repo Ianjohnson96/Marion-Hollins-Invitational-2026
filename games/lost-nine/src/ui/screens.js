@@ -1,3 +1,4 @@
+import { COURSES } from '../data/course.js';
 import { svg } from './icons.js';
 import { ODD } from '../data/oddjobs.js';
 import { REPAIRS } from '../data/club.js';
@@ -19,7 +20,7 @@ export function createScreens(root, api) {
     get open() { return !!el; }, close, back() { if (back) { back(); return true; } return false; },
     title({ saved, notice }) {
       const g = api.game();
-      open('title', `<div><h1>The<br>Lost Nine</h1><p>Fernhollow Golf Club closed for a fortnight in 1987. You have some kitchen scissors, eighteen holes, a clubhouse full of committee and nobody stopping you.</p>
+      open('title', `<div><h1>The<br>Lost Nine</h1><p>${g.courses % 2 ? 'Saltmarram Links closed for one afternoon in 1962. You have some kitchen scissors, eighteen holes, a great deal of sand, and a committee in a boat.' : 'Fernhollow Golf Club closed for a fortnight in 1987. You have some kitchen scissors, eighteen holes, a clubhouse full of committee and nobody stopping you.'}</p>
         <div class="row"><button class="go" data-do="play">${saved ? 'Carry on mowing' : 'Start snipping'}</button>${saved ? '<button class="plain" data-do="fresh">New game</button>' : ''}<button class="plain" data-do="settings">Settings</button></div>
         <p class="note">${notice ?? (saved ? `${g.done} of ${g.course.holes.length} holes restored, ${g.total()}% of the course. ${money(g.cash)} in the tin.` : 'Best with sound on. Saves by itself.')}</p></div>`,
       { play: () => api.play(), fresh: () => S.confirmNew(() => S.title({ saved, notice })), settings: () => S.settings(() => S.title({ saved, notice })) });
@@ -54,11 +55,11 @@ export function createScreens(root, api) {
     },
     /** The club album, at a page, or wherever there is something new. */
     album(page = null) { openAlbum(open, api, page); },
-    next(cancel) { open('sheet', `<div><h2>The next course</h2><p>There is a letter from Fernhollow Lower. It also closed for a fortnight. By some coincidence it is laid out exactly like this one, and somebody has let it go completely.</p><p>You start again with the kitchen scissors and an empty tin. You keep your reputation: you walk ${Math.round((api.game().courses + 1) * 8)}% faster and earn ${(api.game().courses + 1) * 25}% more, for good.</p><div class="row"><button class="go" data-do="yes">Take the job</button><button class="plain" data-do="no">Stay here</button></div></div>`, { yes: () => api.nextCourse(), no: cancel }, cancel); },
+    next(cancel) { open('sheet', `<div><h2>${COURSES[(api.game().courses + 1) % COURSES.length].words.title}</h2><p>${COURSES[(api.game().courses + 1) % COURSES.length].words.lure}</p><p>You start again with the kitchen scissors and an empty tin. You keep your reputation: you walk ${Math.round((api.game().courses + 1) * 8)}% faster and earn ${(api.game().courses + 1) * 25}% more, for good.</p><div class="row"><button class="go" data-do="yes">Take the job</button><button class="plain" data-do="no">Stay here</button></div></div>`, { yes: () => api.nextCourse(), no: cancel }, cancel); },
     end() {
       const g = api.game(), T = g.totals, found = g.holes.filter((h) => !h.def.path).reduce((a, h) => a + g.logOf(h.def.id).finds.length, 0);
-      open('sheet result', `<div><h2>Fernhollow is open</h2><p>It was a pull door. Eleven people come out, blinking, with one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald's hoof, then each Kevin in turn, which takes a while.</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${T.golfers}</b><span>rounds played</span></div><div><b>${T.rides ?? 0}</b><span>cart hires</span></div><div><b>${found} of 95</b><span>lost things</span></div></div>
-        <blockquote>The Committee has voted, unanimously and for the first time, to say thank you. It then voted on the weather. The gopher abstained.</blockquote><div class="row"><button class="go" data-do="play">Stay and keep mowing</button><button class="plain" data-do="album">Look through the album</button><button class="plain" data-do="next">Start the next course</button></div></div>`, { play: () => api.play(), album: () => S.album('photos'), next: () => S.next(() => S.end()) }, () => api.play());
+      open('sheet result', `<div><h2>${g.course.words.open}</h2><p>${g.course.words.end}</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${T.golfers}</b><span>rounds played</span></div><div><b>${T.rides ?? 0}</b><span>cart hires</span></div><div><b>${found} of 95</b><span>lost things</span></div></div>
+        <blockquote>${g.course.words.thanks}</blockquote><div class="row"><button class="go" data-do="play">Stay and keep mowing</button><button class="plain" data-do="album">Look through the album</button><button class="plain" data-do="next">Start the next course</button></div></div>`, { play: () => api.play(), album: () => S.album('photos'), next: () => S.next(() => S.end()) }, () => api.play());
     },
   };
   return S;

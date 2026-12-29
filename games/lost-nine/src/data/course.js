@@ -1,5 +1,8 @@
 import { TILL } from './clubhouse.js';
 import { HOLES } from './holes.js';
+import { WORDS } from './letters.js';
+import { LINKS, LINKS_BROKEN, LINKS_JOBS, LINKS_LAWN, LINKS_PLACES, LINKS_WOODS } from './links.js';
+import { LINKS_WORDS } from './linkswords.js';
 import { edgeDistance, segDist } from '../sim/hole.js';
 import { layPaths } from '../sim/paths.js';
 import { plantBushes, spotsFor } from '../sim/spots.js';
@@ -71,9 +74,10 @@ export const GROUNDS = {
 };
 
 /** Room each landmark takes up, as a radius. Nothing grows under it. The rose arch stands over the way in instead. */
-export const FOOT = { gatehouse: 2.7, boat: 2.9, boathouse: 2.7, junktower: 2.5, stones: 4.6, chapel: 4, treehouse: 1.9, windmill: 3, arch: 0, cider: 2.6, greenhouse: 2.8, flamingo: 1.6, bus: 3.4, volcano: 3.8, dinosaur: 2.8, saucer: 3.2, bandstand: 3.3, bigball: 2.4 };
+export const FOOT = { gatehouse: 2.7, boat: 2.9, boathouse: 2.7, junktower: 2.5, stones: 4.6, chapel: 4, treehouse: 1.9, windmill: 3, arch: 0, cider: 2.6, greenhouse: 2.8, flamingo: 1.6, bus: 3.4, volcano: 3.8, dinosaur: 2.8, saucer: 3.2, bandstand: 3.3, bigball: 2.4,
+  lighthouse: 2.6, castle: 3.2, wreck: 3.8, helter: 2.6, crane: 2.4, pier: 2.4, octopus: 3, whale: 3.6, icecream: 2.6, huts: 3.8, lobster: 3, fort: 3.4, kite: 1.8, bigchair: 3, submarine: 4, mermaid: 2.6, wheel: 3.2, bell: 2.2 };
 /** How far down the hole each stands, 0 at the tee to 1 at the green, where the middle will not do. */
-const ALONG = { gatehouse: 0.34, boathouse: 0.26, flamingo: 0.72, arch: 0.88, bigball: 0.8, junktower: 0.62, chapel: 0.56, cider: 0.42 };
+const ALONG = { gatehouse: 0.34, boathouse: 0.26, flamingo: 0.72, arch: 0.88, bigball: 0.8, junktower: 0.62, chapel: 0.56, cider: 0.42, crane: 0.72, octopus: 0.76, bigchair: 0.72, mermaid: 0.24, bell: 0.76 };
 
 /** Move one sheet into the world. Everything after this works in world metres. */
 export function place(def, { tee, to, side = 1 }) {
@@ -85,7 +89,7 @@ export function place(def, { tee, to, side = 1 }) {
   const foot = FOOT[def.landmark], t = ALONG[def.landmark] ?? 0.5, sp = def.spine; let j = 1; while (j < sp.length - 1 && sp[j][1] > g[1] * t) j++;
   const u = (g[1] * t - sp[j - 1][1]) / (sp[j][1] - sp[j - 1][1]), mid = [0, 1, 2].map((q) => sp[j - 1][q] + (sp[j][q] - sp[j - 1][q]) * u), mark = at([mid[0] - (foot ? side * (mid[2] - foot + 0.4) : 0), mid[1]]);
   return {
-    ...def, turn: -a, tee, side, mark, foot, spine: all(def.spine), brambles: all(def.brambles), bunkers: all(def.bunkers), plazas: all(def.plazas), finds: all(def.finds),
+    ...def, turn: -a, tee, side, mark, foot, spine: all(def.spine), brambles: all(def.brambles), bunkers: all(def.bunkers), drifts: all(def.drifts), plazas: all(def.plazas), finds: all(def.finds),
     footprints: foot ? [[mark[0], mark[1], foot, foot, true]] : [], pond: def.pond && at(def.pond), paths: def.paths?.map(all), trailer: at(def.trailer),
     objects: def.objects?.map(([type, x, z, r]) => { const [X, Z] = at([x, z]); return [type, X, Z, r - a]; }),
   };
@@ -104,9 +108,15 @@ function tidy(def) {
   for (const q of def.finds) pull(q, 0, 1, 0.9); for (const q of def.objects ?? []) pull(q, 1, 2, 1.2); pull(def.trailer, 0, 1, 1.5);
   return def;
 }
-const holes = HOLES.map((h) => tidy(place(h, PLACES[h.id - 1]))).map((d) => { const q = { ...d, ...spotsFor(d, BROKEN[d.id] ?? {}) }; return { ...q, objects: [...(q.objects ?? []), ...plantBushes(q)] }; });
+/** Put a course together: every hole in its place, tidied, with what is broken on it and what has grown there. */
+function build({ sheets, places, broken, lawn, jobs = null, ...rest }) {
+  const holes = sheets.map((h) => tidy(place(h, places[h.id - 1]))).map((d) => { const q = { ...d, jobNames: jobs, ...spotsFor(d, broken[d.id] ?? {}) }; return { ...q, objects: [...(q.objects ?? []), ...plantBushes(q)] }; });
+  const course = { ...rest, holes, areas: [...holes, lawn], lawn: LAWN, hub: HUB, yard: YARD, stations: STATIONS, bays: BAYS, buildings: BUILDINGS, counter: COUNTER, start: [3, 11.5], /** legs of the cart paths, one a hole */ legs: /** @type {any[]} */ ([]), loops: [[1, 9], [10, 18]] };
+  layPaths(course); return course;
+}
 tidy(GROUNDS); GROUNDS.objects.push(...plantBushes(GROUNDS));
 
-const fernhollow = { id: 'fernhollow', name: 'Fernhollow', holes, areas: [...holes, GROUNDS], lawn: LAWN, hub: HUB, yard: YARD, stations: STATIONS, bays: BAYS, buildings: BUILDINGS, counter: COUNTER, start: [3, 11.5], seed: 5, /** legs of the cart paths, one a hole */ legs: /** @type {any[]} */ ([]), loops: [[1, 9], [10, 18]] };
-layPaths(fernhollow);
-export const COURSES = [fernhollow];
+/** Every course, in the order you meet them. The second is only laid out when somebody goes there. */
+export const COURSES = [build({ id: 'fernhollow', name: 'Fernhollow', seed: 5, words: WORDS, sheets: HOLES, places: PLACES, broken: BROKEN, lawn: GROUNDS })];
+let links = /** @type {any} */ (null);
+Object.defineProperty(COURSES, 1, { enumerable: true, get: () => (links ??= build({ id: 'saltmarram', name: 'Saltmarram Links', seed: 17, /** sand and sea outside the holes, not woods */ shore: true, woods: LINKS_WOODS, words: LINKS_WORDS, sheets: LINKS, places: LINKS_PLACES, broken: LINKS_BROKEN, jobs: LINKS_JOBS, lawn: { ...GROUNDS, ...LINKS_LAWN, jobNames: LINKS_JOBS } })) });

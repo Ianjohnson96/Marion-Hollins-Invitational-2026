@@ -1,11 +1,11 @@
 import { K, OBJECTS } from './hole.js';
-import { MOW, damage } from './tools.js';
+import { MOW, SANDY, damage } from './tools.js';
 import { layTurf, mendOn, reachOf, undone } from './mends.js';
 import { makeRng, turn } from './rng.js';
 
 const GRAZE = [K.TALL, K.BRAMBLE, K.WEED, K.MOSS];
 /** What a Kevin can do after each training module. */
-const LESSONS = [[...MOW], [K.SAND], [K.ALGAE], [K.DIRT]];
+const LESSONS = [[...MOW], [...SANDY], [K.ALGAE], [K.DIRT]];
 
 export const KEVIN_NAMES = ['Kevin', 'Also Kevin', 'New Kevin', 'Kevin (Regional)', 'Kevin, Intern', 'Kevin, Acting', 'Kevin B', 'Not Kevin (Kevin)', 'Kevin 2', 'Kevin, Night Shift'];
 export const GOAT_NAMES = ['Susan', 'Brian', 'The Other Brian', 'Goat, Intern', 'Goat, Temp'];
@@ -43,7 +43,7 @@ export function stepHelpers(game, dt) {
     return here ? game.hole : null;
   };
   const kinds = (h) => LESSONS.slice(0, s.kevinJobs).flat().filter((k) => (k === K.WEED || k === K.TALL ? h.def.tough <= s.grade && !h.def.path : k === K.MOSS ? !!(h.def.path || h.def.grounds) : true));
-  const left = (h, ks) => (ks.some((k) => MOW.includes(k)) && (h.jobs.weeds?.left > 0 || h.jobs.growth?.left > 0)) || (ks.includes(K.SAND) && h.jobs.sand?.left > 0) || (ks.includes(K.ALGAE) && h.jobs.pond?.left > 0) || (ks.includes(K.DIRT) && h.jobs.paths?.left > 0) || (ks.includes(K.BRAMBLE) && h.jobs.brambles?.left > 0);
+  const left = (h, ks) => (ks.some((k) => MOW.includes(k)) && (h.jobs.weeds?.left > 0 || h.jobs.growth?.left > 0)) || (ks.includes(K.SAND) && (h.jobs.sand?.left > 0 || h.jobs.drifts?.left > 0)) || (ks.includes(K.ALGAE) && h.jobs.pond?.left > 0) || (ks.includes(K.DIRT) && h.jobs.paths?.left > 0) || (ks.includes(K.BRAMBLE) && h.jobs.brambles?.left > 0);
 
   /** Pick somewhere to work. Nearby first, which is cheap; the whole hole only when that runs out. */
   const need = (a, ks, list) => {

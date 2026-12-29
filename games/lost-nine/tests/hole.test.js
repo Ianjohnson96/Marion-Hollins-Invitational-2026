@@ -3,7 +3,8 @@ import { COURSES } from '../src/data/course.js';
 import { createWorld } from '../src/sim/world.js';
 import { createHole, JOBS, K, S, greenOf } from '../src/sim/hole.js';
 
-const course = COURSES[0], world = createWorld(course), reach = (x, z) => world.edge(x, z) > -3;
+describe.each(COURSES.map((c) => [c.name, c]))('%s', (_course, course) => {
+const world = createWorld(course), reach = (x, z) => world.edge(x, z) > -3;
 describe.each(world.holes.map((h) => [h.def.name, h]))('%s', (_, hole) => {
   const { def } = hole;
   it('keeps everything the player must reach inside the playable area', () => {
@@ -42,4 +43,5 @@ it('routes the cart paths as one loop past every hole, clear of all of them', ()
   const { legs } = course; expect(legs).toHaveLength(18); const by = Array(19).fill(1e9);
   legs.forEach((l, i) => { const end = l.line.at(-1), next = legs[(i + 1) % 18].line[0]; if (i % 9 !== 8) expect(Math.hypot(end[0] - next[0], end[1] - next[1]), `${l.name} meets the next`).toBeLessThan(3); for (const [x, z] of l.line) for (const h of course.holes) by[h.id] = Math.min(by[h.id], Math.hypot(x - h.tee[0], z - h.tee[1])); });
   for (let n = 1; n <= 18; n++) expect(by[n], `hole ${n} tee to a path`).toBeLessThan(22);
+});
 });

@@ -6,10 +6,10 @@ const THICK = 0.7;
 const TAU = Math.PI * 2;
 
 /** What can be lying on a cell. */
-export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7, /** scorched ground that wants turf */ BARE: 8 };
-export const STAGES = [0, 1, 3, 4, 2, 1, 3, 2, 1];
+export const K = { NONE: 0, WEED: 1, TALL: 2, BRAMBLE: 3, SAND: 4, ALGAE: 5, DIRT: 6, /** grass and moss over a cart path */ MOSS: 7, /** scorched ground that wants turf */ BARE: 8, /** sand blown over the grass */ DRIFT: 9 };
+export const STAGES = [0, 1, 3, 4, 2, 1, 3, 2, 1, 2];
 /** Bag space taken by one cell, for one stage cleared. */
-export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03, 0.05];
+export const UNITS = [0, 0.02, 0.02, 0.028, 0.05, 0.075, 0.03, 0.03, 0.05, 0.03];
 /** Surfaces. */
 export const S = { OUT: 0, FAIRWAY: 1, GREEN: 2, TEE: 3, FRINGE: 4, BUNKER: 5, WATER: 6, PATH: 7 };
 
@@ -19,12 +19,13 @@ export const JOBS = {
   leaves: { name: 'Leaves', weight: 2 },
   brambles: { name: 'Brambles', kinds: [K.BRAMBLE], weight: 2 },
   sand: { name: 'Bunkers', kinds: [K.SAND], weight: 1.5 },
+  drifts: { name: 'Sand drifts', kinds: [K.DRIFT], weight: 1.5 },
   pond: { name: 'Pond', kinds: [K.ALGAE], weight: 2.5 },
   paths: { name: 'Paths', kinds: [K.DIRT], weight: 2 },
   growth: { name: 'Overgrowth', lawn: 'The yard', kinds: [K.MOSS], weight: 5 },
   holes: { name: 'Potholes', types: ['pothole'], weight: 1.5 },
   logs: { name: 'Bushes', types: ['bush', 'sapling', 'log'], weight: 2 },
-  junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo'], weight: 2 },
+  junk: { name: 'Junk', types: ['fridge', 'tyres', 'trolley', 'sofa', 'tv', 'bath', 'gnome', 'barrel', 'pumpkin', 'flamingo', 'pot', 'crate', 'anchor', 'dinghy', 'buoy', 'deckchair', 'bucket', 'cone', 'ring', 'cannonball'], weight: 2 },
   moles: { name: 'Molehills', types: ['mole'], weight: 2 },
   sprinklers: { name: 'Sprinklers', mends: ['sprinkler'], weight: 1 },
   repairs: { name: 'Repairs', mends: ['bridge', 'fence', 'bench'], weight: 1 },
@@ -33,6 +34,9 @@ export const JOBS = {
 };
 /** How much of a job counts as finished. Chasing the last strays is no fun, and leaves have the most of them. */
 export const doneAt = (id) => (id === 'leaves' ? 0.86 : JOBS[id].mends ? 0.999 : 0.95);
+
+/** What a chore is called on this hole: a course may have its own word for it. */
+export const jobName = (id, def) => def?.jobNames?.[id] ?? ((def?.grounds && JOBS[id].lawn) || JOBS[id].name);
 
 export const OBJECTS = {
   /** bulk: how much of the bag it fills */ bush: { hp: 5, r: 0.6, pay: 4, solid: true, tool: 'cut', bulk: 0.8 }, sapling: { hp: 8, r: 0.35, pay: 6, solid: true, tool: 'cut', bulk: 1 },
@@ -47,6 +51,9 @@ export const OBJECTS = {
   barrel: { hp: 5, r: 0.5, pay: 7, solid: true, tool: 'hammer' },
   pumpkin: { hp: 2, r: 0.5, pay: 6, solid: true, tool: 'hammer' },
   flamingo: { hp: 1, r: 0.3, pay: 5, solid: true, tool: 'hammer' },
+  // Washed up by the sea
+  pot: { hp: 4, r: 0.45, pay: 6, solid: true, tool: 'hammer' }, crate: { hp: 5, r: 0.55, pay: 8, solid: true, tool: 'hammer' }, anchor: { hp: 9, r: 0.8, pay: 12, solid: true, tool: 'hammer' }, dinghy: { hp: 8, r: 1, pay: 11, solid: true, tool: 'hammer' }, buoy: { hp: 4, r: 0.5, pay: 7, solid: true, tool: 'hammer' },
+  deckchair: { hp: 2, r: 0.5, pay: 5, solid: true, tool: 'hammer' }, bucket: { hp: 1, r: 0.35, pay: 6, solid: true, tool: 'hammer' }, cone: { hp: 3, r: 0.5, pay: 8, solid: true, tool: 'hammer' }, ring: { hp: 1, r: 0.55, pay: 5, solid: true, tool: 'hammer' }, cannonball: { hp: 6, r: 0.35, pay: 9, solid: true, tool: 'hammer' },
   pothole: { hp: 2, r: 0.6, pay: 7, solid: false, tool: 'hammer' },
   mole: { hp: 2, r: 0.5, pay: 1.6, solid: false, tool: 'hammer' },
 };
@@ -145,6 +152,7 @@ function layoutOf(def) {
       else if (s !== S.WATER) for (const b of def.bunkers ?? []) if (blobEdge(b, x, z, def.seed + 21) > 0) s = S.BUNKER;
       surface[c] = s; if (def.stands?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.1)) continue;
       if (def.bare && (s === S.FAIRWAY || s === S.FRINGE) && def.bare.some((q) => blobEdge(q, x, z, def.seed + 71, 0.7) > 0)) kind[c] = K.BARE;
+      else if (def.drifts && (s === S.FAIRWAY || s === S.FRINGE || s === S.GREEN) && def.drifts.some((q) => blobEdge(q, x, z, def.seed + 81, 1.3) > 0)) kind[c] = K.DRIFT;
       else if (s === S.WATER) kind[c] = K.ALGAE;
       else if (s === S.PATH) kind[c] = court ? K.MOSS : K.DIRT;
       else if (s === S.BUNKER) kind[c] = K.SAND;
@@ -163,7 +171,7 @@ function layoutOf(def) {
     if (!kind[c]) continue;
     if (kind[c] === K.WEED && tall[c] > cutoff) kind[c] = K.TALL;
     full[c] = STAGES[kind[c]]; const v = base[c];
-    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : kind[c] === K.MOSS ? 0.3 + v * 0.45 : kind[c] === K.BARE ? 0.03 : 0.3;
+    base[c] = kind[c] === K.TALL ? 1.25 + v * 0.65 : kind[c] === K.WEED ? 0.35 + v * 0.4 : kind[c] === K.BRAMBLE ? 0.9 + v * 0.5 : kind[c] === K.MOSS ? 0.3 + v * 0.45 : kind[c] === K.BARE ? 0.03 : kind[c] === K.DRIFT ? 0.1 + v * 0.16 : 0.3;
     // The resting mow pattern, used where the course finishes itself.
     dir[c] = (dir[c] + facing) & 255;
     blockTotal[(Math.floor(c / W) >> 3) * (W / 8) + ((c % W) >> 3)] += full[c];
@@ -281,7 +289,7 @@ export function createHole(def, saved = null) {
     recount() {
       this.jobs = {};
       this.blocks = new Uint16Array(this.bw * this.bh);
-      const by = new Float64Array(9), left = new Float64Array(9);
+      const by = new Float64Array(STAGES.length), left = new Float64Array(STAGES.length);
       for (let c = 0; c < n; c++) {
         if (!kind[c]) continue;
         by[kind[c]] += full[c]; left[kind[c]] += stage[c];

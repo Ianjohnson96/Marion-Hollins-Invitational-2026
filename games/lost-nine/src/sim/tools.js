@@ -3,8 +3,10 @@ import { clamp, lerp } from './rng.js';
 import { CHOPPERS, CUTTERS, LEAFERS, ON_WHEELS, byHand } from '../data/ladders.js';
 
 export const TOOLS = { mower: 1, leaves: 2, cutters: 3, sand: 4, net: 5, washer: 6, hammer: 7, dynamite: 8 };
+/** What the bunker tools clear. */
+export const SANDY = [K.SAND, K.DRIFT];
 export const MOW = [K.WEED, K.TALL, K.MOSS];
-const BRAMBLES = [K.BRAMBLE], EVERYTHING = [1, 2, 3, 4, 5, 6, 7], MOW_MORE = [...MOW, K.BRAMBLE], COIN_PAY = 3.5;
+const BRAMBLES = [K.BRAMBLE], EVERYTHING = [1, 2, 3, 4, 5, 6, 7, K.DRIFT], MOW_MORE = [...MOW, K.BRAMBLE], COIN_PAY = 3.5;
 /** Slow jobs also pay on the spot, or the income dries up the moment the grass is done. */
 const SKILLED = { bramble: 2, sand: 1.5, pond: 0.4 };
 
@@ -114,7 +116,7 @@ export function useTool(game, dt) {
     game.events.push({ type: saw ? 'saw' : 'snip', hit: did, x, z, by: T.id, clean: lucky && did });
   } else if (p.tool === 4 && s.sander) {
     if (game.bagFull()) { game.complain(); return; }
-    const [x, z] = game.ahead(s.sander > 1 ? 1.35 : 1.1), r = clear(game, x, z, s.sandWidth, (h) => h.clearRect([K.SAND], x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, now, 0.5));
+    const [x, z] = game.ahead(s.sander > 1 ? 1.35 : 1.1), r = clear(game, x, z, s.sandWidth, (h) => h.clearRect(SANDY, x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, now, 0.5));
     p.load = 0;
     if (r.cells) skilled(r, SKILLED.sand, x, z);
   } else if (p.tool === 5 && s.net) {

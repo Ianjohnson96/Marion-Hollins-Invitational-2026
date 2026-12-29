@@ -12,7 +12,7 @@ export function createAudio() {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ctx.destination);
     master = ctx.createGain(); master.connect(comp); fx = ctx.createGain(); fx.connect(master); music = ctx.createGain(); music.connect(master); setVolume(vol);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
-    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), string: string(), roll: roll(), rain: rain() };
+    loops = { mower: mower(), wind: wind(), blower: blower(), saw: saw(), spray: spray(), string: string(), roll: roll(), rain: rain(), sea: sea() };
     nextNote = now() + 1.5;
   }
   function setVolume(v) { vol = { ...vol, ...v }; if (!ctx) return; fx.gain.setTargetAtTime(vol.fx, now(), 0.05); music.gain.setTargetAtTime(vol.music * 0.5, now(), 0.05); }
@@ -50,6 +50,10 @@ export function createAudio() {
 
   // ---- Animals
   function bleat(low = 1) { const t = now(), o = osc('sawtooth', 390 * low), v = osc('sine', 27), vd = gain(46), f1 = filt('bandpass', 950 * low, 3), f2 = filt('bandpass', 2100, 4), g = gain(), g2 = gain(0.5); o.frequency.setValueAtTime(410 * low, t); o.frequency.linearRampToValueAtTime(330 * low, t + 0.75); v.connect(vd); vd.connect(o.frequency); o.connect(f1); o.connect(f2); f1.connect(g); chain(f2, g2, g); g.connect(fx); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32, t + 0.05); g.gain.setValueAtTime(0.28, t + 0.45); g.gain.linearRampToValueAtTime(0, t + 0.8); for (const q of [o, v]) { q.start(t); q.stop(t + 0.85); } }
+  /** Waves on a beach: a low rumble that never stops, and a hiss that comes up with each one and drains away. */
+  function sea() { const out = gain(0), a = src(0.35), lo = filt('lowpass', 420, 0.4), g = gain(0.7), b = src(0.8), hi = filt('bandpass', 1500, 0.35), w = gain(0.3), l = osc('sine', 0.11), d = gain(0.26), l2 = osc('sine', 0.073), d2 = gain(0.2); l.start(); l2.start(); chain(a, lo, g, out); chain(b, hi, w, out); chain(l, d); d.connect(w.gain); chain(l2, d2); d2.connect(w.gain); d2.connect(g.gain); out.connect(fx); return out; }
+  /** A gull, going on about something. */
+  function mew() { const t0 = now(), n = 2 + Math.floor(R() * 4), v = 0.02 + R() * 0.022; for (let i = 0; i < n; i++) { const t = t0 + i * (0.26 + R() * 0.05), f = 1050 + R() * 130 - i * 35; tone('triangle', f * 0.82, v, 0.09, { t, to: f * 1.25 }); tone('triangle', f * 1.25, v, 0.2, { t: t + 0.07, to: f * 0.72 }); tone('sawtooth', f * 1.25, v * 0.22, 0.18, { t: t + 0.07, to: f * 0.72 }); } }
   function chirp() { const t0 = now(), base = 2600 + R() * 1900, n = 2 + Math.floor(R() * 5), kind = R(), out = gain(0.028 + R() * 0.03); out.connect(fx); for (let i = 0; i < n; i++) { const t = t0 + i * (0.09 + kind * 0.09); tone('sine', base * (1 + (i % 2) * 0.16 * kind), 0.9, 0.06 + kind * 0.05, { t, to: base * (kind > 0.5 ? 1.35 : 0.74), out, a: 0.012 }); } }
 
   // ---- Music: a slow, sparse tune on plucked notes that wanders inside four chords
@@ -69,7 +73,7 @@ export function createAudio() {
     pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); },
     ui(kind = 'tap') { if (!ctx) return; if (kind === 'hover') tone('sine', 900, 0.03, 0.03); else if (kind === 'no') { tone('square', 150, 0.06, 0.08, { to: 110 }); } else if (kind === 'open') { hiss(1200, 0.7, 0.09, 0.16, { to: 3000 }); } else { tone('triangle', 520, 0.12, 0.05, { to: 700 }); hiss(3000, 1, 0.05, 0.03); } },
     /** Called every frame with what the player is doing. */
-    update(dt, { player: p, using, stats: s, tool, mode, hand, surface, progress, live, combo }) {
+    update(dt, { player: p, using, stats: s, tool, mode, hand, surface, progress, live, combo, shore = null }) {
       if (!ctx) return; if (live) tune(); else nextNote = Math.max(nextNote, now() + 0.2);
       const L = loops, mow = live && tool === 1 && !hand && !(p.cart > 0.5), v = Math.min(1, p.speed / 3), run = mow && using;
       to(L.mower.reel.gain, mow && !s.engine ? v * (run ? 0.6 : 0.28) : 0); to(L.mower.lfo.frequency, 5 + p.speed * 5.5);
@@ -78,7 +82,7 @@ export function createAudio() {
       const saw = live && tool === 3 && s.chainsaw; to(L.saw.g.gain, saw ? (using ? 0.42 : 0.12) : 0, 0.05); const sf = using ? 128 + R() * 8 : 58; to(L.saw.a.frequency, sf, 0.05); to(L.saw.b.frequency, sf * 1.507, 0.05);
       to(L.spray.gain, live && tool === 6 && using && s.washer > 2 ? (s.washer > 3 ? 0.2 : 0.1) : 0, 0.03);
       const str = live && tool === 1 && hand && s.cutter === 3; to(L.string.g.gain, str ? (using ? 0.2 : 0.035) : 0, 0.05); { const f = using ? 176 + R() * 9 : 74; to(L.string.a.frequency, f, 0.05); to(L.string.b.frequency, f * 1.018, 0.05); } to(L.wind.gain, 0.013 + 0, 0.5);
-      const t = now(); if (live && t > birdAt ) { birdAt = t + 0.6 + R() * (7 - progress * 5.6); if (R() < 0.35 + progress * 0.6) chirp(); }
+      const t = now(); if (live && t > birdAt ) { birdAt = t + 0.6 + R() * (7 - progress * 5.6); if (R() < 0.35 + progress * 0.6) { if (shore !== null && R() < 0.6) mew(); else chirp(); } } to(L.sea.gain, shore === null ? 0 : live ? 0.03 + shore * 0.1 : 0.02, 0.8);
       if (live && p.speed > 0.7 && !(tool === 1 && s.ride && !hand) && !(p.cart > 0.5)) { stepAt -= dt * p.speed; if (stepAt < 0) { stepAt = 1.55; if (surface === 6) hiss(700, 1, 0.2, 0.16, { to: 260 }); else if (surface === 7) { hiss(900, 1.5, 0.08, 0.04); tone('sine', 150, 0.07, 0.04, { to: 80 }); } else hiss(430, 0.8, 0.09, 0.07, { to: 200 }); } }
       this.combo = combo;
     },

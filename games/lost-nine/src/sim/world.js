@@ -5,6 +5,10 @@ import { clamp, lerp, makeRng, noise2, smooth } from './rng.js';
 
 /** How far into the woods you may wander, in metres. */
 export const WOODS = 11;
+/** By the sea you may go a little further, and get your feet wet. */
+const BEACH = 18;
+/** The height of the sea, on a course that has one. */
+export const SEA_Y = -1.35;
 /** Everything within this many metres of a hole is open rough, so neighbours share one piece of ground. */
 export const PARK = 9;
 const BORDER = 64, FAR = -60;
@@ -37,6 +41,8 @@ function landOf(course) {
     let y = 0.45 + (noise2(x * 0.035, z * 0.035, seed) - 0.5) * 2.6 + (noise2(x * 0.11, z * 0.11, seed + 7) - 0.5) * 0.5;
     // The woods rise gently, so every hole sits in its own shallow valley.
     y += smooth(2, 34, -e) * (4.5 + noise2(x * 0.03, z * 0.03, seed + 3) * 5) + smooth(30, 60, -e) * 7;
+    // By the sea: a ridge of dunes, then a beach, then nothing but water.
+    if (course.shore) y = 0.9 + (noise2(x * 0.035, z * 0.035, seed) - 0.5) * 1.5 + (noise2(x * 0.13, z * 0.13, seed + 7) - 0.5) * 0.45 + smooth(1, 7, -e) * smooth(15, 9, -e) * (Math.max(0, noise2(x * 0.06, z * 0.06, seed + 3) - 0.42) * 6.5 - 0.3) - smooth(9, 36, -e) * 8.5;
     y = lerp(y, 0.6, smooth(hub.r + 5, hub.r - 8, dh));
     holes.forEach((d, k) => {
       const b = box[k]; if (x < b[0] - 9 || x > b[2] + 9 || z < b[1] - 9 || z > b[3] + 9) return;
@@ -61,7 +67,7 @@ function landOf(course) {
   const rng = makeRng(seed + 23), trees = [], GAP = 3.5, hash = new Map(), gap = (x, z) => { let m = -99; for (let k = 0; k < holes.length; k++) { const b = box[k]; if (x < b[0] - 12 || x > b[2] + 12 || z < b[1] - 12 || z > b[3] + 12) continue; m = Math.max(m, edgeDistance(holes[k], x, z)); } return -m; };
   for (let z = z0 + 6; z < z0 + h - 6; z += GAP) for (let x = x0 + 6; x < x0 + w - 6; x += GAP) {
     const px = x + rng() * GAP * 0.8, pz = z + rng() * GAP * 0.8, e = -edge(px, pz), luck = rng(), size = rng(), turn = rng() * 6.28; let pick = rng();
-    if (e > 56 || pathway(px, pz) < 3) continue; const id = near(px, pz), mix = WOOD_MIX[id] ?? WOOD_MIX[1];
+    if (e > 56 || pathway(px, pz) < 3) continue; const id = near(px, pz), mix = (course.woods ?? WOOD_MIX)[id] ?? WOOD_MIX[1]; if (course.shore && (e > 9 || noise2(px * 0.05, pz * 0.05, seed + 41) < 0.52)) continue;
     if (e < 0.6) { if (luck > 0.15 * mix[4] || gap(px, pz) < 2.6) continue; } else if (luck > (e < 9 ? 0.8 : e < 20 ? 0.36 : e < 38 ? 0.17 : 0.1) * (e < 20 ? mix[4] : 1)) continue;
     if (Math.hypot(px - hub.x, pz - hub.z) < hub.r + 4 || holes.some((d) => Math.hypot(px - d.mark[0], pz - d.mark[1]) < (d.foot || 4) + 2.6 || (!d.grounds && Math.hypot(px - d.tee[0], pz - d.tee[1]) < 7))) continue;
     pick *= mix[0] + mix[1] + mix[2] + mix[3]; let kind = 0; while (kind < 3 && (pick -= mix[kind]) > 0) kind++;
@@ -106,7 +112,8 @@ function cornersOf(boxes) {
 }
 
 /** Landmarks you cannot walk through, and how big round they are. */
-const SOLID = { boat: 2, boathouse: 2, junktower: 2, chapel: 2, treehouse: 1.3, windmill: 2.6, cider: 2.2, greenhouse: 2.4, flamingo: 0.6, bus: 1.9, volcano: 3.6, dinosaur: 1.5, saucer: 1.2, bigball: 1.4 };
+const SOLID = { boat: 2, boathouse: 2, junktower: 2, chapel: 2, treehouse: 1.3, windmill: 2.6, cider: 2.2, greenhouse: 2.4, flamingo: 0.6, bus: 1.9, volcano: 3.6, dinosaur: 1.5, saucer: 1.2, bigball: 1.4,
+  lighthouse: 2.1, castle: 2.6, wreck: 2.8, helter: 1.9, crane: 1.5, whale: 2.6, icecream: 1.9, lobster: 2, fort: 2.6, submarine: 2.4, mermaid: 1.8, wheel: 1.6, bell: 1.3 };
 
 /** One course with its holes, its lawn and its cart paths, in whatever state the save says. */
 export function createWorld(course, saved = {}) {
@@ -118,7 +125,7 @@ export function createWorld(course, saved = {}) {
   const boxes = B.filter((b) => !b.round), corners = cornersOf(boxes), club = course.buildings.club, floor = club && Math.min(land.y(club.x - club.hw, club.z), land.y(club.x + club.hw, club.z), land.y(club.x, club.z + club.hd), land.y(club.x, club.z)) - 0.04 + PLAN.floor; let inner = /** @type {number[][]} */ ([]);
   const bridges = holes.flatMap((h) => h.mends.filter((o) => o.type === 'bridge').map((o) => { const s = Math.sin(o.rot), c = Math.cos(o.rot), l = o.len / 2 + 0.7, a = land.y(o.x - s * l, o.z - c * l), b = land.y(o.x + s * l, o.z + c * l); return { o, s, c, l, /** height of the deck this far along from the middle */ h: (v) => { const t = (v / l + 1) / 2; return a + (b - a) * t + 0.06 + 2.2 * t * (1 - t); } }; }));
   return {
-    ...land, course, holes, round, boxes, bridges,
+    ...land, course, /** how far past the open ground you may walk */ reach: course.shore ? BEACH : WOODS, holes, round, boxes, bridges,
     /** What the walls and furniture of the clubhouse are now. */ open(built) { inner = solids(built); },
     /** Height of a floor or a mended bridge under a point, or null. A bridge climbs a little in the middle. */
     deck(x, z) { if (club && Math.abs(x - club.x) < PLAN.x && z < club.z + PLAN.porch && z > club.z + PLAN.back) return floor; for (const q of bridges) { if (!q.o.done) continue; const dx = x - q.o.x, dz = z - q.o.z, v = dx * q.s + dz * q.c; if (Math.abs(v) > q.l || Math.abs(dx * q.c - dz * q.s) > 0.95) continue; return q.h(v); } return null; },
