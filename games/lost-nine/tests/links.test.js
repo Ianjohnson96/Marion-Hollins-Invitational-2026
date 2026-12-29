@@ -5,6 +5,10 @@ import { JOBS, K, S, jobName } from '../src/sim/hole.js';
 import { SEA_Y, createWorld } from '../src/sim/world.js';
 import { MARKS } from '../src/render/landmarks.js';
 import { TRINKETS } from '../src/ui/trinkets.js';
+import { makeRng } from '../src/sim/rng.js';
+import { play } from './bot.js';
+import { ALL_REPAIRS } from '../src/data/club.js';
+import { NODES } from '../src/data/upgrades.js';
 
 describe.each(COURSES.map((c) => [c.name, c]))('%s has something to say about everything', (_, c) => {
   const areas = c.areas.filter((d) => !d.path), W = c.words;
@@ -40,4 +44,18 @@ describe('the second course', () => {
   });
   it('calls things what they are by the sea', () => { const d = two.holes[0]; expect(jobName('leaves', d)).toBe('Seaweed'); expect(jobName('moles', d)).toBe('Sandcastles'); expect(jobName('leaves', one.holes[0])).toBe(JOBS.leaves.name); });
   it('has its own wreckage', () => { const t = (c) => new Set(c.holes.flatMap((d) => d.objects.map((o) => o[0]))), a = t(one); expect([...t(two)].filter((q) => !a.has(q)).length).toBeGreaterThan(4); });
+});
+
+describe('the committee is at sea', () => {
+  const W = COURSES[1].words, repairs = new Set(ALL_REPAIRS.map((j) => j.id));
+  it('nobody is behind the boards, under the leak or inside the door', () => { for (const id of ['windows', 'roof', 'door']) expect(W.notes[id], id).toBeTruthy(); for (const id in W.notes) expect(repairs.has(id), id).toBe(true); });
+  it('knows gulls from geese', () => { expect(W.flock).toMatch(/gull/i); expect(COURSES[0].words.flock).toMatch(/geese/i); });
+  it('mentions nothing from the other course in what both of them say', () => { for (const n of NODES) expect(`${n.joke} ${n.name}`, n.id).not.toMatch(/Fernhollow|1987|Saltmarram|1962/); });
+});
+
+describe('playing Saltmarram', () => {
+  it('starts as slowly as the first course, and the first hole can be finished, sand and all', () => {
+    const real = Math.random; Math.random = makeRng(2); let run; try { run = play({ data: { courses: 1, legacy: 1 }, limit: 1500 }); } finally { Math.random = real; }
+    expect(run.game.course.id).toBe('saltmarram'); const first = run.done.find((d) => d.hole === 1); expect(first).toBeTruthy(); expect(first.at).toBeGreaterThan(10); expect(first.at).toBeLessThan(25); expect(run.game.holes[0].jobs.drifts.done).toBe(true);
+  }, 60000);
 });

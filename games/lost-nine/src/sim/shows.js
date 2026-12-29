@@ -47,7 +47,7 @@ export function createShows(game) {
       };
     },
     geese(h) {
-      const at = spot(h, 10, 16); if (!at) return null; news('Geese. They say they booked.', 'An invasion');
+      const at = spot(h, 10, 16); if (!at) return null; news(game.course.words.flock, 'An invasion');
       const flock = Array.from({ length: 7 + Math.min(8, game.done * 2) }, (_, i) => { const a = i * 2.4, d = 0.8 + Math.sqrt(i) * 1.1; return { x: at[0] + Math.cos(a) * d, z: at[1] + Math.sin(a) * d, yaw: R() * 6.28, state: 'land', t: 0.6 + R(), y: 7 + R() * 3, wait: R() * 3 }; }), total = flock.length;
       return {
         kind: 'geese', hole: h, x: at[0], z: at[1], flock, left: 60, gone: 0,

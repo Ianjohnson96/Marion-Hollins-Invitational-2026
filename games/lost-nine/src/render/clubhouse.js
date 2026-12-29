@@ -28,7 +28,7 @@ const door = (x, z, w, col, open = 0, side = 1) => { const g = group(mesh([slab(
 /** A card pinned to something. */
 const card = (rows, w, h, p, yaw = 0, o = {}) => { const s = sign(rows, { w, h, post: 0, tilt: 0, size: 64, ...o }); s.children[0].visible = false; s.position.set(...p); s.rotation.y = yaw; return s; };
 
-/** Somebody from the committee, sitting down. They have been sitting down since 1987. */
+/** Somebody from the committee, sitting down. They have been sitting down for years. */
 function sitter(x, z, yaw, i) {
   const she = i % 3 === 1, hair = ['#eeeae0', '#cfcabd', '#a39a8c'][i % 3], g = person({
     skin: ['#efc6a2', '#dca67c', '#ab7850', '#f3d3b8'][i % 4], hair, eyes: ['#4a7a9a', '#5d4a2c', '#4f7a4a'][i % 3], top: '#f2ecda', over: ['#33475e', '#4d5b3c', '#6b3a3a', '#4a4452', '#5b4a35'][i % 5], overWeave: i % 2 ? 'knit' : 'argyle', sleeve: 'long', legs: ['#4a4d4c', '#5a4a3a', '#3c4a5a'][i % 3], shoe: '#4a3626', toe: '#3a2a1e', glove: false,
@@ -77,10 +77,10 @@ function teaRoom() {
   ps.push(slab(0.55, 0.9, 1.45, '#dfe9d8', [-2.8, Y + 0.45, 2.4]), part(box(0.64, 0.06, 1.55, 0.02), OAK, { p: [-2.8, Y + 0.93, 2.4] }), part(cyl(0.16, 0.18, 0.46, 18), '#c9ced0', { p: [-2.75, Y + 1.19, 2.9] }), part(ball(0.16, 16, 8), '#c9ced0', { p: [-2.75, Y + 1.42, 2.9], s: [1, 0.5, 1] }), part(cyl(0.2, 0.2, 0.02, 20), '#ffffff', { p: [-2.8, Y + 0.98, 2.35] }), part(cyl(0.15, 0.15, 0.13, 20), '#c98a4a', { p: [-2.8, Y + 1.05, 2.35] }), part(cyl(0.155, 0.155, 0.035, 20), '#f2dfe0', { p: [-2.8, Y + 1.13, 2.35] }), part(ball(0.03, 8, 6), RED, { p: [-2.8, Y + 1.17, 2.35] }), part(cyl(0.11, 0.11, 0.14, 16), '#3f86b8', { p: [-2.8, Y + 1.03, 1.95] }));
   ps.push(...lamp(-4.9, 1.1, '#e8b22c')); return ps;
 }
-function hallRoom(empty) {
+function hallRoom(empty, away) {
   const ps = [part(box(1.1, 0.08, 2.2, 0.03), '#6b3f28', { p: [0, Y + 0.74, 1.0] }), ...[[-0.4, 0.15], [0.4, 0.15], [-0.4, 1.85], [0.4, 1.85]].map(([x, z]) => part(cyl(0.05, 0.035, 0.72, 10), '#54301e', { p: [x, Y + 0.36, z] })), part(box(3.4, 0.02, 3.6, 0.005), '#7a2f2a', { p: [0, Y + 0.02, 1.1] }), part(box(3.1, 0.022, 3.3, 0.005), '#94443a', { p: [0, Y + 0.022, 1.1] })];
   ps.push(part(cyl(0.15, 0.15, 0.13, 18), '#3f86b8', { p: [0, Y + 0.85, 1.0] }), part(cyl(0.155, 0.155, 0.03, 18), GOLD, { p: [0, Y + 0.92, 1.0] }), ...Array.from({ length: 9 }, (_, i) => slab(0.2, 0.006 + (i % 3) * 0.02, 0.27, '#f7f3e6', [((i * 7) % 5 - 2) * 0.18, Y + 0.79 + (i % 3) * 0.01, 0.1 + (i * 0.23)], [0, i, 0])), part(cyl(0.02, 0.06, 0.1, 10), GOLD, { p: [0.3, Y + 0.83, 1.6] }));
-  const seats = [...[0.1, 0.6, 1.1, 1.6].flatMap((z) => [[-0.92, z, PI / 2], [0.92, z, -PI / 2]]), [0, -0.42, 0], [-0.3, 2.45, PI], [0.32, 2.45, PI]]; seats.forEach(([x, z, a], i) => { if (empty && i === 10) return; ps.push(...chair(empty ? x * 1.02 : x, z, a, '#7a3f34')); if (!empty) ps.push(...sitter(x, z, a, i)); });
+  const seats = [...[0.1, 0.6, 1.1, 1.6].flatMap((z) => [[-0.92, z, PI / 2], [0.92, z, -PI / 2]]), [0, -0.42, 0], [-0.3, 2.45, PI], [0.32, 2.45, PI]]; seats.forEach(([x, z, a], i) => { if (empty && i === 10) return; ps.push(...chair(empty ? x * 1.02 : x, z, a, '#7a3f34')); if (away) ps.push(part(cyl(0.045, 0.035, 0.08, 12), '#f7f3e6', { p: [x * 0.5, Y + 0.82, Math.min(1.95, Math.max(0.05, z * 0.92))] }), part(cyl(0.08, 0.06, 0.015, 14), '#7fb0c8', { p: [x * 0.5, Y + 0.785, Math.min(1.95, Math.max(0.05, z * 0.92))] })); else if (!empty) ps.push(...sitter(x, z, a, i)); });
   ps.push(...portrait(-S + 0.14, Y + 1.8, 0.2, PI / 2, 0), ...portrait(-S + 0.14, Y + 1.8, 1.1, PI / 2, 1), ...portrait(-S + 0.14, Y + 1.8, 2.0, PI / 2, 2), ...lamp(0, 1.0, GOLD)); return ps;
 }
 
@@ -109,7 +109,7 @@ export function club(has, words) {
   dado('x', M + e, S, X, pt, [[3.4, 1.55]]); dado('x', F - e, S, X, pt, [[3.4, 1.65]]); dado('z', S + e, M, F, pt); dado('z', X - e, B, F, pt); dado('x', M - e, -X, X, pt, [[-3.4, 1.55], [0, 1.55], [3.4, 1.55]]); dado('x', B + e, -X, X, pt); dado('z', -X + e, B, F, pt); dado('x', M + e, -X, -S, pt, [[-3.4, 1.55]]); dado('x', F - e, -X, -S, pt); dado('z', -S - e, M, F, pt); for (const s of [-1, 1]) dado('z', s * (S - e), M, F, DARK); dado('x', M + e, -S, S, DARK, [[0, 1.55]]); dado('x', F - e, -S, S, DARK, [[0, 1.85]]);
   if (done) for (let i = 0; i < 9; i++) ps.push(slab(2 * X + 0.24, 0.025, 0.02, '#97bda0', [0, Y + 0.18 + i * 0.34, F + T / 2 + 0.002 - (i > 1 && i < 8 ? 0.03 : 0)]), ...[-1, 1].map((s) => slab(0.02, 0.025, F - B, '#97bda0', [s * (X + T / 2 - (i > 2 && i < 8 ? 0.03 : 0)), Y + 0.18 + i * 0.34, (F + B) / 2])));
   // ---- The rooms, filled as they open. The committee has always been there
-  if (pro) ins.push(...shopRoom()); if (has('lockers')) ins.push(...lockerRoom()); if (ver) ins.push(...teaRoom()); ins.push(...hallRoom(has('door')));
+  if (pro) ins.push(...shopRoom()); if (has('lockers')) ins.push(...lockerRoom()); if (ver) ins.push(...teaRoom()); ins.push(...hallRoom(has('door'), !!words.away));
   if (!roofed) ins.push(part(cyl(0.17, 0.13, 0.3, 14), '#8f989c', { p: [2.95, Y + 0.15, -0.3] }), part(cyl(0.155, 0.155, 0.02, 14), '#5f8fa0', { p: [2.95, Y + 0.27, -0.3] }), slab(0.7, 0.02, 0.5, '#8a7a58', [2.95, TOP - 0.01, -0.3], [0, 0.3, 0]), slab(0.4, 0.024, 0.28, '#5c4a34', [2.95, TOP - 0.01, -0.3], [0, 0.3, 0]));
   // ---- Roof, chimney, dormer and clock
   const mid = (F + B) / 2, over = 0.45, W = 2 * X + 0.2, D = F - B + 0.2; ps.push(...pitched(W, D, TOP + 0.08, 2.75, tile, { over, holes: !roofed, wall: wallC }).map((q) => q.translate(0, 0, mid)));

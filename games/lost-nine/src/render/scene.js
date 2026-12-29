@@ -213,7 +213,7 @@ export class View {
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;
-    this.regatta?.userData.live(t);
+    this.regatta?.userData.live(t, game.ended);
     if (this.wave) { const w = this.wave; w.r += dt * (10 + w.r * 0.35); u.uWave.value.set(w.x, w.z, w.r); if (w.r > w.far) { this.wave = null; u.uWave.value.z = -99; u.uShore.value = world.course.shore ? 1 : 0; } }
     for (const a of this.areas) {
       const { h, d } = a, rec = game.logOf(d.id), near = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); a.k += ((rec.finished ? 1 : 0) - a.k) * (1 - Math.exp(-0.9 * dt)); if (!rec.finished) a.k = 0; u.uBloom.value[d.id] = a.k; a.g.visible = near < (d.path ? 45 : 130); if (a.g.visible && a.detail !== near < 48) { a.detail = near < 48; for (const c of a.g.children) if (c !== a.flag) c.visible = a.detail; } if (a.board && a.g.visible && near < 50) a.board.userData.show(game.percent(d.id), rec.finished && !d.path && !d.grounds && game.stats.golf ? money(game.guests.rate(d.id)) : '');

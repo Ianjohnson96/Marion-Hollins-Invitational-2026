@@ -21,9 +21,9 @@ export function createScreens(root, api) {
     title({ saved, notice }) {
       const g = api.game();
       open('title', `<div><h1>The<br>Lost Nine</h1><p>${g.courses % 2 ? 'Saltmarram Links closed for one afternoon in 1962. You have some kitchen scissors, eighteen holes, a great deal of sand, and a committee in a boat.' : 'Fernhollow Golf Club closed for a fortnight in 1987. You have some kitchen scissors, eighteen holes, a clubhouse full of committee and nobody stopping you.'}</p>
-        <div class="row"><button class="go" data-do="play">${saved ? 'Carry on mowing' : 'Start snipping'}</button>${saved ? '<button class="plain" data-do="fresh">New game</button>' : ''}<button class="plain" data-do="settings">Settings</button></div>
+        <div class="row"><button class="go" data-do="play">${saved ? 'Carry on mowing' : 'Start snipping'}</button>${g.ended ? `<button class="plain" data-do="next">Next course: ${COURSES[(g.courses + 1) % COURSES.length].words.title}</button>` : ''}${saved ? '<button class="plain" data-do="fresh">New game</button>' : ''}<button class="plain" data-do="settings">Settings</button></div>
         <p class="note">${notice ?? (saved ? `${g.done} of ${g.course.holes.length} holes restored, ${g.total()}% of the course. ${money(g.cash)} in the tin.` : 'Best with sound on. Saves by itself.')}</p></div>`,
-      { play: () => api.play(), fresh: () => S.confirmNew(() => S.title({ saved, notice })), settings: () => S.settings(() => S.title({ saved, notice })) });
+      { play: () => api.play(), fresh: () => S.confirmNew(() => S.title({ saved, notice })), next: () => S.next(() => S.title({ saved, notice })), settings: () => S.settings(() => S.title({ saved, notice })) });
     },
     confirmNew(cancel) { open('sheet', `<div><h2>Start again?</h2><p>This lets the whole course grow back and hands the upgrades to Gerald. It cannot be undone.</p><div class="row"><button class="plain" data-do="no">Keep my game</button><button class="go" data-do="yes">Start a new game</button></div></div>`, { no: cancel, yes: () => api.newGame() }, cancel); el.querySelector('.plain').focus(); },
     pause() {

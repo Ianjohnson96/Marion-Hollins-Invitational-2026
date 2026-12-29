@@ -187,7 +187,7 @@ export const LEG_SAYS = ['There is tarmac under here. The Treasurer has won five
 
 /** Everything that is only said at Fernhollow. Each course has one of these, and the rest of the game reads it from `game.course.words`. */
 export const WORDS = {
-  year: '1987', sign: ['Fernhollow Golf Club', 'Closed for a fortnight'], from: 'From the Greens Committee', title: 'Fernhollow', closed: 'Closed for a fortnight. You know how this goes.', letters: LETTERS, finished: FINISHED, finds: FINDS, things: THINGS, chapters: CHAPTERS, legs: LEG_SAYS, gopher: GOPHER_SAYS,
+  flock: 'Geese. They say they booked.', year: '1987', sign: ['Fernhollow Golf Club', 'Closed for a fortnight'], from: 'From the Greens Committee', title: 'Fernhollow', closed: 'Closed for a fortnight. You know how this goes.', letters: LETTERS, finished: FINISHED, finds: FINDS, things: THINGS, chapters: CHAPTERS, legs: LEG_SAYS, gopher: GOPHER_SAYS,
   open: 'Fernhollow is open', end: 'It was a pull door. Eleven people come out, blinking, with one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald\'s hoof, then each Kevin in turn, which takes a while.',
   thanks: 'The Committee has voted, unanimously and for the first time, to say thank you. It then voted on the weather. The gopher abstained.',
   lure: 'Fernhollow has written to ask if you would come back. It has all grown again. They only went inside for a moment. They shut the door behind them.', mystery: 'The club closed for a fortnight in 1987 and never opened again. Nobody will say why. The things people dropped on the way out might.', lawn: 'The lawn is a lawn',

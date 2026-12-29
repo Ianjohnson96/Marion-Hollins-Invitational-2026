@@ -19,7 +19,7 @@ export const STAMPS = [
   ...run('golf', 'ball', T('golfers'), (n) => `Have ${n} rounds played`, [[10, 'Fore', 'Ten rounds. Eleven apologies.'], [250, 'Fully booked', 'There is a queue at the first. It is very polite.'], [1500, 'World famous locally', 'The village has a sign now. It points here.']]),
   ...run('ride', 'cart', T('rides'), (n) => `Hire out ${n} carts`, [[50, 'Keys on the hook', 'Forty-nine came back. One is having a nice time.'], [500, 'Rush hour', 'A golfer in a cart has used the word "gridlock".']]),
   ...run('find', 'ball', (g) => g.album.found(), (n) => `Find ${n} lost things`, [[10, 'Finders', 'Keepers. That is the law.'], [40, 'A shelf of it', 'The keeper dusts it on Tuesdays.'], [70, 'The village museum', 'Open by appointment. Exit through the gift shop.']]),
-  ...run('goose', 'duck', T('geese'), (n) => `See off ${n} geese`, [[25, 'Honk', 'They will remember this. They remember everything.']]),
+  ...run('goose', 'duck', T('geese'), (n) => `See off ${n} geese or gulls`, [[25, 'Honk', 'They will remember this. They remember everything.']]),
   ...run('gopher', 'hammer', T('bonks'), (n) => `Bop the gopher ${n} times`, [[5, 'No hard feelings', 'He has some feelings. They are quite hard.']]),
   ...run('putt', 'flag', (g) => (Object.values(g.log).some((r) => r.putt === 1) ? 1 : 0), 'Hole out in one putt', [[1, 'Never in doubt', 'You looked away. It is all right. It went in.']]),
   ...run('kevin', 'mower', (g) => g.stats.kevins, (n) => `Have ${n === '1' ? 'a Kevin' : `${n} Kevins`}`, [[1, 'Meet Kevin', 'He is a robot. Nobody has told him. Do not tell him.'], [10, 'A meeting of Kevins', 'They have formed a committee. It works better than the other one.']]),

@@ -1,6 +1,13 @@
 /** Everything anybody says at Saltmarram Links. Same shape as `WORDS` in letters.js. The Committee here is out at sea, and writes by bottle. */
 const L = (a, b, c, d) => (...t) => t.map((text, i) => ({ at: [0.05, 0.35, 0.6, 0.85][i], cheque: [a, b, c, d][i], text }));
 export const LINKS_WORDS = {
+  /** the committee is not in the clubhouse */ away: true,
+  flock: 'Gulls. They have seen your sandwich. You do not have a sandwich. They know that too.',
+  notes: {
+    windows: 'There is nobody in there. Eleven cups of tea, one with a finger in it. It was a glove.', roof: 'Four gulls have moved out. They have left a forwarding address: your hat.', kitchen: 'The pie is from 1962. It has been given a plaque.',
+    chargers: 'It is one extension lead. It goes into the sea. Nobody has pulled on it, because of the other business with the rope.', gift: 'Best seller: a stick of rock that says "Send help" all the way through.',
+    door: 'Behind it, on a hook, there is a rope. It goes out of the window, over the beach and along the pier.',
+  },
   year: '1962', sign: ['Saltmarram Links', 'Back in ten minutes'], from: 'By bottle, from the Links Committee', title: 'Saltmarram Links', closed: 'Back when the tide goes out. It has gone out about forty-five thousand times.',
   open: 'Saltmarram is open', end: 'You untied the rope. Nine people in blazers shot off the end of the pier at eleven knots, went round the buoy, and were back in four minutes. It had been a very good technique all along. They have come up the slipway, soaking and delighted, and the Commodore has shaken your hand, then Gerald\'s hoof, then each Kevin in turn.',
   thanks: 'The Committee has voted, unanimously, to say thank you, and to have a sit down. The gopher has declared the regatta closed. It only took sixty-four years.',

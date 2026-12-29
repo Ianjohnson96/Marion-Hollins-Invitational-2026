@@ -11,7 +11,7 @@ import { turn } from '../src/sim/rng.js';
 import { reachOf, readyForFlag, undone } from '../src/sim/mends.js';
 
 const MOW = [K.WEED, K.TALL, K.MOSS];
-const HAND = { brambles: 3, sand: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7, growth: 1, holes: 7 };
+const HAND = { brambles: 3, sand: 4, drifts: 4, pond: 5, paths: 6, logs: 3, junk: 7, moles: 7, growth: 1, holes: 7 };
 
 /** A steady, slightly dim player. It walks between holes, goes to the yard to spend, and does the nearest mess. */
 export function makeBot(game, { pause = 0.12, order = null } = {}) {
@@ -63,7 +63,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
     const list = todo(h); if (!list.length) return null;
     if (list.includes('weeds') && !(list.includes('leaves') && h.progress('leaves') + 0.15 < h.progress('weeds'))) return 'weeds';
     if (list.includes('growth')) return 'growth'; if (list.includes('leaves')) return 'leaves';
-    return ['sand', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes', 'turf', 'sprinklers', 'repairs', 'flag'].find((id) => list.includes(id)) ?? null;
+    return ['sand', 'drifts', 'brambles', 'pond', 'paths', 'logs', 'junk', 'moles', 'holes', 'turf', 'sprinklers', 'repairs', 'flag'].find((id) => list.includes(id)) ?? null;
   }
   const choose = () => {
     if (byHand(game) && todo(game.holes[LAWN - 1]).length) return LAWN; // With scissors you stay by the yard, where the bins and the counters are
@@ -141,7 +141,7 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
           const fetch = o.pile && !g.arms && !s.belt, end = o.type === 'bridge' ? [1, -1].map((k) => [o.x + Math.sin(o.rot) * k * (o.len / 2 + 0.8), o.z + Math.cos(o.rot) * k * (o.len / 2 + 0.8)]).sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0] : [o.x, o.z], q = fetch ? o.pile : end, m = go(q[0], q[1], dt, 0.8);
           stuck += dt; input = { ...input, z: m.z, x: stuck % 9 > 8 ? 1 : 0, yaw, interact: g.action?.id === 'planks' };
         }
-      } else if (JOBS[job].kinds) reach(JOBS[job].kinds, HAND[job], { brambles: 1.1, sand: 0.6, pond: 1.5, paths: 1.6 }[job]);
+      } else if (JOBS[job].kinds) reach(JOBS[job].kinds, HAND[job], { brambles: 1.1, sand: 0.6, drifts: 0.6, pond: 1.5, paths: 1.6 }[job]);
       else {
         let b = null, bd = 1e9; for (const o of h.objects) if (o.hp > 0 && JOBS[job].types.includes(o.type)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; b = o; } }
         if (!b) hold = 0; else { const m = go(b.x, b.z, dt, b.r + 0.9); stuck += dt; input = { ...input, tool: HAND[job], x: stuck % 9 > 7.5 ? 1 : 0, z: m.z, yaw, using: m.d < b.r + 1.8 }; }
