@@ -5,7 +5,7 @@ import { REPAIRS } from '../data/club.js';
 import { drawMap } from './map.js';
 import { money, time } from './format.js';
 
-const KEYS = [['W A S D', 'walk'], ['Mouse or arrows', 'look'], ['Left button or Space', 'work'], ['E', 'use what is in front of you'], ['F or right button', 'keep the tool on'], ['1 to 8, or scroll', 'change tool'], ['Tab', 'upgrades'], ['M', 'map'], ['Shift', 'hurry, or drive the cart'], ['T', 'whistle for Gerald'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'walk'], ['Mouse or arrows', 'look'], ['Left button or Space', 'work'], ['E', 'use what is in front of you'], ['F or right button', 'keep the tool on'], ['Q', 'the right tool for what is in front of you'], ['1 to 8, or scroll', 'change tool'], ['Tab', 'upgrades'], ['M', 'map'], ['Shift', 'hurry, or drive the cart'], ['T', 'whistle for Gerald'], ['Esc', 'pause']];
 /** Title, pause, settings, map, club and the end. One at a time. */
 export function createScreens(root, api) {
   let el = null, back = null;
@@ -32,7 +32,7 @@ export function createScreens(root, api) {
     },
     settings(done) {
       const s = api.settings, range = (k, label, a, b, st) => `<label>${label}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${s[k]}"></label>`, tick = (k, label) => `<label>${label}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
-      open('sheet', `<div><h2>Settings</h2><div class="set">${range('fx', 'Sound effects', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}${range('sensitivity', 'Look speed', 0.3, 3, 0.1)}${range('fov', 'Field of view', 60, 95, 1)}<label>Graphics<select data-k="quality">${[['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([v, t]) => `<option value="${v}" ${s.quality === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small data-looks>${api.looks()}</small></label>${tick('hints', 'Suggestions')}${tick('calm', 'Less camera movement')}${tick('invert', 'Flip up and down')}</div><div class="row"><button class="go" data-do="done">Done</button></div></div>`, { done }, done);
+      open('sheet', `<div><h2>Settings</h2><div class="set">${range('fx', 'Sound effects', 0, 1, 0.05)}${range('music', 'Music', 0, 1, 0.05)}${range('sensitivity', 'Look speed', 0.3, 3, 0.1)}${range('fov', 'Field of view', 60, 95, 1)}<label>Graphics<select data-k="quality">${[['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([v, t]) => `<option value="${v}" ${s.quality === v ? 'selected' : ''}>${t}</option>`).join('')}</select><small data-looks>${api.looks()}</small></label>${tick('hints', 'Suggestions')}${tick('swap', 'Change tools for me')}${tick('calm', 'Less camera movement')}${tick('invert', 'Flip up and down')}</div><div class="row"><button class="go" data-do="done">Done</button></div></div>`, { done }, done);
       el.querySelectorAll('[data-k]').forEach((i) => i.addEventListener(i.type === 'range' ? 'input' : 'change', () => { api.setting(i.dataset.k, i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value); el.querySelector('[data-looks]').textContent = api.looks(); }));
     },
     /** Three notes on a board. Take one, or put the one in your pocket back. */

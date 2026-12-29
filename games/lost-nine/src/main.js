@@ -15,6 +15,7 @@ import { clamp, lerp, smooth } from './sim/rng.js';
 import { dayAt, DRY_SAYS, SHOWER_SAYS } from './sim/day.js';
 import { MOWERS, NODES, STALLS } from './data/upgrades.js';
 import { STEPS } from './data/golf.js';
+import { pickTool } from './sim/pick.js';
 import { KEEPER, MINUTES } from './data/clubhouse.js';
 import { golfLine } from './sim/golf.js';
 import { REPAIRS } from './data/club.js';
@@ -34,7 +35,7 @@ import { ON_WHEELS, byHand, look } from './data/ladders.js';
 
 const canvas = document.getElementById('view'), ui = document.getElementById('ui'), SETTINGS = 'lost-nine.settings';
 const store = (() => { try { const s = window.localStorage; s.getItem('x'); return s; } catch { return { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} }; } })();
-const settings = { fx: 0.8, music: 0.5, sensitivity: 1, fov: 72, invert: false, hints: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto' };
+const settings = { fx: 0.8, music: 0.5, sensitivity: 1, fov: 72, invert: false, hints: true, swap: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto' };
 try { Object.assign(settings, JSON.parse(store.getItem(SETTINGS) ?? '{}')); } catch { /* defaults will do */ }
 // Growing eighteen holes takes a second or two, so let the page draw its loading line first.
 await Promise.race([document.fonts.load('400 40px Caprasimo'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}); // The signboards are painted in it
@@ -264,11 +265,15 @@ function markers(dt, shop, ready) {
 }
 
 function setTool(n) { const own = toolsOwned(game); if (!own.includes(n)) return; if (n === 1 && tool === 1 && game.stats.gilt && game.stats.cutter >= ON_WHEELS) { game.player.snip = !game.player.snip; audio.ui('tap'); return; } if (n === tool && n === 2 && leafModes(game.stats).length > 1) game.player.leafMode = 1 - game.player.leafMode; if (n !== tool || n === 2) audio.ui('tap'); if (n === 1 && tool !== 1 && game.stats.engine) audio.start(game.stats.ride); tool = n; }
+let right = 0, rightIn = 0, wasTool = 3, nowTool = 1, idleFor = 0; const using0 = () => input.using || input.auto;
 function play(dt) {
   input.turnKeys(dt); const p = game.player, own = toolsOwned(game);
   for (let i = 1; i <= 8; i++) if (input.hit(`Digit${i}`) || input.hit(`Numpad${i}`)) setTool(i);
   if (Math.abs(input.wheel) > 60) { const i = own.indexOf(tool), d = Math.sign(input.wheel); input.wheel = 0; tool = own[(i + d + own.length) % own.length]; audio.ui('tap'); }
-  if (input.hit('KeyQ')) { const i = own.indexOf(tool); tool = own[(i + own.length - 1) % own.length]; audio.ui('tap'); }
+  const look = input.pitch < -0.12 ? (view.eyeH ?? 1.62) / Math.tan(-input.pitch) : 2; if ((rightIn -= dt) < 0) { rightIn = 0.15; right = p.cart > 0.5 || game.room() ? 0 : pickTool(game, look); }
+  // Q takes the tool for what is in front of you, or failing that the one you had before.
+  if (input.hit('KeyQ')) { const to = right && right !== tool ? right : own.includes(wasTool) && wasTool !== tool ? wasTool : own[(own.indexOf(tool) + 1) % own.length]; if (right) game.seen.pick = 1; setTool(to); }
+  if (settings.swap && using0() && right && right !== tool && tool !== 8) { if ((idleFor += dt) > 0.35) { idleFor = 0; const to = pickTool(game, look, tool); if (to && to !== tool) setTool(to); } } else idleFor = 0; if (tool !== nowTool) { wasTool = nowTool; nowTool = tool; }
   if (input.hit('KeyF') || input.hit('Right')) { input.auto = !input.auto; audio.ui('tap'); }
   const using = input.using || (input.auto && tool !== 8), eye = view.eyeH ?? 1.62, aim = input.pitch < -0.12 ? eye / Math.tan(-input.pitch) : 12;
   const before = [p.x, p.z]; game.step(dt, { x: input.x, z: input.z, yaw: input.yaw, using, tool, sprint: input.down('ShiftLeft') || input.down('ShiftRight'), interact: input.hit('KeyE'), holding: input.down('KeyE'), whistle: input.hit('KeyT'), aim });
@@ -277,7 +282,7 @@ function play(dt) {
   if ((bleatIn -= dt) < 0) { bleatIn = 25 + Math.random() * 45; const T = game.trailer; if (Math.hypot(T.x - p.x, T.z - p.z) < 14 || game.helpers.goats.length) audio.event({ type: 'goat' }, 0); }
   drain(); if ((saveIn -= dt) < 0) save(); if (mode !== 'play') return;
   if (game.ready() && !game.ended && Math.hypot(p.x - 1.5, p.z + 14) < 16) { openingDay(); return; }
-  offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = readyN = counter.affordable(); hints(dt, shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { affordable: ready, auto: input.auto, shop, tip });
+  offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = readyN = counter.affordable(); hints(dt, shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { right, affordable: ready, auto: input.auto, shop, tip });
 }
 function idle() { // Title: a slow turn above the lawn, with the clubhouse in it
   const a = -0.5 + Math.sin(t * 0.05) * 0.5, y = game.world.y; cam.free = true; cam.noHands = true; cam.pos.set(6 + Math.sin(a) * 19, y(6, 14) + 4.4 + Math.sin(t * 0.07) * 0.7, Math.cos(a) * 22); cam.look.set(-6, 3.4, -13);

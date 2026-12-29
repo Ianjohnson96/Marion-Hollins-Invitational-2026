@@ -209,7 +209,9 @@ const leafTexture = () => canvasTexture(256, 256, (c) => {
   const r = makeRng(8);
   for (let i = 0; i < 170; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * 100, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, s = 9 + r() * 11; c.save(); c.translate(x, y); c.rotate(r() * 6.3);
-    const v = Math.floor(168 + r() * 87); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.quadraticCurveTo(-s * 0.75, 0, 0, -s); c.fill(); c.restore();
+    const v = Math.floor(168 + r() * 87); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.quadraticCurveTo(-s * 0.75, 0, 0, -s); c.fill();
+    // One half catches the light, with a vein down the middle.
+    c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.fill(); c.strokeStyle = 'rgba(60,70,40,.4)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, -s); c.lineTo(0, s); c.stroke(); c.restore();
   }
 });
 function foliage(blobs, cards, size, seed) {

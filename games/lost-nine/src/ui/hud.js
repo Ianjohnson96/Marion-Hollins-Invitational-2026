@@ -26,7 +26,7 @@ export function createHud(root) {
   /** Where the two corner cards are. Measured twice a second: they only change when a job does. */
   let boxes = /** @type {DOMRect[]} */ ([]), boxed = -1e9; const cards = () => { const now = performance.now(); if (now - boxed > 500) { boxed = now; boxes = [el.querySelector('.card').getBoundingClientRect(), el.querySelector('.money').getBoundingClientRect()]; } return boxes; };
   const $ = (s) => el.querySelector(s), jobs = $('.card ul'), belt = $('.belt'), floats = $('.floats'), prompt = $('.prompt'), letters = $('.letters'), compass = $('.compass'), act = $('.act'), says = $('.says'), banner = $('.banner');
-  let takeT = 0, takeKey = '', bagWas = 0, bagHop = 0, jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
+  let takeT = 0, takeKey = '', bagWas = 0, bagHop = 0, jobKey = '', rightKey = 0, tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
 
   return {
     el, onShop(f) { $('.shopbtn').addEventListener('click', f); },
@@ -34,7 +34,7 @@ export function createHud(root) {
       key = ''; beltKey = ''; bagKey = -1; pours = null; $('.pour').classList.remove('on'); shownCash = game.cash; queue.length = 0; letters.replaceChildren(); for (const q of points) q.m.remove(); points.length = 0;
       const add = (text, x, z, n) => { const m = document.createElement('b'); m.innerHTML = `<s></s><span>${text}</span>`; compass.append(m); points.push({ m, x, z, n }); }; for (const d of game.course.holes) add(d.id, d.tee[0], d.tee[1], d.id); add('Yard', game.course.yard.x, game.course.yard.z, 0);
     },
-    update(dt, game, { affordable, auto, shop, tip }) {
+    update(dt, game, { right = 0, affordable, auto, shop, tip }) {
       el.classList.toggle('inside', !!game.room()); const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = [...toolsOwned(game), 'E'], k = game.at + ids.join() + game.rec.finished + own.length;
       if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds || h.def.path ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
       for (const li of jobs.children) { const b = li.querySelector('b'); if (!b) continue; const id = li.dataset.id, q = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); b.style.width = `${q * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(q * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
@@ -53,6 +53,7 @@ export function createHud(root) {
       const f = s.pipe ? 0 : Math.min(1, game.bag.units / s.bag), B = BAGS[bagKey]; $('.bag .fill').style.transform = `translateY(${B.foot + 3 - f * (B.foot - B.top + 3)}px)`; $('.bag').classList.toggle('full', f >= 1); $('.bag p').textContent = s.pipe ? 'Sold as you go' : `${f >= 1 ? 'Full' : `${Math.floor(game.bag.units * 10)} / ${Math.round(s.bag * 10)}`}${game.bag.value >= 0.1 ? `, ${money(game.bag.value)}` : ''}`;
       const held = own.filter((n) => n !== 'E').map((n) => ({ n, ...look(game, n) })), bk = held.map((q) => q.name).join() + p.tool + auto;
       if (bk !== beltKey) { beltKey = bk; belt.innerHTML = held.map(({ n, name, icon }) => `<li class="${n === p.tool ? 'on' : ''}"><kbd>${n}</kbd>${svg(icon, 26)}<span>${n === p.tool && auto ? `${name}, kept on` : name}</span></li>`).join(''); }
+      if (right !== rightKey || !belt.querySelector('.right') !== !(right && right !== p.tool)) { rightKey = right; held.forEach(({ n }, i) => belt.children[i]?.classList.toggle('right', n === right && n !== p.tool)); }
       if (own.includes(8)) belt.lastElementChild?.style.setProperty('--wait', String(Math.max(0, game.cool) / s.fuse));
       // The compass: where each tee is, and the yard
       // The nearest come first, and the ones behind them keep out of the way.

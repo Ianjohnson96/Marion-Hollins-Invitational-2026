@@ -117,3 +117,6 @@ button { font: 700 17px/1.2 var(--body); color: inherit; cursor: pointer; } butt
 
 /* Indoors there is nothing to cut, so the scorecard and the tools step back */
 .hud .card, .hud .belt, .hud .bag, .hud .compass { transition: opacity .35s; } .hud.inside .card, .hud.inside .belt, .hud.inside .bag, .hud.inside .compass { opacity: 0; }
+/* The tool for what is in front of you, and the key that takes it */
+.belt li { transition: box-shadow .2s, translate .2s; } .belt .right { box-shadow: inset 0 0 0 2px var(--coin); translate: 0 -4px; } .belt .right::before { content: "Q"; position: absolute; right: 3px; top: 3px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 16px; color: #17321f; background: var(--coin); border-radius: 3px; text-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .belt li { transition: none; } }

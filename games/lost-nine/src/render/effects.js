@@ -48,7 +48,7 @@ export function createEffects(view) {
     patch(e) { if (Math.random() < 0.6) for (let i = 0; i < 3; i++) P.add(e.x + rand(0.8), y(e.x, e.z) + 0.15, e.z + rand(0.8), 0, 0.7 + Math.random() * 0.5, 0, { color: '#fff6c8', size: 0.13, kind: 2, life: 0.7, gravity: 0 }); },
     rake() { view.swing = 1; },
     grab(e) { view.swing = 1; if (e.n) toYou(e.x, y(e.x, e.z) + 0.1, e.z, Math.min(9, 2 + e.n), ['#d8571f', '#e8952a', '#b83a22', '#c9862f'], 0.1); },
-    snip(e) { view.swing = 1; if (e.clean) sweet(e.x, y(e.x, e.z) + 0.55, e.z); if (e.hit) fx.burst(e.x, y(e.x, e.z) + 0.6, e.z, 5, ['#6b4d36', '#d9b482'], 2.2); },
+    snip(e) { view.swing = 1; if (e.hit) { view.kick = Math.max(view.kick, 0.55); view.shake = Math.max(view.shake, 0.1); } if (e.clean) sweet(e.x, y(e.x, e.z) + 0.55, e.z); if (e.hit) fx.burst(e.x, y(e.x, e.z) + 0.6, e.z, 5, ['#6b4d36', '#d9b482'], 2.2); },
     chop(e) { const g = y(e.x, e.z), bush = e.what === 'bush'; fx.burst(e.x, g + (bush ? 0.55 : 0.4), e.z, bush ? 9 : 7, bush ? LEAFY : CHIPS, 2.8, 0.07); },
     scrub(e, game) { if (Math.random() < (e.n ? 0.4 : 0.12)) P.add(e.x + rand(game.stats.washWidth * 0.5), y(e.x, e.z) + 0.06, e.z + rand(0.2), rand(0.35), 0.35 + Math.random() * 0.5, rand(0.35), { color: any(['#dff1ff', '#ffe6f4', '#ecffe2']), size: 0.05 + Math.random() * 0.09, kind: 3, life: 1 + Math.random(), gravity: -0.1, drag: 1.2, alpha: 0.9 }); if (Math.random() < 0.75) P.add(e.x + rand(game.stats.washWidth * 0.5), y(e.x, e.z) + 0.05, e.z + rand(0.15), rand(0.4), 0.4 + Math.random() * 0.6, rand(0.4), { color: e.n && Math.random() < 0.5 ? '#8a7a52' : '#f4fbff', size: 0.035 + Math.random() * 0.05, kind: 1, life: 0.6, gravity: 1.2, alpha: 0.85 }); },
     combo(e, game) { fx.confetti(game.player.x, game.player.z, 50); },

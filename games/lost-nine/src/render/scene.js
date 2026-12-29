@@ -103,7 +103,7 @@ export class View {
     // One beech big enough to live in
     const giant = (list, geo, col) => { const m = new THREE.InstancedMesh(geo, this.trees.foliage, list.length), O = new THREE.Object3D(); list.forEach(([x, z, s], i) => { O.position.set(x, y(x, z) - 0.1, z); O.scale.setScalar(s); O.rotation.y = i * 2.1; O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, new THREE.Color(col)); }); m.castShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
     { const d = world.course.holes.find((q) => q.landmark === 'treehouse'); if (d) giant([[...d.mark, 1]], beechCrown(), '#dd8a30'); }
-    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.bushes = createBushes(scene, world); this.luxuries = createLuxuries(this, scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
+    this.buildings = {}; this.yard = createYard(this, scene, world); this.cast = createCast(this, scene, world); this.mends = createMends(this, scene, world); this.bushes = createBushes(scene, world, this.trees.foliage); this.luxuries = createLuxuries(this, scene, world); this.gags = createGagView(this, scene); this.fx = createEffects(this); this.bombs = [];
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })); this.ball.castShadow = true; this.ball.visible = false; scene.add(this.ball);
     this.aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false })); this.aimLine.visible = false; scene.add(this.aimLine);
     this.cart = cartView(); this.cart.visible = false; scene.add(this.cart);
@@ -136,13 +136,13 @@ export class View {
     if (show !== this.toolKey) { for (const k in this.held) this.held[k].visible = false; if (show) { if (!this.held[show]) this.rig.add(this.held[show] = this.madeHeld(show)); this.held[show].visible = true; } this.toolKey = show; this.draw = 0; }
   }
 
-  animateHeld(game, dt, using) {
+  animateHeld(game, dt, using, cam) {
     if (game.arms && !this.planks) { this.planks = shoulderPlanks(); this.planks.traverse((o) => { o.castShadow = o.receiveShadow = false; }); this.rig.add(this.planks); this.plankIn = 0; }
     if (this.planks) { this.planks.visible = !!game.arms && !game.mending; if (!game.arms) this.plankIn = 0; else { this.plankIn = Math.min(1, this.plankIn + dt * 4); const b = Math.sin(this.bob * 0.5) * 0.012 * Math.min(1, game.player.speed / 3); this.planks.position.set(-0.36 + this.swayX * 2, -0.3 - (1 - this.plankIn) * 0.5 + b, -0.75); this.planks.rotation.set(0.06 + b, 0.05 + this.swayX * 3, 0.1); } }
     const id = this.toolKey, p = game.player; this.draw = Math.min(1, (this.draw ?? 0) + dt * 5); this.swing = Math.max(0, this.swing - dt * (id === 'hammer' ? 2.7 * game.stats.rate : (SWING[id] ?? 3.2) * Math.max(1, game.stats.rate * (id === 'scythe' || id === 'shears' || id === 'scissors' ? game.stats.handRate : 1)))); this.kick *= Math.exp(-9 * dt);
     if (!id || !this.held[id]) return; const h = this.held[id], sw = this.swing, e = 1 - this.draw, bob = Math.sin(this.bob) * 0.012 * Math.min(1, p.speed / 3), bob2 = Math.abs(Math.cos(this.bob)) * 0.014 * Math.min(1, p.speed / 3);
     const jig = using ? rand(0.0035) : 0;
-    const pose = (x, y, z, rx, ry = 0, rz = 0) => { h.position.set(x + bob + this.swayX, y - bob2 - e * 0.5 + this.swayY + jig, z); h.rotation.set(rx, ry, rz); };
+    const pose = (x, y, z, rx, ry = 0, rz = 0) => { const hit = this.kick * 0.5, roll = cam.calm ? 0 : cam.lean * 0.05; h.position.set(x + bob + this.swayX - roll * 0.25, y - bob2 - e * 0.5 + this.swayY + jig - hit * 0.02, z + hit * 0.06); h.rotation.set(rx + this.swayY * 1.6 + hit * 0.1 + e * 0.5, ry + this.swayX * 1.8, rz - roll - bob * 1.5); };
     if (poseHand(id, h, { sw, using, t: this.t, pose, jig })) return;
     if (id === 'rake' || id === 'sandrake') { const k = id === 'rake' ? Math.sin(sw * Math.PI) : using ? 0.5 + Math.sin(this.t * 9) * 0.06 : 0; pose(0.3, -0.3 - k * 0.03, -0.92 + (id === 'rake' ? k * 0.36 : 0) - (using ? 0.1 : 0), -0.12 - k * 0.06, 0.34, 0); }
     else if (id === 'blower' || id === 'vac') pose(0.3, -0.36, -0.72 + this.kick * 0.06, using ? -0.12 : -0.22, 0.09);
@@ -231,7 +231,7 @@ export class View {
 
     for (const l of this.leaves) { const h = l.h, far = Math.hypot(Math.max(0, h.x0 - C.x, C.x - h.x0 - h.W / 4), Math.max(0, h.z0 - C.z, C.z - h.z0 - h.H / 4)); l.mesh.visible = far < 45; if (l.mesh.visible) l.sync(); }
     particles.step(dt, 0.75 + this.look.sunPower * 0.09); const high = clamp((C.y - g0 - 3) / 12, 0, 1), far = cam.free ? 1 + high * 0.6 : 1; this.meadow.lod(C, q.reach * far * this.step.reach, dt, (this.quality === 'low' ? 0.8 : 1) * this.step.thin); this.trees.lod(C, q.woods * far * (0.5 + 0.5 * this.step.reach)); this.terrain.lod(C);
-    this.animateHeld(game, dt, using);
+    this.animateHeld(game, dt, using, cam);
     const r = this.renderer; LOOK.setFromMatrix4(camera.matrixWorld); r.info.reset(); r.shadowMap.autoUpdate = false;
     for (const w of this.ponds) { w.step(dt, r, scene, C); }
     this.finish.begin(r, q.samples, q.glow && this.step.glow); r.clear();

@@ -27,6 +27,7 @@ export function suggest(game, { ready, shop }) {
   if (T > 60 && !s.chop && h.objects.some((o) => o.hp > 0 && o.type === 'bush')) return q('chop', 'Press <kbd>3</kbd> and have a go at a bush');
   if (T > 60 && !s.auto) return q('auto', 'Tired finger? <kbd>F</kbd> keeps the tool going.');
   if (T > 150 && !s.board) return q('board', 'Grubb has <b>odd jobs</b> pinned up by the yard gate');
+  if (T > 200 && !s.pick && game.stats.sander + game.stats.net + game.stats.washer + game.stats.smasher > 0) return q('pick', '<kbd>Q</kbd> picks the right tool for what is in front of you');
   if (T > 260 && !s.map) return q('map', 'Eighteen holes lie round this lawn. <kbd>M</kbd> for the map.');
   const more = golfOffers(game).filter((o) => o.price <= game.cash).sort((a, b) => b.gain - a.gain)[0]; if (more) return q('golfmore', `<b>${more.name}</b>, ${money(more.price)}: golfers pay ${money(more.gain)} a minute more`);
   let fix = null; for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && j.needs <= game.done && game.cash >= j.cost && (!fix || j.cost > fix.j.cost)) fix = { j, id }; }
