@@ -1,4 +1,4 @@
-import { NODES, BASE, LIMBS } from '../data/upgrades.js';
+import { NODES, BASE } from '../data/upgrades.js';
 import { ALL_REPAIRS } from '../data/club.js';
 import { SPECIALS, SPECIAL_AT } from '../data/specials.js';
 import { COMBOS } from '../data/combos.js';
@@ -28,6 +28,7 @@ export function deriveStats(owned, built = {}, courses = 0, specials = {}, legac
 
 /**
  * full   every rank owned
+ * past   something better has made it pointless
  * ready  can be bought now
  * poor   could be bought with more cash
  * gated  needs more finished holes, or a building job
@@ -36,6 +37,7 @@ export function deriveStats(owned, built = {}, courses = 0, specials = {}, legac
 export function nodeState(game, node, cash = game.cash) {
   const r = game.owned[node.id] ?? 0;
   if (r >= node.ranks) return 'full';
+  if (node.past && game.stats && node.past(game.stats)) return 'past';
   if (node.req && !game.owned[node.req]) return 'bud';
   if ((node.needs ?? 0) > game.done || (node.repair && !game.built[node.repair])) return 'gated';
   return cash >= cost(node, r) ? 'ready' : 'poor';
@@ -61,9 +63,9 @@ export function buy(game, id) {
 
 /** Levels bought at a station, and how many there are. */
 export const levels = (game, limb) => NODES.reduce((a, n) => a + (n.limb === limb ? game.owned[n.id] ?? 0 : 0), 0);
-export const LEVELS = Object.fromEntries(Object.keys(LIMBS).map((l) => [l, NODES.reduce((a, n) => a + (n.limb === l ? n.ranks : 0), 0)]));
+export const total = (game, limb) => NODES.reduce((a, n) => a + (n.limb !== limb ? 0 : nodeState(game, n) === 'past' ? game.owned[n.id] ?? 0 : n.ranks), 0);
 /** How done up a station is: 0 a wreck, 1 patched, 2 tidy, 3 the pride of the yard. */
-export function polish(game, limb) { const n = levels(game, limb), k = n / LEVELS[limb]; return !n ? 0 : k < 0.3 ? 1 : k < 0.75 ? 2 : 3; }
+export function polish(game, limb) { const n = levels(game, limb), k = n / total(game, limb); return !n ? 0 : k < 0.3 ? 1 : k < 0.75 ? 2 : 3; }
 export const specialOpen = (game, limb) => !!SPECIALS[limb] && levels(game, limb) >= SPECIAL_AT;
 
 /** Fit one of a station's two specials, in place of the other. @returns {boolean} */

@@ -4,7 +4,7 @@
  */
 const left = (g, f) => g.holes.some((h) => !g.logOf(h.def.id).finished && f(h)), kin = (h) => !h.def.path;
 export const ODD = {
-  clip: { icon: 'scissors', key: 'cells', per: 16, unit: 'square metres', floor: 6, can: (g) => left(g, kin), title: (n) => `Cut ${n} square metres of grass`,
+  clip: { icon: 'scissors', key: 'cells', per: 16, unit: 'square metres', floor: 6, can: (g) => left(g, (h) => kin(h) && ((h.jobs.weeds?.left > 0 && h.def.tough <= g.stats.grade) || h.jobs.growth?.left > 0)), title: (n) => `Cut ${n} square metres of grass`,
     says: ['Any grass. I am not fussy. The grass is not fussy either.', 'It was knee high in 1994. I have lost the knee it was high to.', 'Somebody asked what colour the fairway was. Find out.'] },
   bags: { icon: 'bag', key: 'bags', per: 1, unit: 'loads', floor: 3, cap: 8, can: (g) => left(g, kin) && !g.stats.pipe, title: (n) => `Empty ${n} loads into a compost bin`,
     says: ['The compost is lonely. That is not a joke, it needs the nitrogen.', 'Bring it here, bring it there, I do not mind. Just stop leaving it in your pockets.', 'My compost took second at the county show. There were two.'] },

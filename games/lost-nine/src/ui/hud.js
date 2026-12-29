@@ -22,7 +22,7 @@ export function createHud(root) {
     <div class="mark bin" hidden><span></span></div><div class="mark shop" hidden><span></span></div><div class="mark mess" hidden></div><div class="mark mend" hidden><span></span></div><div class="soak"></div><div class="says"></div><div class="banner"><h2></h2><p></p></div><aside class="letters"></aside><p class="fps" hidden></p>`;
   root.append(el);
   const $ = (s) => el.querySelector(s), jobs = $('.card ul'), belt = $('.belt'), floats = $('.floats'), prompt = $('.prompt'), letters = $('.letters'), compass = $('.compass'), act = $('.act'), says = $('.says'), banner = $('.banner');
-  let jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
+  let bagWas = 0, bagHop = 0, jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
 
   return {
     el, onShop(f) { $('.shopbtn').addEventListener('click', f); },
@@ -44,6 +44,7 @@ export function createHud(root) {
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
       const em = $('.shopbtn em'); em.hidden = !affordable; em.textContent = String(affordable); $('.shopbtn').classList.toggle('on', affordable > 0); $('.shopbtn').classList.toggle('here', shop.d <= 0);
       if (s.carry !== bagKey) { bagKey = s.carry; $('.bag div').innerHTML = bagSvg(bagKey); $('.bag').title = CARRY[bagKey].name; }
+      if (game.bag.units > bagWas + 0.02 && bagHop <= 0) { bagHop = 0.16; const v = $('.bag div'); v.classList.remove('hop'); void v.offsetWidth; v.classList.add('hop'); } bagHop -= dt; bagWas = game.bag.units;
       const f = s.pipe ? 0 : Math.min(1, game.bag.units / s.bag), B = BAGS[bagKey]; $('.bag .fill').style.transform = `translateY(${B.foot + 3 - f * (B.foot - B.top + 3)}px)`; $('.bag').classList.toggle('full', f >= 1); $('.bag p').textContent = s.pipe ? 'Sold as you go' : `${f >= 1 ? 'Full' : `${Math.floor(game.bag.units * 10)} / ${Math.round(s.bag * 10)}`}${game.bag.value >= 0.1 ? `, ${money(game.bag.value)}` : ''}`;
       const held = own.filter((n) => n !== 'E').map((n) => ({ n, ...look(game, n) })), bk = held.map((q) => q.name).join() + p.tool + auto;
       if (bk !== beltKey) { beltKey = bk; belt.innerHTML = held.map(({ n, name, icon }) => `<li class="${n === p.tool ? 'on' : ''}"><kbd>${n}</kbd>${svg(icon, 26)}<span>${n === p.tool && auto ? `${name}, kept on` : name}</span></li>`).join(''); }

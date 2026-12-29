@@ -57,7 +57,7 @@ hud.onShop(() => openShop());
 function save() { saveIn = 15; const ok = saveTo(store, game); saved = saved || ok; if (!ok && !saveWarned) { saveWarned = true; hud.post('<b>Not saved</b>This browser is not letting the game save. You can play on, but progress will be lost when you close the page.', 'news', 9); } }
 const later = (ms) => new Promise((r) => setTimeout(r, ms));
 async function curtain(f) { fade.classList.add('on'); await later(320); f(); view.frame(0.016, game, cam); await later(60); fade.classList.remove('on'); }
-function fresh(data) { game = createGame(data); tool = 1; hud.reset(game); view.load(game); input.yaw = game.player.yaw; input.pitch = -0.2; api.play(); save(); }
+function fresh(data) { game = createGame(data); tool = 1; hud.reset(game); view.load(game); input.yaw = game.player.yaw; input.pitch = -0.2; api.play(); save(); cleanAt = null; }
 
 const api = {
   game: () => game, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
@@ -71,7 +71,7 @@ const api = {
   /** Do it all again, a little quicker, keeping the running jokes. */
   nextCourse() { const { courses, seen } = game, legacy = game.legacy + (game.owned.tin ?? 0); screens.close(); curtain(() => { fresh({ courses: courses + 1, legacy, seen: { ...seen, boss: false, enter: null } }); hud.banner('Fernhollow Lower', 'Closed for a fortnight. You know how this goes.', 6); }); },
   /** A lift to a tee, once there is a cart. */
-  travel(n) { screens.close(); input.live = false; curtain(() => { const d = game.holes[n - 1].def, p = game.player, [x, z] = d.grounds ? game.course.start : d.tee; p.x = x; p.z = z; p.vx = p.vz = 0; game.at = n; input.yaw = d.grounds ? 0 : d.turn; if (game.stats.gerald) { game.trailer.x = x + 3; game.trailer.z = z + 3; game.trailer.path = []; } api.play(); save(); }); },
+  travel(n) { screens.close(); input.live = false; curtain(() => { const d = game.holes[n - 1].def, p = game.player, [x, z] = d.grounds ? game.course.start : d.tee; p.x = x; p.z = z; p.vx = p.vz = 0; game.at = n; input.yaw = d.grounds ? 0 : d.turn; if (game.stats.gerald) { game.trailer.x = x + 3; game.trailer.z = z + 3; game.trailer.path = []; } api.play(); arrive(n); save(); }); },
 };
 const screens = createScreens(ui, api);
 function redraw() { if (mode !== 'pause') return; if (!cam.free) view.camera.fov = settings.fov; view.camera.updateProjectionMatrix(); view.frame(0.0001, game, cam); }
@@ -105,7 +105,8 @@ addEventListener('visibilitychange', () => { if (document.hidden) { save(); paus
 addEventListener('pagehide', () => save()); addEventListener('resize', () => { view.resize(); redraw(); });
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => view.load(game));
 
-const LOUD = new Set(['letter', 'job', 'hole', 'find', 'staff', 'skill', 'pipe', 'oddjob']);
+let cleanAt = /** @type {any} */ (null); const CLEAN = ['Clean cut', 'Lovely', 'Like butter', 'Textbook', 'Oh, nice'], TIMBER = ['Timber!', 'Timber! Sort of.', 'Mind your toes', 'It went that way'];
+const LOUD = new Set(['pile', 'letter', 'job', 'hole', 'find', 'staff', 'skill', 'pipe', 'oddjob']);
 /** Pass on what happened in the rules to eyes and ears. */
 function drain() {
   const p = game.player;
@@ -114,10 +115,13 @@ function drain() {
     const far = e.x === undefined ? 0 : Math.hypot(e.x - p.x, e.z - p.z);
     try { audio.event(e, far); } catch (err) { console.error(err); } // A bad sound must not stop the mowing.
     view.react(e, game);
+    if (e.clean && game.time - (cleanAt ?? -9) > 0.7) { cleanAt = game.time; hud.float(pick(CLEAN), 'clean'); }
     switch (e.type) {
+      case 'pile': hud.float(`${e.n > 60 ? 'Mountain' : e.n > 30 ? 'Big heap' : 'Heap'} of ${e.n}, +${money(e.v)}`, 'heap'); break;
+      case 'broke': if (e.what === 'sapling' && far < 6) hud.float(pick(TIMBER), 'neat'); break;
       case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
       case 'cash': if (e.why === 'bag') break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
-      case 'empty': hud.pour(e.v, e.lucky); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
+      case 'empty': hud.pour(e.v, e.lucky, e.full ? 'Full load, 10% extra' : ''); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
       case 'tough': hud.say(`${byHand(game) && game.stats.cutter < 4 ? 'Not with those.' : 'This grass is winning.'} It wants a ${MOWERS[e.need - 1].toLowerCase()} or better. Holes 1 and 2 are kinder.`, 3.4, 'tough'); break;
@@ -133,6 +137,7 @@ function drain() {
       case 'built': hud.banner(e.job.did, e.job.gives, 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'openshop': openShop(e.limb); break;
       case 'openboard': openBoard(); break;
+      case 'oddgone': hud.post(`<b>Grubb</b>Never mind "${e.text.toLowerCase()}". Somebody got there first.`, 'news', 5); break;
       case 'oddjob': hud.banner('Odd job done', e.text, 3.2, 'won'); hud.pour(e.v, false, 'From Grubb, in a biscuit tin'); hud.post(`<b>Grubb</b>${pick(ODD_DONE)}`, 'news', 5); view.fx.confetti(p.x, p.z, 24); save(); break;
       case 'putt': startPutt(); break;
       case 'burst': if (e.you) { if (!settings.calm) hud.soak(); hud.say(pick(SOAKED), 2.6, 'soaked'); } break;

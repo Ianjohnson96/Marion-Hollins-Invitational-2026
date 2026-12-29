@@ -103,3 +103,6 @@ button { font: 700 17px/1.2 var(--body); color: inherit; cursor: pointer; } butt
 .sheet2 .odd { padding: 10px 14px; background: none; color: var(--card); border: 2px solid rgba(255, 255, 255, .4); border-radius: 5px; font-size: 16px; } .sheet2 footer { grid-template-columns: 1fr auto auto; } .sheet2 footer q { grid-column: 1 / 4; }
 @media (max-width: 900px) { .tip { font-size: 13.5px; max-width: 46vw; } .odd ul { gap: 10px; padding: 14px 10px; } }
 @media (prefers-reduced-motion: reduce) { .tip.new p { animation: none; } }
+.bag .hop { animation: hop .22s ease-out; transform-origin: 50% 100%; } @keyframes hop { 35% { transform: scale(1.09, .9); } 70% { transform: scale(.97, 1.05); } } .floats .clean { color: #fff2b0; font-size: 26px; } .floats .heap { color: #ffb765; font-size: 30px; }
+@media (prefers-reduced-motion: reduce) { .bag .hop { animation: none; } }
+.fitted.past span { opacity: .62; text-decoration: line-through; }

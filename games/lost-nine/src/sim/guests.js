@@ -2,7 +2,7 @@ import { GOLFER_SAYS } from '../data/letters.js';
 import { greenOf } from './hole.js';
 import { turn } from './rng.js';
 
-const MOST = 30, FEE = 13, BALL = 1.6, R = Math.random;
+const MOST = 30, FEE = 12, BALL = 1.6, R = Math.random;
 
 /** Golfers on finished holes. They pay to start, play badly, and lose balls worth picking up. They never undo your work. */
 export function createGuests(game) {
@@ -19,6 +19,8 @@ export function createGuests(game) {
   };
   /** With the course full, a group is one golfer paying for all of them. */
   const fee = (def) => FEE * def.pay * game.stats.fees * game.stats.income * game.stats.party / share();
+  /** Whoever was out when the game was saved has paid. */
+  let back = game.totals.time > 0;
   return {
     list, lost, fee,
     step(dt) {
@@ -26,8 +28,8 @@ export function createGuests(game) {
       const most = share(); for (const def of game.course.holes) {
         if (!game.logOf(def.id).finished) continue;
         const here = list.filter((g) => g.hole === def).length;
-        if (here < most && list.length < MOST) list.push(start(def, here));
-      }
+        if (here < most && list.length < MOST) list.push(Object.assign(start(def, here), back ? { paid: true } : {}));
+      } if (list.length) back = false;
       for (let k = list.length - 1; k >= 0; k--) {
         const g = list[k], b = g.ball; g.t -= dt; g.sayFor -= dt; g.swing = Math.max(0, g.swing - dt * 1.6); g.pace = 0; g.flop = Math.max(0, (g.flop ?? 0) - dt);
         if (!b.rest) {

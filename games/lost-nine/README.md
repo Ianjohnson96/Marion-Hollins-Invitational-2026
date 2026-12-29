@@ -28,6 +28,12 @@ Each hole also has repairs: sprinklers, bare ground to turf, bridges and fences 
 every minute or so; it never costs the player anything. `src/sim/day.js` works out the time of day and showers from time played, for looks only.
 
 **How it is drawn:** `src/render/finish.js` is the last pass (glow, sunbeams, colour). `QUALITY` in `src/render/scene.js`
-holds the three picture settings; on Automatic the game steps down by itself if it runs slowly.
+holds the three picture settings. On Automatic, `src/pace.js` picks a start from the screen and graphics chip, then gives up
+sharpness, distance and glow a little at a time to hold 60 frames a second.
+
+**How it grows:** every chore starts tiny (scissors, handfuls, nail clippers, a toothbrush) and climbs a ladder in `src/data/ladders.js`.
+`tests/balance.test.js` plays the whole game and fails if it stops taking 4 to 5 hours at a person's pace, or if there is ever a long wait to buy something.
+Grubb's odd jobs are in `src/data/oddjobs.js` and `src/sim/board.js`; the one suggestion under the compass is `src/ui/hints.js`.
+Clean cuts, leaf heaps and full loads pay a little extra: the numbers are at the top of `src/sim/tools.js`.
 
 Add `?debug` to the address for `window.lost`, used by browser checks. F3 shows the frame rate.

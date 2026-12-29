@@ -27,7 +27,7 @@ export function createShows(game) {
         kind: 'gopher', boss, look: n % GOPHER_SAYS.length, hole: h, x: at[0], z: at[1], up: 0, t: boss ? 5 : 4.5, hits: 0, goal: boss ? 8 : 3, left: boss ? 12 : 9, shake: 0,
         step(dt) {
           this.t -= dt; this.shake = Math.max(0, this.shake - dt * 3); const want = this.t > 0.35 ? 1 : 0; this.up += (want - this.up) * (1 - Math.exp(-12 * dt));
-          if (boss && away(this) > 70) { this.t = 3; this.x = h.def.spine[2][0]; this.z = h.def.spine[2][1]; }
+          if (boss && away(this) > 70) return false; // He waits. Come back and he starts again.
           if (!game.stats.smasher && this.up > 0.6 && away(this) < 1.7 && game.player.speed > 0.5) this.bonk(1);
           if (this.t > 0) return true;
           if (--this.left <= 0) { if (boss) { this.win(); return false; } news('He has gone. He took the moral high ground, and a teaspoon.'); return false; }

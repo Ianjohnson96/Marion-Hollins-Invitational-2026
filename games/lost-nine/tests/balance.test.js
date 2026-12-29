@@ -13,5 +13,7 @@ it('the whole course takes four to five hours, with something to buy all the way
   for (const [gap, t] of gaps) expect(gap, `longest wait for an upgrade, ${Math.round(t / 60)} minutes in`).toBeLessThan(t < 3600 ? 200 : 330);
   // The ladder is climbed in order, and help turns up about an hour in
   const climb = ['shears', 'scythe', 'trimmer', 'mower', 'engine', 'kevin', 'ride'].map(at); expect(climb).toEqual([...climb].sort((a, b) => a - b)); expect(at('mower')).toBeGreaterThan(10); expect(at('kevin')).toBeGreaterThan(45); expect(at('kevin')).toBeLessThan(80);
+  // The best toy in the yard has to arrive while there is still something to play with
+  expect(at('colossus'), 'the Colossus').toBeLessThan(minutes - 6);
   expect(share('staff'), 'plays itself').toBeLessThan(0.45); expect(share('fare'), 'hire carts are worth having').toBeGreaterThan(0.03); expect(share('fare'), 'and are not the whole game').toBeLessThan(0.45); expect(game.paths).toBeGreaterThan(9);
 }, 280000);

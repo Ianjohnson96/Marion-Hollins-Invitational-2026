@@ -12,7 +12,7 @@ import { createGuests } from './guests.js';
 import { createHire } from './carts.js';
 import { createMechanic } from './mechanic.js';
 import { createBoard } from './board.js';
-import { blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
+import { FULL, blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
 import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
@@ -65,7 +65,7 @@ export function createGame(data = null) {
     worked() { this.combo.idle = 0; this.player.working = true; },
     bagFull() { return !this.stats.pipe && this.bag.units >= this.stats.bag; },
     toBag(units, value) {
-      if (this.stats.pipe) { this.earnCash(value, 'pipe', this.player.x, this.player.z); return; }
+      if (this.stats.pipe) { this.earnCash(value * (this.stats.secret > 0 && Math.random() < this.stats.secret ? 2 : 1), 'pipe', this.player.x, this.player.z); return; }
       const was = this.bagFull(); this.bag.units = Math.min(this.stats.bag, this.bag.units + units); this.bag.value += value;
       if (this.bagFull() && !was) this.events.push({ type: 'full' });
     },
@@ -80,8 +80,8 @@ export function createGame(data = null) {
     },
     emptyBag(how = 'hand', bin = this.bin) {
       if (this.bag.units <= 0) return false;
-      const lucky = this.stats.secret > 0 && Math.random() < this.stats.secret, v = this.bag.value * (lucky ? 2 : 1);
-      this.events.push({ type: 'empty', v, lucky, how, units: this.bag.units, x: bin.x, z: bin.z });
+      const lucky = this.stats.secret > 0 && Math.random() < this.stats.secret, full = !this.stats.pipe && this.bag.units >= this.stats.bag * 0.985, v = this.bag.value * (lucky ? 2 : 1) * (full ? FULL : 1);
+      this.events.push({ type: 'empty', v, lucky, full, how, units: this.bag.units, x: bin.x, z: bin.z });
       this.bag.units = 0; this.bag.value = 0; this.totals.bags++;
       this.earnCash(v, 'bag', bin.x, bin.z); this.combo.idle = Math.min(this.combo.idle, 0.5);
       return true;
@@ -275,7 +275,8 @@ export function createGame(data = null) {
       }
       if (this.bag.units > 0) {
         if (s.pipe || (s.cannon && this.bagFull())) this.emptyBag('cannon');
-        else if (this.bag.units > s.bag * 0.3 && this.bin.d < s.throwRange * 0.85) this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand');
+        // A full bag goes at once. A part load waits until you stop working, so a long throw never costs you the full-load bonus.
+        else if ((this.bagFull() || (this.bag.units > s.bag * 0.3 && this.combo.idle > 1)) && this.bin.d < s.throwRange * 0.85) this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand');
       }
     },
 

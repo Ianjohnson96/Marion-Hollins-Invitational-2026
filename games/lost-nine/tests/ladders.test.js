@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, toolsOwned } from '../src/sim/game.js';
 import { CARRY, CHOPPERS, CUTTERS, LEAFERS, look } from '../src/data/ladders.js';
 import { byId } from '../src/sim/upgrades.js';
 import { K, OBJECTS } from '../src/sim/hole.js';
+import { makeRng } from '../src/sim/rng.js';
 import { KEY, OLD_KEY, loadFrom, saveTo } from '../src/sim/save.js';
+
+/** The same dice every time, and never low enough for a lucky clean cut, which would make one tool look better than the next. */
+beforeEach(() => { const r = makeRng(7); vi.spyOn(Math, 'random').mockImplementation(() => 0.1 + r() * 0.9); }); afterEach(() => vi.restoreAllMocks());
 
 const own = (...ids) => { const g = createGame(); for (const id of ids) g.owned[id] = 1; g.refresh(); return g; };
 const go = (g, secs, i) => { for (let t = 0; t < secs; t += 0.05) g.step(0.05, { x: 0, z: 0, yaw: g.player.yaw, using: false, ...i }); };

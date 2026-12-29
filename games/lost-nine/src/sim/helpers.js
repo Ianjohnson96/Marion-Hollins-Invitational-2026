@@ -39,6 +39,7 @@ export function stepHelpers(game, dt) {
   const jobsFor = (a, has) => {
     const all = game.holes.filter((h) => !game.logOf(h.def.id).finished && has(h)), here = all.includes(game.hole);
     if (s.roam && a.i % 2) { const away = all.filter((h) => h !== game.hole); if (away.length) return away[Math.floor(a.i / 2) % away.length]; }
+    if (s.roam && !here && all.length && !game.site) return all[a.i % all.length];
     return here ? game.hole : null;
   };
   const kinds = (h) => LESSONS.slice(0, s.kevinJobs).flat().filter((k) => (k === K.WEED || k === K.TALL ? h.def.tough <= s.grade && !h.def.path : k === K.MOSS ? !!(h.def.path || h.def.grounds) : true));
@@ -57,8 +58,10 @@ export function stepHelpers(game, dt) {
   /** Decide the hole now and then, and go there at a trot, through the trees if need be. */
   const post = (a, has) => {
     a.think = (a.think ?? 0) - dt;
-    if (a.think <= 0) { a.think = 1.5 + (a.i % 7) * 0.1; const h = jobsFor(a, has); if (h && h !== a.hole) { a.hole = h; a.busy = false; a.wait = 0; } a.idle = !h; }
-    if (a.idle || a.hole.inside(a.x, a.z) || a.hole.edge(a.x, a.z) > -1) return !a.idle;
+    if (a.think <= 0) { a.think = 1.5 + (a.i % 7) * 0.1; const h = jobsFor(a, has); if (h && h !== a.hole) { a.hole = h; a.busy = false; a.wait = 0; a.there = false; } a.idle = !h; }
+    if (a.idle) { a.there = false; return false; }
+    // Once there, a corner cut across the rough is not a reason to start again: cart paths are thin and wind about.
+    const out = a.hole.edge(a.x, a.z); if (out > -1 || a.hole.inside(a.x, a.z)) a.there = true; if (a.there && out > -40) return true;
     [a.tx, a.tz] = a.hole.def.trailer; drive(a, 9, dt); a.busy = false; return false;
   };
 
@@ -136,16 +139,17 @@ function lounge(game, a, dt) {
 function stepDrone(game, d, dt, post) {
   const s = game.stats, speed = s.droneSpeed * s.staff; d.wait -= dt;
   const bin = { x: d.hole.def.trailer[0], z: d.hole.def.trailer[1] };
-  if (d.load >= 14 || (d.load > 0 && d.leaf < 0 && !d.pond)) {
+  if (d.load >= 14 || (d.load > 0 && d.home)) {
     d.tx = bin.x; d.tz = bin.z;
-    if (drive(d, speed, dt) < 0.6) { game.earnCash(d.value, 'staff', d.x, d.z); d.load = 0; d.value = 0; d.leaf = -1; }
+    if (drive(d, speed, dt) < 0.6) { game.earnCash(d.value, 'staff', d.x, d.z); d.load = 0; d.value = 0; d.leaf = -1; d.home = false; }
     return;
   }
-  if (!post(d, (h) => h.jobs.leaves?.left > 0 || h.jobs.pond?.left > 0)) { if (d.idle) lounge(game, d, dt); d.leaf = -1; return; }
+  if (!post(d, (h) => h.jobs.leaves?.left > 0 || h.jobs.pond?.left > 0)) { if (d.load > 0) d.home = true; else if (d.idle) lounge(game, d, dt); d.leaf = -1; return; }
   const hole = d.hole, L = hole.leaves;
   if (d.leaf < 0 || L.state[d.leaf] === 2) {
     d.leaf = -1; if (d.wait > 0) return;
     d.leaf = hole.jobs.leaves?.left > 0 ? nearLeaf(L, d.x, d.z, game.helpers.drones.filter((o) => o !== d && o.leaf >= 0 && o.hole === hole)) : -1;
+    if (d.leaf < 0 && d.load > 0) { d.home = true; return; } // Nothing more to pick up: take these in first
     if (d.leaf < 0) {
       const t = hole.jobs.pond?.left > 0 ? hole.nearestWork([K.ALGAE], d.x, d.z) : null; d.pond = !!t; d.wait = t ? 0.35 : 2;
       if (t) {

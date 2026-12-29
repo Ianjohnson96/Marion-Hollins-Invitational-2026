@@ -12,15 +12,15 @@ export function createScreens(root, api) {
   function open(cls, html, wire = {}, onBack = null) {
     close(); el = document.createElement('section'); el.className = `screen ${cls}`; el.setAttribute('role', 'dialog'); el.innerHTML = html; root.append(el); back = onBack;
     for (const k in wire) el.querySelectorAll(`[data-do="${k}"]`).forEach((b) => b.addEventListener('click', () => { api.sound('tap'); wire[k](b); }));
-    el.querySelector('.go, button')?.focus({ preventScroll: true });
+    el.querySelector('.go, button:not([data-quiet])')?.focus({ preventScroll: true });
   }
   function close() { el?.remove(); el = null; back = null; }
   const S = {
     get open() { return !!el; }, close, back() { if (back) { back(); return true; } return false; },
     title({ saved, notice }) {
       const g = api.game();
-      open('title', `<div><h1>The<br>Lost Nine</h1><p>Fernhollow Golf Club closed for a fortnight in 1987. You have a rusty mower, eighteen holes, a clubhouse full of committee and nobody stopping you.</p>
-        <div class="row"><button class="go" data-do="play">${saved ? 'Carry on mowing' : 'Start mowing'}</button>${saved ? '<button class="plain" data-do="fresh">New game</button>' : ''}<button class="plain" data-do="settings">Settings</button></div>
+      open('title', `<div><h1>The<br>Lost Nine</h1><p>Fernhollow Golf Club closed for a fortnight in 1987. You have some kitchen scissors, eighteen holes, a clubhouse full of committee and nobody stopping you.</p>
+        <div class="row"><button class="go" data-do="play">${saved ? 'Carry on mowing' : 'Start snipping'}</button>${saved ? '<button class="plain" data-do="fresh">New game</button>' : ''}<button class="plain" data-do="settings">Settings</button></div>
         <p class="note">${notice ?? (saved ? `${g.done} of ${g.course.holes.length} holes restored, ${g.total()}% of the course. ${money(g.cash)} in the tin.` : 'Best with sound on. Saves by itself.')}</p></div>`,
       { play: () => api.play(), fresh: () => S.confirmNew(() => S.title({ saved, notice })), settings: () => S.settings(() => S.title({ saved, notice })) });
     },
@@ -42,6 +42,7 @@ export function createScreens(root, api) {
         { ok: () => api.play(), take: (b) => { api.takeJob(+b.dataset.n); }, drop: () => { B.drop(); S.board(); } }, () => api.play());
     },
     map() {
+      api.game().seen.map = 1;
       const g = api.game(), ride = !!g.built.doors;
       const row = (d) => { const r = g.logOf(d.id), n = g.percent(d.id), here = d.id === g.at; return `<li class="${here ? 'here' : ''} ${r.finished ? 'won' : ''}"><b>${d.grounds ? '' : d.id}</b><span>${d.name}${r.finds.length ? `<small title="Lost things found">${r.finds.length}/5</small>` : ''}</span><i><b style="width:${n}%"></b></i><em>${n}%</em>${here ? '<u>You</u>' : ride ? `<button class="plain" data-do="go" data-n="${d.id}" aria-label="Drive to ${d.name}">Drive</button>` : '<u></u>'}</li>`; };
       const lawn = g.holes[g.course.lawn - 1].def, rows = [lawn, ...g.course.holes].map(row).join(''), cars = g.stats.hire, path = Math.floor(g.course.legs.reduce((a, d) => a + g.percent(d.id), 0) / g.course.legs.length);
@@ -52,7 +53,7 @@ export function createScreens(root, api) {
       const g = api.game(); open('sheet wide', `<div><h2>The club</h2><p>Walk up to a building and press E at its notice to start a job. Then hold E to do the work.</p><div class="works">${Object.entries(REPAIRS).map(([, b]) => `<section><h3>${b.name}</h3><ol>${b.jobs.map((j, i) => { const done = g.built[j.id], now = !done && (i === 0 || g.built[b.jobs[i - 1].id]), part = g.sites[j.id]; return `<li class="${done ? 'done' : now ? 'now' : ''}"><b>${j.name}</b><span>${done ? j.gives : part !== undefined ? `${Math.floor(part / j.work * 100)}% built. ${j.gives}` : now ? `${j.needs > g.done ? `After ${j.needs} finished hole${j.needs > 1 ? 's' : ''}` : money(j.cost)}. ${j.gives}` : j.gives}</span></li>`; }).join('')}</ol></section>`).join('')}</div><div class="row"><button class="go" data-do="ok">Back</button></div></div>`, { ok: () => S.pause() }, () => S.pause());
     },
     shelf() { const g = api.game(), rows = [...g.course.holes, g.holes[g.course.lawn - 1].def].flatMap((d) => g.logOf(d.id).finds.slice().sort().map((i) => `<tr><td>${d.grounds ? 'Lawn' : d.id}</td><td>${FINDS[d.id][i]}</td></tr>`)).join(''); open('sheet', `<div><h2>Lost things</h2>${rows ? `<table><tbody>${rows}</tbody></table>` : '<p>Nothing yet. Look for the glint in the long grass.</p>'}<div class="row"><button class="go" data-do="ok">Back</button></div></div>`, { ok: () => S.map() }, () => S.map()); },
-    next(cancel) { open('sheet', `<div><h2>The next course</h2><p>There is a letter from Fernhollow Lower. It also closed for a fortnight. By some coincidence it is laid out exactly like this one, and somebody has let it go completely.</p><p>You start again with the rusty mower and an empty tin. You keep your reputation: you walk ${Math.round((api.game().courses + 1) * 8)}% faster and earn ${(api.game().courses + 1) * 25}% more, for good.</p><div class="row"><button class="go" data-do="yes">Take the job</button><button class="plain" data-do="no">Stay here</button></div></div>`, { yes: () => api.nextCourse(), no: cancel }, cancel); },
+    next(cancel) { open('sheet', `<div><h2>The next course</h2><p>There is a letter from Fernhollow Lower. It also closed for a fortnight. By some coincidence it is laid out exactly like this one, and somebody has let it go completely.</p><p>You start again with the kitchen scissors and an empty tin. You keep your reputation: you walk ${Math.round((api.game().courses + 1) * 8)}% faster and earn ${(api.game().courses + 1) * 25}% more, for good.</p><div class="row"><button class="go" data-do="yes">Take the job</button><button class="plain" data-do="no">Stay here</button></div></div>`, { yes: () => api.nextCourse(), no: cancel }, cancel); },
     end() {
       const g = api.game(), T = g.totals, found = g.holes.filter((h) => !h.def.path).reduce((a, h) => a + g.logOf(h.def.id).finds.length, 0);
       open('sheet result', `<div><h2>Fernhollow is open</h2><p>It was a pull door. Eleven people come out, blinking, with one biscuit and thirty-nine years of minutes. The Captain shakes your hand, then Gerald's hoof, then each Kevin in turn, which takes a while.</p><div class="big"><div><b>${time(T.time)}</b><span>start to finish</span></div><div><b>${money(T.earned)}</b><span>earned</span></div><div><b>${T.golfers}</b><span>rounds played</span></div><div><b>${T.rides ?? 0}</b><span>cart hires</span></div><div><b>${found} of 95</b><span>lost things</span></div></div>

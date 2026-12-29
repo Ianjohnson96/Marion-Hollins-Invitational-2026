@@ -195,7 +195,7 @@ export class View {
     if (using && p.tool === 2 && !cam.free) { const mode = this.toolKey; if (['blower', 'jet', 'vac'].includes(mode)) { const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), n = mode === 'jet' ? 5 : 2; for (let i = 0; i < n; i++) { const suck = mode === 'vac', r = suck ? s.vacReach * Math.random() : 0.9, v = suck ? -7 : mode === 'jet' ? 22 : 12, o = rand(suck ? 0.4 * r : 0.12); particles.add(p.x + fx * r - fz * o, g0 + 0.5 + rand(0.2), p.z + fz * r + fx * o, fx * v + rand(1.3), rand(0.7) - 0.4, fz * v + rand(1.3), { color: mode === 'jet' ? '#ffd9a0' : '#f3efe0', size: 0.18, kind: 1, life: 0.38, gravity: 0, grow: 1.4, alpha: 0.16, drag: 1 }); } if (mode === 'jet') this.shake = Math.max(this.shake, 0.42); } }
     if (this.later && (this.later.t -= dt) <= 0) { this.fx.burst(this.later.x, y(this.later.x, this.later.z) + 0.5, this.later.z, 8, ['#e8dcbc', '#8c9690'], 3); this.later = null; }
 
-    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.bushes.frame(dt, game, camera.position, t); this.luxuries.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t); this.fx.frame(dt);
+    this.cast.frame(dt, game); this.mends.frame(dt, game, camera.position, t); this.bushes.frame(dt, game, camera.position, t, (f) => this.fx.react({ ...f, type: 'landed' }, game)); this.luxuries.frame(dt, game, camera.position, t); this.gags.frame(dt, game, t); this.fx.frame(dt);
 
     // Holes: things to break, landmarks, flags, lost things
     const C = camera.position;

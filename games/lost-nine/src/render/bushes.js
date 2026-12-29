@@ -30,8 +30,9 @@ function sapling() {
 export function createBushes(scene, world) {
   const kinds = { bush: crowd(bush(), 160), sapling: crowd(sapling(), 90) }, falling = []; for (const k in kinds) scene.add(kinds[k].mesh);
   return {
-    falling, fell(o) { falling.push({ ...o, t: 0, way: Math.random() * PI * 2 }); },
-    frame(dt, game, C, t) {
+    falling, /** Off to one side, so whoever did it gets to watch. */
+    fell(o, C) { falling.push({ ...o, t: 0, way: Math.atan2(o.x - C.x, o.z - C.z) + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.45) }); },
+    frame(dt, game, C, t, landed) {
       for (const k in kinds) kinds[k].begin();
       for (const h of game.near(C.x, C.z, 72)) for (const o of h.objects) {
         const c = kinds[o.type]; if (!c || o.hp <= 0 || (o.x - C.x) ** 2 + (o.z - C.z) ** 2 > 5184) continue; o.shake = Math.max(0, (o.shake ?? 0) - dt * 4.5);
@@ -39,7 +40,7 @@ export function createBushes(scene, world) {
         c.add(o.x, world.y(o.x, o.z), o.z, o.rot, [s * (1 + q * 0.1), s * (1 - q * 0.12), s * (1 + q * 0.1)], null, w + Math.sin(t * 46) * q * 0.09, w * 0.6);
       }
       for (let i = falling.length - 1; i >= 0; i--) { // Over they go
-        const f = falling[i]; f.t += dt; if (f.t > 0.85) { falling.splice(i, 1); continue; } const a = f.what === 'sapling' ? Math.min(1.5, f.t * f.t * 6.5) : f.t * 0.9, s = f.what === 'sapling' ? 1 - Math.max(0, f.t - 0.55) * 3 : Math.max(0.01, 0.62 - f.t * 1.4);
+        const f = falling[i]; const was = f.t; f.t += dt; if (f.what === 'sapling' && was < 0.62 && f.t >= 0.62) landed(f); if (f.t > (f.what === 'sapling' ? 1.35 : 0.85)) { falling.splice(i, 1); continue; } const a = f.what === 'sapling' ? (f.t < 0.62 ? f.t * f.t * 4 : 1.54 - Math.max(0, Math.sin((f.t - 0.62) * 14)) * 0.09 * Math.max(0, 1 - (f.t - 0.62) * 4)) : f.t * 0.9, s = f.what === 'sapling' ? 1 - Math.max(0, f.t - 1) * 3 : Math.max(0.01, 0.62 - f.t * 1.4);
         kinds[f.what].add(f.x, world.y(f.x, f.z), f.z, f.way, Math.max(0.01, s), null, a);
       }
       for (const k in kinds) kinds[k].end();

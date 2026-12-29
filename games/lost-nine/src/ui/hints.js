@@ -27,6 +27,8 @@ export function suggest(game, { ready, shop }) {
   if (T > 260 && !s.map) return q('map', 'Eighteen holes lie round this lawn. <kbd>M</kbd> for the map.');
   let fix = null; for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && j.needs <= game.done && game.cash >= j.cost && (!fix || j.cost > fix.j.cost)) fix = { j, id }; }
   if (fix) return q('repair', `${REPAIRS[fix.id].name}: <b>${fix.j.name.toLowerCase()}</b>, ${money(fix.j.cost)}`);
+  if (game.ended) return q('rest', 'Nothing needs doing. Have a walk round. It is yours.');
+  const last = game.done >= game.course.holes.length ? Object.keys(REPAIRS).map((id) => game.nextRepair(id)).find((j) => j?.id === 'door') : null; if (last) return q('door', `Saving for: <b>the clubhouse front door</b>, ${money(last.cost)}`, game.cash / last.cost);
   const n = game.percent(game.at); if (n >= 90 && n < 100) return q('nearly', `${h.def.grounds ? 'The lawn' : h.def.path ? 'This path' : h.def.name} is <b>${n}%</b> done. Nearly there.`, n / 100);
   let big = null; for (const m of NODES) if (m.big && !m.cosmetic && nodeState(game, m) === 'poor') { const c = cost(m, game.owned[m.id] ?? 0); if (!big || c < big.c) big = { m, c }; }
   if (big && (!ready || big.c < game.cash * 4)) return q('goal', `Saving for: <b>${big.m.name}</b>, ${money(big.c)}`, game.cash / big.c);

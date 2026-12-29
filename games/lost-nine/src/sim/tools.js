@@ -50,15 +50,21 @@ function tooTough(game, h, x, z) {
   const now = game.time; if (now - (game.lastBlunt ?? -9) > 5) { game.lastBlunt = now; game.events.push({ type: 'tough', need: h.def.tough }); } return h.def.tough;
 }
 const GILT_PAY = 20;
+/** Now and then a stroke lands just right: a bigger bite, paid double. Only with things you swing by hand. */
+const CLEAN = 0.07, CLEAN_WIDE = 1.5, CLEAN_PAY = 2, clean = () => Math.random() < CLEAN;
+/** What a load is worth extra when the bag is properly full. */
+export const FULL = 1.1;
+/** Leaves taken in one go that count as a heap, how long a pause ends it, and what is paid again on top. */
+export const PILE = 14, PILE_PAY = 0.25, PILE_GAP = 0.45;
 
 /** Tool 1 before there is a mower: scissors, shears, scythe, string. One bite at a time, wherever you look. */
 function cutByHand(game, dt) {
   const p = game.player, s = game.stats, gold = s.cutter >= ON_WHEELS, T = CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)], Q = gold ? CUTTERS[0] : T; p.load = 0;
   if (game.bagFull()) { game.complain(); return; }
   if (Q.rate) { if (game.stroke > 0) return; game.stroke = 1 / (Q.rate * s.handRate * s.rate); }
-  const r = (gold ? 0.6 : Q.r) * s.handWide, far = s.arm + (Q.long ?? 0) * 0.4; let [x, z] = game.ahead(clamp(p.aim || far, 0.7, far)); if (Q.rate && !Q.long) [x, z] = aimAt(game, MOW, x, z, r, 1);
-  const q = clear(game, x, z, r, (h) => (h.def.tough > s.grade ? (tooTough(game, h, x, z), null) : Q.long ? h.clearRect(MOW, x, z, p.yaw, r * 2, Q.long, Q.deep, game.time, 0.2) : h.clearCircle(MOW, x, z, r, Q.deep, game.time, Q.rate ? 0 : 0.3)), gold ? GILT_PAY : 1);
-  game.events.push({ type: 'cut', x, z, n: q.cells, tall: q.tall, kind: q.kind, hand: gold ? 'gilt' : Q.id, r }); if (!q.cells) return;
+  const lucky = !!Q.rate && clean(), r = (gold ? 0.6 : Q.r) * s.handWide * (lucky ? CLEAN_WIDE : 1), far = s.arm + (Q.long ?? 0) * 0.4; let [x, z] = game.ahead(clamp(p.aim || far, 0.7, far)); if (Q.rate && !Q.long) [x, z] = aimAt(game, MOW, x, z, r, 1);
+  const q = clear(game, x, z, r, (h) => (h.def.tough > s.grade ? (tooTough(game, h, x, z), null) : Q.long ? h.clearRect(MOW, x, z, p.yaw, r * 2, Q.long, Q.deep, game.time, 0.2) : h.clearCircle(MOW, x, z, r, Q.deep, game.time, Q.rate ? 0 : 0.3)), (gold ? GILT_PAY : 1) * (lucky ? CLEAN_PAY : 1));
+  game.events.push({ type: 'cut', x, z, n: q.cells, tall: q.tall, kind: q.kind, hand: gold ? 'gilt' : Q.id, r, clean: lucky && q.cells > 0 }); if (!q.cells) return;
   game.worked(); game.totals.cells += q.cells; game.toBag(q.units * (q.kind === K.MOSS ? 0.3 : 1), q.value);
   if (s.coins && Math.random() < s.coins * q.cells) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
 }
@@ -94,17 +100,17 @@ export function useTool(game, dt) {
     if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
   } else if (p.tool === 2) useLeaves(game, dt);
   else if (p.tool === 3) {
-    const T = CHOPPERS[s.chop], saw = !T.rate, R = T.r * s.snipReach; if (!saw && game.stroke > 0) return;
+    const T = CHOPPERS[s.chop], saw = !T.rate; let R = T.r * s.snipReach; if (!saw && game.stroke > 0) return;
     if (!saw) game.stroke = 1 / (T.rate * s.rate);
-    let [x, z] = game.ahead(1.25), did = false;
+    let [x, z] = game.ahead(1.25), did = false; const lucky = !saw && clean(); if (lucky) R *= CLEAN_WIDE;
     if (game.bagFull()) game.complain();
     else {
-      [x, z] = aimAt(game, BRAMBLES, x, z, R, 0.8); const r = clear(game, x, z, R, (h) => h.clearCircle(BRAMBLES, x, z, R, T.deep + s.snipPower, now));
+      [x, z] = aimAt(game, BRAMBLES, x, z, R, 0.8); const r = clear(game, x, z, R, (h) => h.clearCircle(BRAMBLES, x, z, R, T.deep + s.snipPower, now), lucky ? CLEAN_PAY : 1);
       if (r.cells) { did = true; skilled(r, SKILLED.bramble, x, z); }
-      const o = hitObject(game, 'cut', x, z, Math.max(0.6, R), T.hit * s.chopHit * (saw ? dt * s.rate : 1)); if (o) { did = true; if (o.hp > 0) game.events.push({ type: 'chop', x: o.x, z: o.z, what: o.type }); }
+      const o = hitObject(game, 'cut', x, z, Math.max(0.6, R), T.hit * s.chopHit * (saw ? dt * s.rate : lucky ? CLEAN_PAY : 1)); if (o) { did = true; if (o.hp > 0) game.events.push({ type: 'chop', x: o.x, z: o.z, what: o.type }); }
     }
     if (did) game.worked();
-    game.events.push({ type: saw ? 'saw' : 'snip', hit: did, x, z, by: T.id });
+    game.events.push({ type: saw ? 'saw' : 'snip', hit: did, x, z, by: T.id, clean: lucky && did });
   } else if (p.tool === 4 && s.sander) {
     if (game.bagFull()) { game.complain(); return; }
     const [x, z] = game.ahead(s.sander > 1 ? 1.35 : 1.1), r = clear(game, x, z, s.sandWidth, (h) => h.clearRect([K.SAND], x, z, p.yaw, s.sandWidth, 0.4, s.sandPower, now, 0.5));
@@ -154,8 +160,9 @@ function takeLeaves(game, h, x, z, r, max = 1e9) {
     if (L.state[i] === 2) continue;
     const dx = L.x[i] - x, dz = L.z[i] - z;
     if (dx * dx + dz * dz > r * r) continue;
+    const v = game.leafValue(h) * game.comboNow(), q = game.pile ??= { n: 0, v: 0, t: 0, x, z }; q.n++; q.v += v; q.t = game.time; q.x = x; q.z = z;
     L.drop(i); n++; game.leafGone(h);
-    game.toBag(0.09, game.leafValue(h) * game.comboNow());
+    game.toBag(0.09, v);
     if (game.bagFull()) break;
   }
   if (n) { game.totals.leaves += n; game.worked(); game.events.push({ type: 'leafbag', n, x, z }); }
@@ -178,7 +185,7 @@ function useLeaves(game, dt) {
   if (raking) { if (game.stroke > 0) return; game.stroke = 1 / (s.rakeRate * s.rate); }
   const reach = raking ? s.rakeReach + 0.5 : suck ? s.vacReach : s.blowReach, cone = s.jet && !suck ? 0.55 : 0.8;
   for (const h of game.near(p.x, p.z, reach)) {
-    const L = h.leaves;
+    const L = h.leaves, was = hit;
     for (let i = 0; i < L.n; i++) {
       if (L.state[i] === 2) continue;
       const dx = L.x[i] - p.x, dz = L.z[i] - p.z; if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
@@ -196,6 +203,7 @@ function useLeaves(game, dt) {
       }
       hit++;
     }
+    if (hit > was) { h.changes++; h.touched = true; } // So the save writes down where they went
   }
   if (!raking && !suck) { game.shows.blow(p.x, p.z, fx, fz, reach, dt); if (s.jet) { p.vx -= fx * 7 * dt; p.vz -= fz * 7 * dt; } } // The jet pushes back
   game.events.push({ type: raking ? 'rake' : suck ? 'vac' : 'blow', n: hit });
@@ -205,6 +213,7 @@ function useLeaves(game, dt) {
 
 /** Leaves at your feet go in the bag while you hold a leaf tool. */
 export function pickUp(game) {
+  const q = game.pile; if (q && game.time - q.t > PILE_GAP) { game.pile = null; if (q.n >= PILE) { const v = q.v * PILE_PAY; game.earnCash(v, 'pile', q.x, q.z); game.events.push({ type: 'pile', n: q.n, v, x: q.x, z: q.z }); } }
   const p = game.player; if (p.tool !== 2 || game.bagFull() || (!game.stats.blower && game.stats.leafer < 2)) return;
   const r = leafModes(game.stats)[p.leafMode] === 'vac' ? 1.1 : 0.85;
   for (const h of game.near(p.x, p.z, r)) takeLeaves(game, h, p.x, p.z, r);
@@ -228,10 +237,10 @@ export function hitObject(game, tool, x, z, reach, amount) {
 }
 export function damage(game, o, amount, by = 'smash') {
   if (o.hp <= 0) return;
-  o.hp -= amount; o.shake = 1;
+  o.hp -= amount; o.shake = 1; const h = game.holes.find((q) => q.objects.includes(o)); h.changes++;
   if (o.hp > 0) return;
   o.hp = 0;
-  const h = game.holes.find((q) => q.objects.includes(o)), id = Object.keys(JOBS).find((j) => JOBS[j].types?.includes(o.type));
+  const id = Object.keys(JOBS).find((j) => JOBS[j].types?.includes(o.type));
   const v = OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), bulk = by === 'smash' ? OBJECTS[o.type].bulk : 0;
   if (bulk) { game.toBag(bulk, v * 0.6); game.earnCash(v * 0.4, by, o.x, o.z); } else game.earnCash(v, by, o.x, o.z); // A felled bush goes in the bag
   if (o.type === 'bush' || o.type === 'sapling') game.totals.felled = (game.totals.felled ?? 0) + 1; game.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z });
