@@ -27,7 +27,16 @@ const GROUND = /* glsl */`
   float shade = shadeAt(xz), detail = mix(1., .55, smoothstep(12., 60., eye));
   // Which surface wins here, by a soft vote of the four squares around: curves instead of steps.
   vec2 at = xz + jit * .05 + tuft * .1; Cell c = cellAt(at); float rim = 1.;
-  { vec2 q = (at - uGrid.xy) * uGrid.z - .5, i = floor(q), f = fract(q); vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y); ivec2 o = clamp(ivec2(i), ivec2(0), ivec2(uGridSize) - 2);
+  if (eye < 38.) {
+    // Close by, nine squares vote, so an edge is a drawn line and not a staircase.
+    vec2 q = (at - uGrid.xy) * uGrid.z - .5, i = floor(q + .5), f = q - i; ivec2 o = clamp(ivec2(i), ivec2(1), ivec2(uGridSize) - 2); vec3 X = vec3(.5 * (.5 - f.x) * (.5 - f.x), .75 - f.x * f.x, .5 * (.5 + f.x) * (.5 + f.x)), Y = vec3(.5 * (.5 - f.y) * (.5 - f.y), .75 - f.y * f.y, .5 * (.5 + f.y) * (.5 + f.y));
+    float V[8] = float[8](0., 0., 0., 0., 0., 0., 0., 0.); ivec2 W[8]; int most = 0; for (int m = -1; m < 2; m++) for (int n = -1; n < 2; n++) { int s = int((texelFetch(uState, o + ivec2(n, m), 0).b * 255. + .5) / 16.) & 7; if (V[s] == 0. || (n == 0 && m == 0)) W[s] = o + ivec2(n, m); V[s] += X[n + 1] * Y[m + 1]; if (V[s] > V[most]) most = s; }
+    if (V[most] < .999) {
+      // On an edge: look wider, and it comes out as a curve.
+      for (int s = 0; s < 8; s++) V[s] = 0.; most = 0; float all = 0.; o = clamp(ivec2(i), ivec2(2), ivec2(uGridSize) - 3);
+      for (int m = -2; m < 3; m++) for (int n = -2; n < 3; n++) { vec2 g = vec2(n, m) - f; float k = exp(-dot(g, g) * .42); int s = int((texelFetch(uState, o + ivec2(n, m), 0).b * 255. + .5) / 16.) & 7; if (V[s] == 0. || abs(m) + abs(n) < 2) W[s] = o + ivec2(n, m); V[s] += k; all += k; if (V[s] > V[most]) most = s; }
+      V[most] /= all; c = cellAt((vec2(W[most]) + .5) / uGrid.z + uGrid.xy); rim = smoothstep(.5, .92, V[most]); }
+  } else { vec2 q = (at - uGrid.xy) * uGrid.z - .5, i = floor(q), f = fract(q); vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y); ivec2 o = clamp(ivec2(i), ivec2(0), ivec2(uGridSize) - 2);
     vec4 S = floor((vec4(texelFetch(uState, o, 0).b, texelFetch(uState, o + ivec2(1, 0), 0).b, texelFetch(uState, o + ivec2(0, 1), 0).b, texelFetch(uState, o + ivec2(1), 0).b) * 255. + .5) / 16.);
     if (S.x != S.y || S.y != S.z || S.z != S.w) { vec4 v = vec4(dot(w, vec4(equal(S, S.xxxx))), dot(w, vec4(equal(S, S.yyyy))), dot(w, vec4(equal(S, S.zzzz))), dot(w, vec4(equal(S, S.wwww)))); float top = max(max(v.x, v.y), max(v.z, v.w)); ivec2 k = top == v.x ? ivec2(0) : top == v.y ? ivec2(1, 0) : top == v.z ? ivec2(0, 1) : ivec2(1);
       c = cellAt((vec2(o + k) + .5) / uGrid.z + uGrid.xy); rim = smoothstep(.5, 1., top); } }
@@ -46,7 +55,7 @@ const GROUND = /* glsl */`
   forest *= .62 + .9 * blade;
   if (c.surf < .5) {
     // Light rough between the holes: shaggy, a little dry, and never mown.
-    vec3 rough = mix(${glc('#74843f')}, ${glc('#93994f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.16, 1.02, .72), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
+    vec3 rough = mix(${glc('#5a6f3a')}, ${glc('#74803f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.08, 1.02, .78), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
     col = mix(forest, rough, smoothstep(-.8, 1.6, landAt(xz).y + (n2 - .5) * 1.6));
   }
   else if (c.surf > 4.5 && c.surf < 5.5) {
@@ -85,14 +94,17 @@ const GROUND = /* glsl */`
   } else {
     vec3 soil = mix(${glc('#5c5a2c')}, ${glc('#6f7a35')}, n2);
     bool green = c.surf > 1.5 && c.surf < 2.5; bool tee = c.surf > 2.5 && c.surf < 3.5; bool fringe = c.surf > 3.5 && c.surf < 4.5;
-    vec3 turf = green ? ${glc('#9bae66')} : tee ? ${glc('#93a85f')} : fringe ? ${glc('#708349')} : ${glc('#869b54')};
-    float stripe = green ? along * .3 - .15 : fringe ? 0. : along * .44 - .22;
-    turf *= 1. + stripe; turf = mix(turf, turf * vec3(1.05, 1.02, .86), along * .6); turf *= .88 + .2 * vnoise(xz * .23) + .06 * n1;
-    turf *= mix(vec3(1.), mix(vec3(.4, .48, .36), vec3(1.62, 1.55, 1.42), smoothstep(.18, .7, blade)), (green ? .42 : tee ? .55 : .8) * detail);
+    vec3 turf = green ? ${glc('#a0c385')} : tee ? ${glc('#84a866')} : fringe ? ${glc('#4c6f3a')} : ${glc('#6e9350')};
+    float stripe = green ? along * .2 - .1 : fringe ? 0. : along * .52 - .26;
+    turf *= 1. + stripe; turf = mix(turf, turf * vec3(1.06, 1.02, .88), along * .6);
+    // A green is cut both ways, fine as cloth. A tee is cut in squares.
+    if (green) { vec2 g = xz * 1.05; float a = smoothstep(.42, .58, abs(fract(g.x + g.y) - .5) * 2.), b = smoothstep(.42, .58, abs(fract(g.x - g.y) - .5) * 2.); turf *= .955 + .045 * a + .045 * b; }
+    if (tee) { vec2 g = xz * .8; turf *= .93 + .14 * abs(step(.5, fract(g.x)) - step(.5, fract(g.y))); } turf *= .88 + .2 * vnoise(xz * .23) + .06 * n1;
+    turf *= mix(vec3(1.), mix(vec3(.4, .48, .36), vec3(1.62, 1.55, 1.42), smoothstep(.18, .7, blade)), (green ? .2 : tee ? .4 : fringe ? 1. : .72) * detail);
     // A finished hole has been fed and watered, and looks it.
     turf = mix(turf * vec3(1.02, .97, .86), turf * vec3(.97, 1.07, .92), max(bloom, uLush[int(c.own)]));
     // Turf rolls over a little where it meets something else.
-    turf *= mix(1.22, 1., rim);
+    turf *= green ? mix(.72, 1., rim) : mix(1.2, 1., rim);
     float uncut = smoothstep(.02, .16, c.h);
     col = mix(turf, soil * .62, uncut);
     if (c.kind > 7.5) {

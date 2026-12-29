@@ -41,7 +41,7 @@ const GRASS_VERTEX = /* glsl */`
   else if (c.kind > 2.5 && c.kind < 3.5) cut = c.h < .02 ? 1. : 0.;
   h *= mix(1., smoothstep(.12, .95, distance(cameraPosition.xz, base.xz)), step(.3, h));
   bool fine = c.surf > 1.5 && c.surf < 3.5;
-  if (cut > .5) h = (fine ? .028 : c.surf > 3.5 ? .1 : .055) * (.7 + .6 * seed) * smoothstep(17., 9., far);
+  if (cut > .5) h = (fine ? .022 : c.surf > 3.5 ? .16 : .055) * (.7 + .6 * seed) * smoothstep(17., 9., far);
   float t = position.y, len = h * aB.w;
   float a = aB.x + yaw; vec2 sd = vec2(cos(a), sin(a)), fw = vec2(-sd.y, sd.x);
   float wide = (cut > .5 ? .011 : .009 + .007 * min(h, 1.2)) * (1. + far * .06) * (1. - t * .55);
@@ -57,8 +57,8 @@ const GRASS_VERTEX = /* glsl */`
   vec3 root = mix(${glc('#3f5a22')}, ${glc('#4d5a28')}, tall), tip = mix(mix(${glc('#78a83a')}, ${glc('#9dbb4a')}, seed), mix(${glc('#a5aa4c')}, ${glc('#d2bd72')}, seed), tall * .62);
   // The mill's wheat stands gold.
   if (belt < .5 && c.own > 7.5 && c.own < 8.5) tip = mix(tip, ${glc('#e2b64a')}, tall * .75);
-  if (cut > .5) { float along = dot(vec2(-sin(c.dir), -cos(c.dir)), normalize(base.xz - cameraPosition.xz)); tip = (fine ? ${glc('#a6bc68')} : ${glc('#98b05e')}) * (.86 + .3 * seed) * (1. + (smoothstep(-.45, .45, along) * .44 - .22)) * mix(vec3(1.), vec3(.97, 1.07, .92), uBloom[int(c.own)]); root = tip * .55; }
-  if (belt > .5) { root *= .8; tip = mix(tip, ${glc('#5d7f38')}, .55); }
+  if (cut > .5) { float along = dot(vec2(-sin(c.dir), -cos(c.dir)), normalize(base.xz - cameraPosition.xz)); tip = (c.surf > 1.5 && c.surf < 2.5 ? ${glc('#a9ca8c')} : fine ? ${glc('#8cb06e')} : c.surf > 3.5 ? ${glc('#587f42')} : ${glc('#7ba05a')}) * (.86 + .3 * seed) * (1. + (smoothstep(-.45, .45, along) * .44 - .22)) * mix(vec3(1.), vec3(.97, 1.07, .92), uBloom[int(c.own)]); root = tip * .55; }
+  if (belt > .5) { root *= .8; tip = mix(tip, ${glc('#4d6e34')}, .62); }
   vTint = mix(root * .8, tip, smoothstep(0., .85, t)) * mix(vec3(1.), vec3(.5, .57, .58), shadeAt(base.xz) * .75) * cloudAt(base.xz) + waveAt(base.xz) * vec3(.6, .5, .2) * t; vT = t; vWorldP = transformed; transformed -= vec3(modelMatrix[3].x, 0., modelMatrix[3].z);
 `;
 const FLOWERS = ['daisy', 'poppy', 'iris', 'buddleia', 'heather', 'foxglove', 'bluebell', 'sunflower', 'rose', 'blossom', 'marigold', 'hibiscus', 'dandelion', 'poker', 'fern', 'cosmos', 'lavender', 'sweetpea'];
