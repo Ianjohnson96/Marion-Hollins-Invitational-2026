@@ -122,6 +122,7 @@ function drain() {
       case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
       case 'cash': if (e.why === 'bag') break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
       case 'empty': hud.pour(e.v, e.lucky, e.full ? 'Full load, 10% extra' : ''); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
+      case 'parade': if (game.stats.trumpet) audio.event({ type: 'trumpet' }); if (game.stats.trumpet || game.stats.ticker) hud.pour(e.v, false, 'Up the tube, lately', false); break;
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
       case 'tough': hud.say(`${byHand(game) && game.stats.cutter < 4 ? 'Not with those.' : 'This grass is winning.'} It wants a ${MOWERS[e.need - 1].toLowerCase()} or better. Holes 1 and 2 are kinder.`, 3.4, 'tough'); break;

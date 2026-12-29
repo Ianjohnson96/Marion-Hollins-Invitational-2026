@@ -3,6 +3,7 @@ import { ball, box, canvasTexture, cap, cyl, mesh, part, propMaterial, rod, stil
 import { bunting, flowersIn, pane, pitched, walls } from './buildings.js';
 import { cart, machine } from './machines.js';
 import { HELD, eye, group } from './models.js';
+import { onShow } from './handtools.js';
 import { cone, hardHat, kevinBody, kevinEyes, tornado } from './folk.js';
 import { STALLS } from '../data/upgrades.js';
 import { levels, polish } from '../sim/upgrades.js';
@@ -123,7 +124,7 @@ export function createYard(view, scene, world) {
     const b = stations[limb], own = (id) => game.owned[id] ?? 0; const d = STATION[limb](lv, (id) => own(id) > 0, STALLS[limb].tint, own, game.stats, levels(game, limb)), g = group(mesh(d.ps)), depth = b.face % 2 ? b.hw : b.hd;
     g.position.set(b.x, low(b), b.z); g.rotation.y = b.face * PI / 2;
     const sw = limb === 'staff' ? 3.0 : 2.5, s = group(mesh([part(box(sw + 0.1, 0.55, 0.06), lv ? '#4a3a2a' : '#6d5f4a', { p: [0, 0, -0.04] }), ...(limb === 'hauling' ? [-1, 1].map((q) => rod([q * 1.0, -1.9, -0.06], [q * 1.0, 0.2, -0.06], 0.05, POST[Math.min(2, lv)])) : [])]), plate(LIMBS.indexOf(limb), sw, 0.47)); s.position.set(0, limb === 'hauling' ? 2.05 : d.h - 0.02, limb === 'hauling' ? -depth + 0.1 : depth + 0.5); if (limb === 'club') s.position.set(0, 2.62, depth + 0.42); s.rotation.set(0.06, 0, lv ? 0 : limb.length % 2 ? 0.13 : -0.11); g.add(s);
-    for (const t of d.tools ?? []) { const m = shadow(HELD[t.k]()); m.position.set(...t.p); m.rotation.set(...t.r); m.userData.tool = t.k; g.add(m); }
+    for (const t of d.tools ?? []) { const m = shadow(onShow(HELD[t.k])); m.position.set(...t.p); m.rotation.set(...t.r); m.userData.tool = t.k; g.add(m); }
     for (const [c, x, z] of d.cars ?? []) { const m = still(cart(c, false)); m.position.set(x, 0, z); m.rotation.y = PI; g.add(m); }
     if (d.jar) { const m = tornado(); m.scale.setScalar(0.09); m.position.set(...d.jar); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 18), new THREE.MeshStandardMaterial({ color: '#dff0f0', transparent: true, opacity: 0.22, roughness: 0.1 })); glass.position.set(d.jar[0], d.jar[1] + 0.25, d.jar[2]); g.add(m, glass); g.userData.clive = m; }
     if (lv === 3) { const w = b.face % 2 ? b.hd : b.hw, f = bunting([-w, d.h - 0.35, depth + 0.5], [w, d.h - 0.35, depth + 0.5], 0.3); if (limb !== 'hauling') g.add(f); }

@@ -2,7 +2,7 @@ import { CAUGHT, HELLO, MUTTER, SOFT, SOLD, SPECIAL } from '../data/grubb.js';
 import { YARD, frontOf } from '../data/course.js';
 import { turn } from './rng.js';
 
-const R = Math.random;
+const R = () => Math.random();
 /** Lines come round in a shuffled order, so nothing is said twice running. */
 function deck(list) { let left = []; return () => { if (!left.length) left = list.map((_, i) => i).sort(() => R() - 0.5); return list[left.pop()]; }; }
 

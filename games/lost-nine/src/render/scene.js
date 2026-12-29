@@ -28,6 +28,7 @@ import { SWING, poseHand } from './handtools.js';
 import { createBushes } from './bushes.js';
 import { STEPS, guess, ratio } from '../pace.js';
 import { createLuxuries } from './luxuries.js';
+import { onShow } from './handtools.js';
 import { clamp, lerp } from '../sim/rng.js';
 import { money } from '../ui/format.js';
 
@@ -162,7 +163,7 @@ export class View {
     u.uTime.value = t; this.ground.sync(this.renderer); this.syncTools(game);
     if ((this.look2 = (this.look2 ?? 0) - dt) < 0) { this.look2 = 0.25; this.dressClub(game); }
     // Camera
-    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting && !byHand(game), ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
+    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting && !byHand(game), ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; if (Math.abs((this.eyeH ?? want) - want) > 1) this.eyeH = want; /* rising slowly through the bodywork shows its insides */ this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
     this.bob += p.speed * dt * (riding || carting ? 0.9 : 2.55); const amp = (cam.calm ? 0 : 1) * Math.min(1, p.speed / 3) * (riding || carting ? 0.012 : 0.034);
     const g0 = floor(p.x, p.z), wet = game.surfaceAt(p.x, p.z) === S.WATER; this.groundY = lerp(this.groundY ?? g0, g0, 1 - Math.exp(-14 * dt)); if (Math.abs(this.groundY - g0) > 2) this.groundY = g0;
     this.shake = Math.max(0, this.shake - dt * 1.9); const sh = cam.calm ? 0 : this.shake * this.shake * 0.09 + (cam.using && p.tool === 1 && !byHand(game) ? this.bite * 0.0035 * (1 + s.ride * 0.5) : 0);
@@ -213,7 +214,7 @@ export class View {
       });
       if (near < 20 && Math.random() < dt * 5) d.finds.forEach(([x, z], i) => { if (rec.finds.includes(i) || Math.hypot(x - p.x, z - p.z) > s.findRange) return; particles.add(x + rand(0.25), y(x, z) + 0.5 + Math.random() * 1.3, z + rand(0.25), 0, 0.35, 0, { color: '#ffeea0', size: 0.3, kind: 2, life: 0.9, gravity: 0, spin: 3 }); });
     }
-    while (this.bombs.length > game.bombs.length) scene.remove(this.bombs.pop()); while (this.bombs.length < game.bombs.length) { const o = M.HELD.dynamite(); this.bombs.push(o); scene.add(o); }
+    while (this.bombs.length > game.bombs.length) scene.remove(this.bombs.pop()); while (this.bombs.length < game.bombs.length) { const o = onShow(M.HELD.dynamite); this.bombs.push(o); scene.add(o); }
     game.bombs.forEach((b, i) => { const o = this.bombs[i]; o.position.set(b.x, y(b.x, b.z) + 0.16, b.z); o.scale.setScalar(1 + Math.max(0, Math.sin(b.t * 20)) * 0.12); particles.add(b.x + 0.04, o.position.y + 0.26, b.z, rand(1), 1.5, rand(1), { color: '#ffd76a', size: 0.12, kind: 2, life: 0.25, gravity: 3 }); });
 
     // The lawn: the yard, smoke, the clock, the fountain

@@ -1,7 +1,7 @@
 import { GAGS, GNOME_NEWS } from '../data/gags.js';
 import { S } from './hole.js';
 
-const R = Math.random, HALF = 15;
+const R = () => Math.random(), HALF = 15;
 
 /**
  * Funny things that wander past. They walk through you, take nothing, ask for nothing and leave by themselves.

@@ -43,3 +43,9 @@ describe('hints at the very end', () => {
   it('saves for the front door, not for another hole', () => { const g = done(); g.cash = 5; expect(say(suggest(g, need(g)))).toMatch(/do the hinges|front door/i); });
   it('leaves you in peace after opening day', () => { const g = done(); g.built.door = true; g.ended = true; expect(say(suggest(g, need(g))) ?? '').not.toMatch(/another hole|Saving/); });
 });
+
+it('the same dice always play the same game', async () => {
+  const { play } = await import('./bot.js'), { makeRng } = await import('../src/sim/rng.js'), real = Math.random;
+  const go = () => { Math.random = makeRng(5); try { const { game, buys } = play({ limit: 420 }); return [game.cash, game.player.x, game.player.z, buys.length, Math.random()]; } finally { Math.random = real; } };
+  const first = go(); expect(go()).toEqual(first); expect(go()).toEqual(first);
+}, 60000);

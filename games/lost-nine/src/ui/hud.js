@@ -5,6 +5,7 @@ import { ODD } from '../data/oddjobs.js';
 import { BAGS, bagSvg } from './bags.js';
 import { svg } from './icons.js';
 import { money, pour } from './format.js';
+import { avoid } from './place.js';
 
 /** Which tool each job wants. */
 export const JOB_TOOL = { weeds: 1, leaves: 2, brambles: 3, logs: 3, sand: 4, pond: 5, paths: 6, junk: 7, moles: 7, growth: 1, holes: 7, sprinklers: 'E', repairs: 'E', turf: 'E', flag: 'E' };
@@ -21,6 +22,8 @@ export function createHud(root) {
     <div class="bag"><div></div><p></p></div>
     <div class="mark bin" hidden><span></span></div><div class="mark shop" hidden><span></span></div><div class="mark mess" hidden></div><div class="mark mend" hidden><span></span></div><div class="soak"></div><div class="says"></div><div class="banner"><h2></h2><p></p></div><aside class="letters"></aside><p class="fps" hidden></p>`;
   root.append(el);
+  /** Where the two corner cards are. Measured twice a second: they only change when a job does. */
+  let boxes = /** @type {DOMRect[]} */ ([]), boxed = -1e9; const cards = () => { const now = performance.now(); if (now - boxed > 500) { boxed = now; boxes = [el.querySelector('.card').getBoundingClientRect(), el.querySelector('.money').getBoundingClientRect()]; } return boxes; };
   const $ = (s) => el.querySelector(s), jobs = $('.card ul'), belt = $('.belt'), floats = $('.floats'), prompt = $('.prompt'), letters = $('.letters'), compass = $('.compass'), act = $('.act'), says = $('.says'), banner = $('.banner');
   let bagWas = 0, bagHop = 0, jobKey = '', tipKey = '', tipWas = '', key = '', shownCash = 0, promptKey = '', promptT = 0, pending = 0, pendT = 0, beltKey = '', bagKey = -1, pours = /** @type {any} */ (null), actKey = '', pctT = 0, bannerT = 0, letterOn = 0; const queue = [], points = [], bubbles = [];
 
@@ -38,7 +41,7 @@ export function createHud(root) {
       const J = game.board.now, jb = $('.job'); jb.hidden = !J; if (J) { const O = ODD[J.id], t = `${J.text} <b>${money(J.pay)}</b>`; if (jobKey !== t) { jobKey = t; jb.firstChild.innerHTML = svg(O.icon, 20); jb.children[1].innerHTML = t; } jb.lastChild.firstChild.style.width = `${game.board.progress() * 100}%`; }
       const tp = $('.tip'); tp.classList.toggle('on', !!tip && bannerT <= 0); if (tip) { if (tipKey !== tip.html) { if (tipKey && tip.key !== tipWas) { tp.classList.remove('new'); void tp.offsetWidth; tp.classList.add('new'); } tipKey = tip.html; tipWas = tip.key; tp.firstChild.innerHTML = tip.html; } tp.lastChild.hidden = tip.part < 0; tp.lastChild.firstChild.style.width = `${Math.min(1, tip.part) * 100}%`; }
       let target = game.cash; if (pours) { // Coins still on their way are not in your pocket yet
-        pours.t += dt; const k = Math.min(1, pours.t / pours.secs), e = k * k * (3 - 2 * k); target -= pours.v * (1 - e); $('.pour b').textContent = `+${money(pours.v * e)}`; if (k >= 1 && !pours.done) { pours.done = true; $('.pour').classList.add('done'); $('.money').classList.remove('bump'); void $('.money').offsetWidth; $('.money').classList.add('bump'); } if (pours.t > pours.secs + 0.7) { pours = null; $('.pour').classList.remove('on', 'done'); }
+        pours.t += dt; const k = Math.min(1, pours.t / pours.secs), e = k * k * (3 - 2 * k); if (pours.hold) target = Math.max(0, target - pours.v * (1 - e)); $('.pour b').textContent = `+${money(pours.v * e)}`; if (k >= 1 && !pours.done) { pours.done = true; $('.pour').classList.add('done'); $('.money').classList.remove('bump'); void $('.money').offsetWidth; $('.money').classList.add('bump'); } if (pours.t > pours.secs + 0.7) { pours = null; $('.pour').classList.remove('on', 'done'); }
       }
       shownCash += (target - shownCash) * Math.min(1, dt * 9); if (Math.abs(target - shownCash) < 0.05) shownCash = target; $('.money strong').textContent = money(shownCash);
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
@@ -65,14 +68,15 @@ export function createHud(root) {
     speech(list) { while (bubbles.length < list.length) { const b = document.createElement('q'); says.append(b); bubbles.push(b); } bubbles.forEach((b, i) => { const q = list[i]; b.hidden = !q; if (!q) return; if (b.textContent !== q.text) b.textContent = q.text; b.className = q.cls ?? ''; const x = q.y < 340 ? Math.max(q.x, 312 + q.text.length * 4.2) : q.x; /* clear of the scorecard */ b.style.transform = `translate(${x}px, ${q.y}px) translate(-50%, -100%)`; }); },
     cash(v) { pending += v; },
     /** A bag sold: the money counts up in front of you, and only then goes in your pocket. */
-    pour(v, lucky, how) { const q = pour(v); if (pours && !pours.done) v += pours.v * (1 - Math.min(1, pours.t / pours.secs)); pours = { v, t: 0, secs: q.secs, done: false }; const el = $('.pour'); el.classList.remove('on', 'done'); void el.offsetWidth; el.classList.add('on'); el.style.setProperty('--big', String(Math.min(1.7, 0.8 + q.coins / 34))); el.lastChild.textContent = lucky ? 'Double!' : how ?? ''; },
+    /** `hold`: keep it off the purse until it lands. Not for money you have had for a while. */
+    pour(v, lucky, how, hold = true) { const q = pour(v); if (pours && !pours.done) v += pours.v * (1 - Math.min(1, pours.t / pours.secs)); pours = { v, t: 0, secs: q.secs, done: false, hold }; const el = $('.pour'); el.classList.remove('on', 'done'); void el.offsetWidth; el.classList.add('on'); el.style.setProperty('--big', String(Math.min(1.7, 0.8 + q.coins / 34))); el.lastChild.textContent = lucky ? 'Double!' : how ?? ''; },
     /** A face full of water: drops on the glass that run down and are gone. */
     soak() { const s = $('.soak'); s.innerHTML = Array.from({ length: 26 }, () => { const r = 8 + Math.random() * 46; return `<i style="left:${Math.random() * 100}%;top:${Math.random() * 90}%;width:${r}px;height:${r * (1 + Math.random() * 0.5)}px;animation-delay:${Math.random() * 0.25}s;animation-duration:${1.1 + Math.random() * 1.2}s"></i>`; }).join(''); setTimeout(() => { s.innerHTML = ''; }, 2800); },
     float(text, cls = '') { const d = document.createElement('span'); d.textContent = text; d.className = cls; d.style.left = `${(Math.random() - 0.5) * 70}px`; floats.append(d); setTimeout(() => d.remove(), 1100); if (floats.children.length > 7) floats.firstChild.remove(); },
     say(text, secs = 3, k = text) { if (promptKey === k) { promptT = Math.max(promptT, secs); return; } prompt.innerHTML = text; prompt.classList.add('on'); promptKey = k; promptT = secs; },
     hush(k) { if (promptKey === k) promptT = 0; },
     post(html, cls = 'letter', secs = 9) { if (queue.length < 6 || cls === 'letter') queue.push({ html, cls, secs }); },
-    mark(which, scr, text) { const m = $(`.mark.${which}`); if (!scr) { m.hidden = true; return; } m.hidden = false; m.style.transform = `translate(${scr.x}px, ${scr.y}px)`; m.classList.toggle('off', scr.off); if (text !== undefined) { const t = m.querySelector('span'); if (t && t.textContent !== text) t.textContent = text; } },
+    mark(which, scr, text) { const m = $(`.mark.${which}`); if (!scr) { m.hidden = true; return; } scr = avoid(scr, cards()); m.hidden = false; m.style.transform = `translate(${scr.x}px, ${scr.y}px)`; m.classList.toggle('off', scr.off); if (text !== undefined) { const t = m.querySelector('span'); if (t && t.textContent !== text) t.textContent = text; } },
     fps(t) { const f = $('.fps'); f.hidden = !t; f.textContent = t || ''; },
     show(on) { el.classList.toggle('away', !on); },
   };

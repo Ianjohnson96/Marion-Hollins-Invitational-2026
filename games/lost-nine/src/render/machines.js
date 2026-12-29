@@ -3,6 +3,13 @@ import { ball, box, cap, cyl, mesh, part, rod, torus } from './shared.js';
 import { GRIP, STEEL, WOOD, group, mower as small, teacup } from './models.js';
 
 const PI = Math.PI, RED = '#c8402f', YEL = '#e8b22c', GREEN = '#2f6b42', CREAM = '#f2ead2', TYRE = '#232425';
+/** Small square mirrors, each catching a different bit of sky. */
+function mirrorBall(r) {
+  const g = new THREE.SphereGeometry(r, 18, 12).toNonIndexed(), n = g.attributes.position.count, c = new Float32Array(n * 3), q = new THREE.Color(), tint = ['#f4f8fb', '#9fb2c0', '#d5dfe6', '#7f94a4', '#ffe9b8', '#c3d6ff', '#e9f1f5', '#ffc9dd'];
+  for (let i = 0; i < n; i++) { const p = g.attributes.position, f = Math.floor(i / 3) * 3, x = (p.getX(f) + p.getX(f + 1) + p.getX(f + 2)) / 3, y = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3, z = (p.getZ(f) + p.getZ(f + 1) + p.getZ(f + 2)) / 3, a = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 9)), b = Math.floor(Math.acos(Math.max(-1, Math.min(1, y / r))) / (Math.PI / 12)); q.set(tint[(a * 5 + b * 3 + (a * b) % 3) % 8]); q.toArray(c, i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.16, flatShading: true, emissive: '#6f7f9f', emissiveIntensity: 0.35 }));
+  m.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.03, r * 0.03, r * 2), new THREE.MeshStandardMaterial({ color: '#2c2e30' }))); m.children[0].position.y = r * 1.9; return m;
+}
 /** By `stats.ride`, with an engine or not on foot: where your eyes are, how far forward you sit, how much it shakes. */
 export const RIDES = [
   { kind: 'push', eye: 1.62, back: 0 }, { kind: 'ride', eye: 1.72, back: 0.35 }, { kind: 'gang', eye: 2.35, back: 0.4 }, { kind: 'combine', eye: 3.1, back: 0.5 }, { kind: 'colossus', eye: 6.4, back: 0.6 },
@@ -57,7 +64,7 @@ export function machine(s) {
   const kind = s.ride ? RIDES[s.ride].kind : s.engine ? 'power' : 'push', w = s.cutWidth, g = kind === 'gang' ? gang(w) : kind === 'combine' ? combine(w) : kind === 'colossus' ? colossus(w) : small(kind), u = g.userData;
   if (!u.spins) { u.spins = u.spin && u.axis === 'x' ? [[u.spin, 1]] : []; const d = deckWings(w, kind); if (d) g.add(d); u.cup = kind === 'ride' ? [0.3, 0.82, -0.5] : [0.2, 1.05, 1.1]; u.pipe = kind === 'ride' ? [0.3, 1.2, -0.9] : [0, 0.6, 0]; u.puff = 0.14; }
   if (s.cup) { const c = teacup(); c.position.set(...u.cup); if (kind === 'colossus') c.scale.setScalar(2.2); g.add(c); }
-  if (s.disco) { const big = s.ride > 3 ? 2 : 1, m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * big, 2), new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.9, roughness: 0.18, flatShading: true, emissive: '#6f7f9f' })); m.position.set(0, kind === 'colossus' ? 7.7 : kind === 'combine' ? 3.55 : kind === 'gang' ? 2.3 : 1.35, kind === 'colossus' ? -2.2 : -1.3); g.add(m); u.disco = m; }
+  if (s.disco) { const big = s.ride > 3 ? 2 : 1, m = mirrorBall(0.17 * big); m.position.set(big * (kind === 'colossus' ? 0.9 : 0.42), kind === 'colossus' ? 7.7 : kind === 'combine' ? 3.62 : kind === 'gang' ? 2.3 : 1.35, kind === 'colossus' ? -2.2 : -1.3); g.add(m); u.disco = m; }
   u.kind = kind; return g;
 }
 

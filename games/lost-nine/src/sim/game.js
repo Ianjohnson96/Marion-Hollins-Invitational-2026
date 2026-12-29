@@ -20,6 +20,8 @@ import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
 export { toolsOwned, leafModes } from './tools.js';
 const HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
 
+/** With the tube fitted nothing is ever emptied, so whoever celebrates that does it every so many seconds instead. */
+const PARADE = 40;
 export function createGame(data = null) {
   const courses = data?.courses ?? 0, course = COURSES[courses % COURSES.length], log = data?.log ?? {}, world = createWorld(course, log);
   const [sx, sz] = data?.spot ?? course.start;
@@ -65,7 +67,10 @@ export function createGame(data = null) {
     worked() { this.combo.idle = 0; this.player.working = true; },
     bagFull() { return !this.stats.pipe && this.bag.units >= this.stats.bag; },
     toBag(units, value) {
-      if (this.stats.pipe) { this.earnCash(value * (this.stats.secret > 0 && Math.random() < this.stats.secret ? 2 : 1), 'pipe', this.player.x, this.player.z); return; }
+      if (this.stats.pipe) {
+        const v = value * (this.stats.secret > 0 && Math.random() < this.stats.secret ? 2 : 1), T = this.tube ??= { v: 0, t: this.time }; this.earnCash(v, 'pipe', this.player.x, this.player.z); T.v += v;
+        if (this.time - T.t >= PARADE) { this.events.push({ type: 'parade', v: T.v }); T.v = 0; T.t = this.time; } return;
+      }
       const was = this.bagFull(); this.bag.units = Math.min(this.stats.bag, this.bag.units + units); this.bag.value += value;
       if (this.bagFull() && !was) this.events.push({ type: 'full' });
     },

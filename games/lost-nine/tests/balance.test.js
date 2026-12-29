@@ -3,9 +3,9 @@ import { makeRng } from '../src/sim/rng.js';
 import { play } from './bot.js';
 
 // A simulated player who never stops restores the whole course. A person is about a third slower, which makes it four to
-// five hours. Slow, so it runs once, on fixed dice, and everything is read off it.
+// five hours. Slow, so it runs once, on fixed dice (the unluckiest of eight sets tried), and everything is read off it.
 it('the whole course takes four to five hours, with something to buy all the way', () => {
-  const real = Math.random; Math.random = makeRng(5); let run; try { run = play({ limit: 6 * 3600 }); } finally { Math.random = real; }
+  const real = Math.random; Math.random = makeRng(2); let run; try { run = play({ limit: 6 * 3600 }); } finally { Math.random = real; }
   const { game, done, why, gaps, buys, minutes } = run, total = Object.values(why).reduce((a, b) => a + b, 0), at = (id) => buys.find((b) => b.id === id)?.t / 60, share = (k) => (why[k] ?? 0) / total;
   expect(game.ready()).toBe(true); expect(minutes).toBeGreaterThan(180); expect(minutes).toBeLessThan(250); expect(done).toHaveLength(19);
   // Quick at first, then slower, and never a long wait
