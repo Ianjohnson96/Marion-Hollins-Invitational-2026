@@ -1,3 +1,4 @@
+import { besideCards } from './bubbles.js';
 import { TOY, byId } from '../sim/upgrades.js';
 import { doneAt, jobName } from '../sim/hole.js';
 import { toolsOwned } from '../sim/game.js';
@@ -71,7 +72,7 @@ export function createHud(root) {
     /** The big line across the middle: a new hole, a finished one, a new machine. */
     banner(title, text = '', secs = 4, cls = '') { banner.className = `banner ${cls}`; banner.children[0].textContent = title; banner.children[1].textContent = text; void banner.offsetWidth; banner.classList.add('on'); bannerT = secs; },
     /** Speech over people's heads: [{ text, x, y }] */
-    speech(list) { while (bubbles.length < list.length) { const b = document.createElement('q'); says.append(b); bubbles.push(b); } bubbles.forEach((b, i) => { const q = list[i]; b.hidden = !q; if (!q) return; if (b.textContent !== q.text) b.textContent = q.text; b.className = q.cls ?? ''; const x = q.y < 340 ? Math.max(q.x, 312 + q.text.length * 4.2) : q.x; /* clear of the scorecard */ b.style.transform = `translate(${x}px, ${q.y}px) translate(-50%, -100%)`; }); },
+    speech(list) { const tallest = list.length && letterOn > 0 && letters.lastElementChild ? letters.offsetHeight : 0; while (bubbles.length < list.length) { const b = document.createElement('q'); says.append(b); bubbles.push(b); } bubbles.forEach((b, i) => { const q = list[i]; b.hidden = !q; if (!q) return; if (b.textContent !== q.text) b.textContent = q.text; b.className = q.cls ?? ''; const x = besideCards({ x: q.x, y: q.y, half: q.text.length * 4.2, width: innerWidth, letter: tallest }); b.style.transform = `translate(${x}px, ${q.y}px) translate(-50%, -100%)`; }); },
     cash(v) { pending += v; },
     /** A bag sold: the money counts up in front of you, and only then goes in your pocket. */
     /** `hold`: keep it off the purse until it lands. Not for money you have had for a while. */
