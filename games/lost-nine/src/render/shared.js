@@ -63,9 +63,9 @@ export function patch(material, { vertexHead = '', fragmentHead = '', vertex = {
 
 // ---- Building props out of simple shapes, merged into one mesh each.
 const tmp = new THREE.Color();
-export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}) {
+export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], stuff = undefined } = {}) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone(); geo.computeBoundingBox();
-  const kind = stuffOf(color), P = g.attributes.position, U = g.attributes.uv, made = new Float32Array(P.count * 3);
+  const kind = stuff ?? stuffOf(color), P = g.attributes.position, U = g.attributes.uv, made = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) { const [across, along] = grain(geo, P.getX(i), P.getY(i), P.getZ(i), U?.getX(i) ?? 0, U?.getY(i) ?? 0); made[i * 3] = kind; made[i * 3 + 1] = across; made[i * 3 + 2] = along; }
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
   const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...(typeof s === 'number' ? [s, s, s] : s)));
@@ -126,15 +126,21 @@ const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughne
       else if (made == 6) { vec2 q = vec2(u, v) * 26.; vec2 b = abs(fract(q) - .5); float wide = smoothstep(.23, .2, b.x) + smoothstep(.23, .2, b.y), thin = step(.46, b.x) + step(.46, b.y); diffuseColor.rgb = mix(diffuseColor.rgb * 1.08, vec3(.045, .1, .2), wide * .42); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .74, .58), min(thin, 1.) * .55); diffuseColor.rgb *= 1. - .22 * fine * step(.5, fract((u + v) * 420.)); }
       else if (made == 5) { diffuseColor.rgb *= .8 + .34 * vnoise(vOwn.xy * 60. + vOwn.z * 47.) * (.6 + .4 * vnoise(vOwn.zx * 210.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .5, .44), smoothstep(.55, .8, vnoise(vOwn.xz * 24. + vOwn.y * 31.)) * .5); }
       else if (made == 3) diffuseColor.rgb *= .85 + .5 * vnoise(vOwn.xy * 90. + vOwn.z * 70.);
-      diffuseColor.rgb *= .86 + .24 * wear + (streak - .5) * .16 * near; diffuseColor.rgb *= 1. / (1. + .55 * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * 1.1;`,
-    roughnessmap_fragment: 'float roughnessFactor = clamp((made == 1 ? .34 : made == 4 ? .4 : made == 3 || made == 5 ? .85 : made == 6 ? 1. : roughness) + (wear - .5) * .35, .2, 1.);',
+      else if ((made >= 8 && made <= 10) || made == 13) { float round_ = u, up = v;
+        if (made == 10) { float k = smoothstep(.42, .47, abs(fract(up * 11.) - .5) * 2. * .93); diffuseColor.rgb = mix(vec3(.82, .78, .68), diffuseColor.rgb, k); }
+        if (made == 13) { vec2 q = vec2(round_ * 21., up * 17.), f = abs(fract(q) - .5); float n = smoothstep(.27, .23, f.x) + smoothstep(.27, .23, f.y); diffuseColor.rgb *= 1.12 - .27 * n; vec2 ln = smoothstep(.035, .015, abs(f - .38)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .74, .6), .34 * max(ln.x, ln.y)); }
+        if (made == 9) { vec2 q = vec2(round_ * 13.4, up * 8.); vec2 d = vec2(q.x + q.y, q.x - q.y); float chk = step(.5, fract(d.x * .5)) + step(.5, fract(d.y * .5)); vec3 base = diffuseColor.rgb; diffuseColor.rgb = chk < .5 ? base * .55 : chk > 1.5 ? mix(base, vec3(.8, .75, .62), .55) : base; vec2 l = abs(fract(d * .5 + .25) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .8, .7), .6 * (1. - smoothstep(.008, .022, min(l.x, l.y)))); }
+        diffuseColor.rgb *= .93 + .14 * vnoise(vec2(round_ * 60., up * 60.)); diffuseColor.rgb *= 1. - .1 * fine * step(.5, fract(up * 330.)) * (1. - .5 * step(.5, fract(round_ * 260.))); }
+      else if (made == 11) diffuseColor.rgb *= .74 + .5 * vnoise(vec2(u * 137., v * 9.)) * (.7 + .5 * vnoise(vec2(u * 420., v * 14.)));
+      diffuseColor.rgb *= made >= 7 ? 1. : .86 + .24 * wear + (streak - .5) * .16 * near; diffuseColor.rgb *= 1. / (1. + .55 * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))) * 1.1;`,
+    roughnessmap_fragment: 'float roughnessFactor = clamp((made == 1 ? .34 : made == 4 ? .4 : made == 3 || made == 5 ? .85 : made == 6 || (made >= 8 && made <= 11) || made == 13 ? 1. : made == 7 ? .58 : made == 12 ? .2 : roughness) + (made >= 7 ? 0. : (wear - .5) * .35), .12, 1.);',
     // Bare metal shows the sky and almost nothing of itself; good paint shows a little of it at the edges.
     lights_physical_fragment: `if (made == 1 || made == 4) { vec3 V = normalize(vViewPosition), n = normal; float scratch = (vnoise(vec2(vStuff.y * 900., vStuff.z * 14.)) - .5) * fine; if (made == 1) n = normalize(n + scratch * .16);
         vec3 R = uLook * reflect(-V, n); float fr = pow(1. - max(dot(V, n), 0.), 5.), grime = smoothstep(.45, .8, wear);
         if (made == 1) { diffuseColor.rgb *= mix(.3, .8, grime); totalEmissiveRadiance += mirrored(R, .22 + grime * .5) * min(tint * 1.25, vec3(1.)) * mix(.62 + .3 * fr, .18, grime); }
         else { totalEmissiveRadiance += mirrored(R, .12 + grime * .5) * (.045 + .75 * fr) * (1. - grime * .7); } }
       #include <lights_physical_fragment>`,
-    emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * (made == 1 ? 0. : rim * .5);',
+    emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * (made == 1 ? 0. : rim * .5); if (made == 7) totalEmissiveRadiance += diffuseColor.rgb * vec3(.3, .13, .07) * (.35 + .65 * rim) * clamp(dot(uSunCol, vec3(.4)), .2, 1.);',
   }, uniforms: { uLook: { value: LOOK } },
 };
 export const propMaterial = patch(paint(), PROPS);

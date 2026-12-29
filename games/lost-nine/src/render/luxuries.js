@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { part, box, ball, cyl, cap, mesh, canvasTexture } from './shared.js';
-import { grubbBody } from './yard.js';
+import { grubb } from './people.js';
 
 /** Things money can buy that make no difference at all. */
 const PI = Math.PI, AT = [12, 1.6];
@@ -10,7 +10,7 @@ export const fez = () => mesh([part(cyl(0.062, 0.085, 0.13, 18), '#b3262a', { p:
 export const tash = () => [-1, 1].flatMap((s) => [part(cap(0.036, 0.11, 8), '#3a2417', { p: [s * 0.075, 0.2, -0.4], r: [0, 0, PI / 2 - s * 0.25] }), part(cap(0.02, 0.06, 8), '#3a2417', { p: [s * 0.17, 0.235, -0.385], r: [0, 0, -s * 0.7] })]);
 
 function bronze() {
-  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#c08a45', roughness: 0.34, metalness: 0.75, emissive: '#3a2408', emissiveIntensity: 0.5 }), him = grubbBody(); him.traverse((o) => { if (o.isMesh) o.material = metal; }); him.userData.b.rotation.x = -2.5; him.userData.a.rotation.z = -0.5; him.scale.setScalar(1.9); him.position.y = 1.35;
+  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#c08a45', roughness: 0.34, metalness: 0.75, emissive: '#3a2408', emissiveIntensity: 0.5 }), him = grubb(); him.traverse((o) => { if (o.isMesh) o.material = metal; }); him.userData.reach(1, [0.34, 1.82, -0.1], [0.9, 0, 0]); him.userData.hold([0.34, 1.82, -0.1], [0.1, 1, 0]); him.userData.reach(-1, [-0.32, 0.99, -0.05], [-1, 0.1, 0.4]); him.scale.setScalar(1.9); him.position.y = 1.35;
   const tex = canvasTexture(512, 160, (c, W, H) => { c.fillStyle = '#b8924e'; c.fillRect(0, 0, W, H); c.fillStyle = '#3a2712'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '400 58px Caprasimo, Georgia, serif'; c.fillText('GRUBB', W / 2, 56); c.font = '600 30px sans-serif'; c.fillText('He said it would hold', W / 2, 116); }), plate = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.39), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.3 })); plate.position.set(0, 0.68, -0.862); plate.rotation.y = PI;
   g.add(mesh([part(box(2.1, 0.22, 2.1, 0.03), '#a9a391', { p: [0, 0.11, 0] }), part(box(1.7, 0.95, 1.7, 0.03), '#c9c3b0', { p: [0, 0.68, 0] }), part(box(1.9, 0.16, 1.9, 0.03), '#a9a391', { p: [0, 1.22, 0] })]), him, plate); g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); return g;
 }

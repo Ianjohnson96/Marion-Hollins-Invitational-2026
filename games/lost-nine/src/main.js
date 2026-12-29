@@ -1,3 +1,4 @@
+import * as people from './render/people.js';
 import '@fontsource/caprasimo/latin-400.css';
 import '@fontsource-variable/familjen-grotesk/wght.css';
 import '@fontsource/special-elite/latin-400.css';
@@ -313,4 +314,4 @@ function tick(dt) {
 }
 if (settings.quality === 'auto') { if (knew && knew.tier !== view.quality) view.setQuality(knew.tier, game, true); autoStart(); }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, HELD, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 40; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
+if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, HELD, people, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 40; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };

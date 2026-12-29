@@ -50,27 +50,6 @@ export function gopher(boss = false) {
   g.userData = { hats, stars, wear(i) { hats.forEach((h, k) => { h.visible = !boss && k === i % hats.length; }); } }; g.userData.wear(0); return g;
 }
 
-const SKINS = ['#eec39a', '#d9a574', '#a8744c', '#7a5236', '#f2cfae'], TOPS = ['#c8402f', '#3f8fc4', '#f0bd3a', '#d86aa0', '#7a58b0', '#4c9c6a', '#f2ead2'], LEGS = ['#e8dcbc', '#5a6b7a', '#8a5a3a', '#c8a24a', '#6f8f6a', '#b0546a'];
-const kits = new Map();
-/** A golfer, dressed with more confidence than taste. */
-export function golfer(n) {
-  const v = n % 24; if (!kits.has(v)) {
-    const skin = SKINS[(v * 7) % 5], top = TOPS[(v * 5) % 7], leg = LEGS[(v * 11) % 6], hat = v % 4, wide = v % 5 === 0 ? 1.25 : 1;
-    const body = [part(cap(0.19, 0.36, 12), top, { p: [0, 1.12, 0], s: [wide, 1, 0.85 * wide] }), part(cyl(0.2, 0.2, 0.08, 14), leg, { p: [0, 0.86, 0], s: [wide, 1, 0.85 * wide] }), part(ball(0.15, 14, 10), skin, { p: [0, 1.62, 0] }), part(ball(0.03, 6, 5), skin, { p: [0, 1.6, -0.155] }), ...eye(-0.052, 1.65, -0.12, 0.022), ...eye(0.052, 1.65, -0.12, 0.022)];
-    for (const y of [1.0, 1.15, 1.3]) if (v % 3 === 0) body.push(part(cyl(0.195, 0.195, 0.045, 14), '#f5f1e2', { p: [0, y, 0], s: [wide, 1, 0.87 * wide] }));
-    if (hat === 0) body.push(part(ball(0.155, 14, 8), '#f5f1e2', { p: [0, 1.7, 0], s: [1, 0.62, 1] }), part(box(0.2, 0.02, 0.14), '#f5f1e2', { p: [0, 1.68, -0.18] })); else if (hat === 1) body.push(part(cyl(0.27, 0.27, 0.02, 18), '#e8d2a4', { p: [0, 1.72, 0] }), part(cyl(0.12, 0.15, 0.13, 14), '#e8d2a4', { p: [0, 1.78, 0] }), part(cyl(0.152, 0.152, 0.035, 14), top, { p: [0, 1.74, 0] })); else if (hat === 2) body.push(part(ball(0.18, 14, 8), leg, { p: [0, 1.73, 0.01], s: [1.1, 0.42, 1.15] }), part(ball(0.04, 8, 6), '#c8402f', { p: [0, 1.82, 0] })); else body.push(part(ball(0.158, 12, 8), ['#6b4a2c', '#d9d4c8', '#2a2320'][v % 3], { p: [0, 1.66, 0.03], s: [1, 0.95, 1] }));
-    if (v % 4 === 1) body.push(part(box(0.14, 0.05, 0.03), ['#6b4a2c', '#d9d4c8'][v % 2], { p: [0, 1.565, -0.145] }));
-    const limb = [part(cap(0.075, 0.6, 8), leg, { p: [0, -0.4, 0] }), part(box(0.13, 0.09, 0.27, 0.03), '#f2ead2', { p: [0, -0.8, -0.05] })], arms = [rod([-0.21, 0, 0], [-0.03, -0.4, -0.3], 0.05, top), rod([0.21, 0, 0], [0.03, -0.4, -0.3], 0.05, top), part(ball(0.06, 8, 6), skin, { p: [0, -0.42, -0.31] }), rod([0, -0.35, -0.29], [0, -1.2, -0.6], 0.012, '#c3cacd', 5), part(box(0.05, 0.06, 0.13), '#5d6266', { p: [0, -1.22, -0.63] })];
-    kits.set(v, { body: mesh(body), leg: mesh(limb), arms: mesh(arms) });
-  }
-  const K = kits.get(v), legs = [-0.09, 0.09].map((x) => { const l = K.leg.clone(); l.position.set(x, 0.86, 0); return l; }), arms = K.arms.clone(), torso = new THREE.Group(); arms.position.set(0, 1.32, 0); torso.add(K.body.clone(), arms); const g = group(torso, ...legs); g.userData = { torso, arms, legs, p: Math.random() * 6 }; return g;
-}
-export function poseGolfer(o, q, t) {
-  const { torso, arms, legs, p } = o.userData, w = q.riding ? 0 : Math.min(1, (q.pace ?? 0) / 1.5), st = t * 7 + p; legs[0].rotation.x = q.riding ? -1.3 : Math.sin(st) * 0.55 * w; legs[1].rotation.x = q.riding ? -1.3 : -Math.sin(st) * 0.55 * w;
-  const s = q.swing, k = s > 0.6 ? (1 - s) / 0.4 : s / 0.6, back = s > 0.6 ? -k : s > 0 ? 1 - k * 2 + 0 : 0; torso.rotation.y = s > 0 ? back * 1.5 : Math.sin(t * 0.8 + p) * 0.08; arms.rotation.set(s > 0 ? -Math.abs(back) * 1.6 : 0, 0, s > 0 ? back * 0.5 : 0);
-  const f = Math.min(1, (q.flop ?? 0) * 2.5); o.rotation.x = f * 1.45; o.position.y += f * 0.14; if (q.state === 'cheer') { arms.rotation.x = -2.4 + Math.sin(t * 9) * 0.3; o.position.y += Math.abs(Math.sin(t * 7 + p)) * 0.12; }
-}
-
 /** A tame whirlwind, on wages. */
 export function tornado() {
   const g = new THREE.CylinderGeometry(1.5, 0.18, 4.2, 22, 14, true); g.translate(0, 2.1, 0);

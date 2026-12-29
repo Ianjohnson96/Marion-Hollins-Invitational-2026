@@ -3,6 +3,7 @@ import { ball, box, canvasTexture, cap, cyl, mesh, part, propMaterial, rod, stil
 import { bunting, flowersIn, pane, pitched, walls } from './buildings.js';
 import { cart, machine } from './machines.js';
 import { HELD, eye, group } from './models.js';
+import { grubb as grubbBody } from './people.js';
 import { onShow } from './handtools.js';
 import { cone, hardHat, kevinBody, kevinEyes, tornado } from './folk.js';
 import { STALLS } from '../data/upgrades.js';
@@ -96,18 +97,6 @@ const STATION = {
 };
 const RED = ['#c8402f', '#a8322a'];
 
-/** Forty years in the same overall. */
-export function grubbBody() {
-  const suit = '#46617a', skin = '#e2a988', hair = '#eeeae0', torso = mesh([
-    part(ball(0.31, 18, 14), suit, { p: [0, 1.0, 0], s: [1, 1.12, 0.92] }), part(cap(0.23, 0.22, 14), suit, { p: [0, 1.22, 0], s: [1.12, 1, 0.9] }), part(cyl(0.315, 0.315, 0.06, 18), '#6b4a2c', { p: [0, 0.86, 0], s: [1, 1, 0.92] }), part(box(0.07, 0.07, 0.03), '#d9b04a', { p: [0, 0.86, -0.29] }), part(box(0.2, 0.17, 0.03), dim(suit, 0.8), { p: [0.09, 1.2, -0.235], r: [-0.12, 0, 0] }), rod([0.05, 1.2, -0.26], [0.05, 1.34, -0.25], 0.012, '#c8402f'), rod([0.1, 1.2, -0.26], [0.1, 1.33, -0.25], 0.01, STEEL),
-    part(box(0.05, 0.32, 0.02), STEEL, { p: [-0.2, 0.95, 0.27], r: [0, 0, 0.3] }), part(torus(0.05, 0.018, PI * 1.5, 12), STEEL, { p: [-0.25, 1.12, 0.27] }), part(ball(0.13, 8, 6), '#b8433a', { p: [0.2, 0.86, 0.24], s: [0.7, 1.2, 0.4] })]);
-  const head = mesh([part(ball(0.175, 18, 14), skin, { p: [0, 0, 0] }), part(ball(0.06, 12, 10), '#d5866c', { p: [0, -0.02, -0.18] }), part(ball(0.05), skin, { p: [-0.175, 0, 0] }), part(ball(0.05), skin, { p: [0.175, 0, 0] }), ...eye(-0.062, 0.045, -0.145, 0.028), ...eye(0.062, 0.045, -0.145, 0.028), ...[-1, 1].flatMap((s) => [part(cap(0.026, 0.07, 8), hair, { p: [s * 0.068, 0.092, -0.16], r: [0, 0, PI / 2 + s * 0.32] }), part(cap(0.042, 0.11, 8), hair, { p: [s * 0.065, -0.075, -0.165], r: [0, 0, PI / 2 + s * 0.42] }), part(ball(0.065, 8, 6), hair, { p: [s * 0.15, 0.02, 0.06], s: [0.6, 1, 1] })]),
-    part(ball(0.2, 16, 8), '#6f5f48', { p: [0, 0.11, 0.015], s: [1.05, 0.48, 1.12] }), part(box(0.27, 0.025, 0.16, 0.012), '#5d4f3b', { p: [0, 0.095, -0.2], r: [0.12, 0, 0] }), part(ball(0.022, 8, 6), '#5d4f3b', { p: [0, 0.2, 0.01] }), rod([0.17, 0.08, -0.04], [0.19, 0.12, 0.1], 0.012, '#e8b22c')]);
-  const arm = (s) => mesh([rod([0, 0, 0], [s * 0.05, -0.27, -0.03], 0.07, suit), rod([s * 0.05, -0.27, -0.03], [s * 0.03, -0.5, -0.12], 0.06, skin), part(ball(0.075, 10, 8), skin, { p: [s * 0.03, -0.54, -0.13] }), ...(s > 0 ? [part(box(0.05, 0.34, 0.025), STEEL, { p: [0.03, -0.62, -0.25], r: [1.0, 0, 0] }), part(torus(0.055, 0.02, PI * 1.5, 12), STEEL, { p: [0.03, -0.72, -0.41], r: [1.0, 0, 0] })] : [])]);
-  const leg = () => mesh([part(cap(0.1, 0.24, 8), suit, { p: [0, -0.2, 0] }), part(cyl(0.105, 0.1, 0.34, 12), '#3f5a3a', { p: [0, -0.52, 0] }), part(box(0.17, 0.12, 0.32, 0.05), '#3f5a3a', { p: [0, -0.68, -0.06] })]);
-  const a = arm(-1), b = arm(1), l = leg(), r = leg(), body = group(torso, head, a, b), g = group(body, l, r); head.position.set(0, 1.62, -0.02); a.position.set(-0.29, 1.36, 0); b.position.set(0.29, 1.36, 0); l.position.set(-0.12, 0.76, 0); r.position.set(0.12, 0.76, 0); g.userData = { body, head, a, b, l, r }; return g;
-}
-
 /** A tool locker, for the tees. */
 const locker = () => [part(box(1.3, 1.75, 0.5), '#4f7f68', { p: [0, 0.9, 0] }), part(box(1.4, 0.07, 0.62), '#35584a', { p: [0, 1.82, 0], r: [0.05, 0, 0] }), ...[-1, 0, 1].flatMap((i) => [part(box(0.38, 1.5, 0.03), i ? '#5f9179' : STALLS.club.tint, { p: [i * 0.42, 0.95, 0.25] }), ...[0, 1, 2].map((k) => part(box(0.22, 0.02, 0.02), '#2d4a3e', { p: [i * 0.42, 1.5 - k * 0.07, 0.27] })), part(ball(0.03), '#e8c860', { p: [i * 0.42 + 0.13, 0.95, 0.28] })]), part(box(0.5, 0.4, 0.4), '#8a6242', { p: [1.0, 0.2, 0.05] }), rod([-0.5, 1.8, -0.1], [-0.42, 2.25, -0.1], 0.02, '#c79a5a'), part(ball(0.1, 10, 8), '#6f5f48', { p: [-0.42, 2.27, -0.1], s: [1, 0.5, 1.1] })];
 
@@ -177,9 +166,11 @@ export function createYard(view, scene, world) {
       const near = Math.hypot(C.x - YARD.x, C.z - YARD.z), t = view.t; root.visible = near < 120; cupboards.visible = game.stats.shopRange > 0 && cupboards.count > 0; if ((seen -= dt) < 0) { seen = 0.4; let n = 0; for (const s of spots) if (Math.hypot(s.x - C.x, s.z - C.z) < 62) cupboards.setMatrixAt(n++, s.m); cupboards.count = n; cupboards.instanceMatrix.needsUpdate = true; } if (!root.visible) return; if ((look -= dt) < 0) { look = 0.3; this.dress(game); const c = near < 38; root.traverse((o) => { if (o.isMesh && o.material === propMaterial) o.castShadow = c; }); litter.visible = near < 75; for (const q of parked) if (q?.g) q.g.visible = near < 95; }
       for (const limb of LIMBS) { const S = slots[limb], U = S.g.userData; if (S.pop > 0) { S.pop = Math.max(0, S.pop - dt * 2.4); const k = Math.sin((1 - S.pop) * 9) * S.pop; S.g.scale.set(1 + k * 0.03, 1 - k * 0.06, 1 + k * 0.03); } for (const m of S.g.children) if (m.userData.tool) m.visible = near < 45 && (m.userData.tool !== view.toolKey || game.player.tool === 1); if (near < 50) { if (U.steam && Math.random() < dt * 2.2) view.smoke(S.g, U.steam); if (U.smoke && Math.random() < dt * 1.5) view.smoke(S.g, U.smoke); if (U.clive) { U.clive.rotation.y += dt * 9; U.clive.children[0].material.uniforms.t.value = t; } } }
       const q = game.grubb, U = grubb.userData, w = Math.min(1, q.pace), jump = Math.sin(q.jolt * PI) * 0.22; step += q.pace * dt * 4.6; say = q.sayFor > 0 ? say + dt : 0; grubb.visible = near < 80; if (!grubb.visible) return;
-      grubb.position.set(q.x, y(q.x, q.z) + jump + Math.abs(Math.sin(step)) * 0.03 * w, q.z); grubb.rotation.set(0, q.yaw, Math.sin(step) * 0.05 * w); U.l.rotation.x = Math.sin(step) * 0.55 * w; U.r.rotation.x = -Math.sin(step) * 0.55 * w;
-      const talk = say ? Math.sin(say * 13) * 0.05 * Math.min(1, q.sayFor) : 0, bang = q.busy ? Math.max(0, Math.sin(t * 5.2)) : 0; U.head.rotation.set(talk + (q.busy ? 0.22 : 0), Math.sin(t * 0.7) * 0.12, Math.sin(t * 0.5) * 0.04 + (q.jolt > 0 ? 0.12 : 0)); U.head.position.y = 1.62 + Math.max(0, jump) * 0.5;
-      U.a.rotation.set(-Math.sin(step) * 0.5 * w - (say && !q.busy ? 0.5 + Math.sin(say * 3) * 0.35 : 0), 0, -0.12 - q.jolt * 1.2); U.b.rotation.set(Math.sin(step) * 0.5 * w - (q.busy ? 0.7 + bang * 0.9 : 0), 0, 0.12 + q.jolt * 1.2); U.body.rotation.x = q.busy ? 0.1 : 0.04;
+      grubb.position.set(q.x, y(q.x, q.z) + jump + Math.abs(Math.sin(step)) * 0.03 * w, q.z); grubb.rotation.set(0, q.yaw, Math.sin(step) * 0.05 * w); U.stride(step, w);
+      const chat = say > 0, bang = q.busy ? Math.max(0, Math.sin(t * 5.2)) : 0, b = U.bones, jolt = Math.max(0, q.jolt), arm = Math.sin(step) * 0.2 * w; U.face(t, chat ? 1 : 0);
+      b.head.rotation.set((chat ? Math.sin(say * 13) * 0.05 : 0) - (q.busy ? 0.3 : 0), Math.sin(t * 0.7) * 0.12, Math.sin(t * 0.5) * 0.04 + jolt * 0.12); b.spine.rotation.set(q.busy ? -0.2 : 0.03, arm * 0.3, 0);
+      const R = jolt > 0.05 ? [0.5, 1.45 + jolt * 0.2, -0.1] : q.busy ? [0.17, 0.96 + bang * 0.4, -0.42 + bang * 0.12] : [0.27, 0.8, -0.06 + arm], L = jolt > 0.05 ? [-0.5, 1.45 + jolt * 0.2, -0.1] : q.busy ? [-0.12, 0.98, -0.42] : chat ? [-0.3 - Math.sin(say * 3) * 0.05, 1.14 + Math.sin(say * 5) * 0.09, -0.3] : [-0.3, 0.99, -0.05];
+      U.reach(1, R, [0.8, -0.5, 0.4]); U.reach(-1, L, chat || q.busy ? [-0.8, -0.6, 0.3] : [-1, 0.1, 0.4]); U.hold(R, q.busy ? [0, 0.3 + bang * 0.8, -0.8 + bang * 0.6] : jolt > 0.05 ? [0.3, 1, 0] : [0, -0.8, -0.6]);
       if (q.busy && near < 14 && bang > 0.98 && Math.random() < 0.4) view.particles.add(q.x - Math.sin(q.yaw) * 0.6, grubb.position.y + 1.0, q.z - Math.cos(q.yaw) * 0.6, (Math.random() - 0.5) * 2, 1.6, (Math.random() - 0.5) * 2, { color: '#ffd76a', size: 0.06, kind: 2, life: 0.35, gravity: 5 });
     },
   };

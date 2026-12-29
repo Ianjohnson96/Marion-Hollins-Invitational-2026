@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import * as M from './models.js';
 import { ball, part } from './shared.js';
 import { tash } from './luxuries.js';
-import { crowd, kevinBody, kevinEyes, hardHat, cone, bird, flap, gopher, golfer, poseGolfer, tornado, KEVIN_COLS } from './folk.js';
+import { crowd, kevinBody, kevinEyes, hardHat, cone, bird, flap, gopher, tornado, KEVIN_COLS } from './folk.js';
+import { golfer, poseGolfer } from './people.js';
 import { cart } from './machines.js';
 import { S, WATER_Y } from '../sim/hole.js';
 import { lerp, turn } from '../sim/rng.js';
@@ -51,7 +52,7 @@ export function createCast(view, scene, world) {
       H.drones.forEach((k, i) => { const o = drones[i], low = k.leaf >= 0 && Math.hypot(k.tx - k.x, k.tz - k.z) < 1.2, hy = Math.max(y(k.x, k.z), 0) + (low ? 0.9 : 2.3) + Math.sin(t * 2.2 + i) * 0.1; o.position.set(k.x, lerp(o.position.y || hy, hy, 1 - Math.exp(-5 * dt)), k.z); o.rotation.set(-0.16, k.yaw, Math.sin(t * 1.7 + i) * 0.06); for (const q of o.userData.props) q.rotation.y += dt * 42; o.userData.sack.scale.setScalar(0.35 + k.load / 14 * 0.75); o.visible = near(k, C, 110); });
       fit(winds, H.tornadoes.length, () => tornado());
       H.tornadoes.forEach((k, i) => { const o = winds[i]; o.position.set(k.x, y(k.x, k.z), k.z); o.rotation.y = turn(o.rotation.y, k.yaw, 0.1); o.userData.mat.uniforms.t.value = t + i * 3; if (near(k, C, 80) && Math.random() < dt * 40) { const a = t * 9 + i, r = 0.3 + Math.random(); P.add(k.x + Math.cos(a) * r, o.position.y + r * 2, k.z + Math.sin(a) * r, -Math.sin(a) * 5, 2, Math.cos(a) * 5, { color: ['#d8571f', '#e8952a', '#a9b654', '#d8ccb0'][i % 4], size: 0.13, life: 0.8, gravity: 0 }); } });
-      const n0 = H.menders[0]; nigel.visible = !!n0 && near(n0, C, 110); if (nigel.visible) { nigel.position.set(n0.x, y(n0.x, n0.z), n0.z); nigel.rotation.set(0, n0.yaw, 0); const on = n0.at && !n0.at.done; poseGolfer(nigel, { pace: on ? 0 : n0.pace, swing: on ? (t * 1.7) % 1 : 0 }, t); if (on && Math.random() < dt * 5) fx.burst(n0.at.x, nigel.position.y + 0.6, n0.at.z, 2, ['#d9b482', '#e8dcbc'], 1.6); }
+      const n0 = H.menders[0]; nigel.visible = !!n0 && near(n0, C, 110); if (nigel.visible) { nigel.position.set(n0.x, y(n0.x, n0.z), n0.z); nigel.rotation.set(0, n0.yaw, 0); const on = n0.at && !n0.at.done; poseGolfer(nigel, { pace: on ? 0 : n0.pace, state: on ? 'mend' : 'walk' }, t); if (on && Math.random() < dt * 5) fx.burst(n0.at.x, nigel.position.y + 0.6, n0.at.z, 2, ['#d9b482', '#e8dcbc'], 1.6); }
       const g0 = H.gophers[0]; mate.visible = !!g0; if (g0) { mate.position.set(g0.x, y(g0.x, g0.z) + Math.abs(Math.sin(t * 10)) * (g0.pace ? 0.1 : 0.02), g0.z); mate.rotation.y = g0.yaw; mate.rotation.x = g0.chew > 0.3 ? 0.4 : 0; mate.userData.stars.visible = false; }
 
       // Golfers
@@ -61,7 +62,7 @@ export function createCast(view, scene, world) {
         if (close) { o.position.set(g.x, y(g.x, g.z) + (g.riding ? -0.1 : 0), g.z); o.rotation.set(0, g.yaw, 0); poseGolfer(o, g, t); if (g.riding) { R.position.set(g.x, y(g.x, g.z), g.z); R.rotation.y = g.yaw; } }
         const b = g.ball; if (b && near(b, C, 120)) { balls.add(b.x, y(b.x, b.z) + b.y + 0.05, b.z, 0, 1 + b.y * 0.12); if (!b.rest) P.add(b.x, y(b.x, b.z) + b.y, b.z, 0, 0, 0, { color: '#ffffff', size: 0.07, kind: 1, life: 0.35, gravity: 0, alpha: 0.5 }); }
       }
-      for (const [g, o] of players) if (!seen.has(g)) { scene.remove(o, o.userData.ride); players.delete(g); }
+      for (const [g, o] of players) if (!seen.has(g)) { o.userData.free(); scene.remove(o, o.userData.ride); players.delete(g); }
       for (const b of game.guests.lost) if (near(b, C, 60)) { balls.add(b.x, y(b.x, b.z) + 0.08, b.z, 0, 1.7); if (Math.random() < dt * 2) P.add(b.x + rand(0.1), y(b.x, b.z) + 0.2, b.z + rand(0.1), 0, 0.5, 0, { color: '#ffffff', size: 0.16, kind: 2, life: 0.7, gravity: 0 }); }
       balls.end();
 

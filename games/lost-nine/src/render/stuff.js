@@ -2,7 +2,7 @@
  * What a thing is made of, told by its colour, so that a tool is steel, ash and leather and not six colours of plastic.
  * Anything not named here is ordinary paint. The shader that draws each one is in shared.js.
  */
-export const STUFF = { paint: 0, metal: 1, wood: 2, rubber: 3, gloss: 4, leather: 5, cloth: 6 };
+export const STUFF = { paint: 0, metal: 1, wood: 2, rubber: 3, gloss: 4, leather: 5, cloth: 6, /** and what people are made of, which has to be asked for by name */ skin: 7, knit: 8, argyle: 9, stripe: 10, hair: 11, eye: 12, plaid: 13 };
 const MADE = {
   metal: '#aeb7ba #d3dbde #c3cbce #b9c1c4 #8c9498 #6d767a #aeb6ba #c3cacd #7d868a #565d60 #5d6266 #55595c #f4f9fa #4d5254 #f4cf5a #d99f1f #c9a24a #c9ced0',
   wood: '#b58a56 #8a6242 #77604a #7d5a38 #6b4a2c #5c4330 #6b4d36 #a8845c #8a6a48 #6d4c34 #9a744a',

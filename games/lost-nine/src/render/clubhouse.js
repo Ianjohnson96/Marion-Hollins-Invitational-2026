@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DOORS, PLAN, WALLS } from '../data/clubhouse.js';
 import { ball, box, cap, cyl, mesh, part, rod, roomMaterial, torus } from './shared.js';
+import { baked, bust, person } from './people.js';
 import { group, sign } from './models.js';
 import { bunting, flowersIn, clockFace, clubs, pitched } from './buildings.js';
 
@@ -29,13 +30,20 @@ const card = (rows, w, h, p, yaw = 0, o = {}) => { const s = sign(rows, { w, h, 
 
 /** Somebody from the committee, sitting down. They have been sitting down since 1987. */
 function sitter(x, z, yaw, i) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, y, b) => [x + a * c + b * s, y + Y, z - a * s + b * c], coat = ['#33475e', '#4d5b3c', '#6b3a3a', '#4a4452', '#5b4a35'][i % 5], skin = ['#eec39a', '#d9a574', '#a8744c', '#f2cfae'][i % 4], hair = ['#eeeae0', '#b9b4a8', '#8d8478'][i % 3];
-  return [part(cap(0.19, 0.3, 10), coat, { p: at(0, 0.82, 0) }), part(ball(0.145, 14, 10), skin, { p: at(0, 1.3, 0) }), part(ball(0.035, 8, 6), skin, { p: at(0, 1.29, 0.145) }), ...[-0.05, 0.05].map((q) => part(ball(0.022, 6, 5), '#26201c', { p: at(q, 1.33, 0.125) })), part(ball(0.15, 12, 8), hair, { p: at(0, 1.36, -0.03), s: [1, 0.8, 1] }), part(box(0.17, 0.045, 0.05, 0.02), hair, { p: at(0, 1.245, 0.135), r: [0, yaw, 0] }), part(box(0.07, 0.2, 0.03, 0.01), [RED, GOLD, '#7fb0c8'][i % 3], { p: at(0, 1.0, 0.18), r: [0, yaw, 0] }),
-    rod(at(-0.2, 1.0, 0), at(-0.14, 0.78, 0.34), 0.05, coat), rod(at(0.2, 1.0, 0), at(0.14, 0.78, 0.34), 0.05, coat), part(ball(0.05, 8, 6), skin, { p: at(-0.12, 0.79, 0.38) }), part(ball(0.05, 8, 6), skin, { p: at(0.12, 0.79, 0.38) }), rod(at(-0.09, 0.52, 0.05), at(-0.09, 0.5, 0.4), 0.075, '#4a4d4c'), rod(at(0.09, 0.52, 0.05), at(0.09, 0.5, 0.4), 0.075, '#4a4d4c'), rod(at(-0.09, 0.5, 0.4), at(-0.09, 0.05, 0.42), 0.06, '#4a4d4c'), rod(at(0.09, 0.5, 0.4), at(0.09, 0.05, 0.42), 0.06, '#4a4d4c')];
+  const she = i % 3 === 1, hair = ['#eeeae0', '#cfcabd', '#a39a8c'][i % 3], g = person({
+    skin: ['#efc6a2', '#dca67c', '#ab7850', '#f3d3b8'][i % 4], hair, eyes: ['#4a7a9a', '#5d4a2c', '#4f7a4a'][i % 3], top: '#f2ecda', over: ['#33475e', '#4d5b3c', '#6b3a3a', '#4a4452', '#5b4a35'][i % 5], overWeave: i % 2 ? 'knit' : 'argyle', sleeve: 'long', legs: ['#4a4d4c', '#5a4a3a', '#3c4a5a'][i % 3], shoe: '#4a3626', toe: '#3a2a1e', glove: false,
+    style: she ? ['bun', 'curly', 'bob'][(i >> 1) % 3] : ['ring', 'short', 'parting'][(i >> 1) % 3], moustache: she ? 0 : 1.45, beard: i % 5 === 3 ? 0.9 : 0, glasses: i % 2 ? '#2a2320' : null, belly: [0.9, 0.25, 0.5, 1.1][i % 4], brow: she ? 0.8 : 1.6, smile: i % 3 ? 0.3 : -0.5, sleepy: [0.62, 0.95, 0.5, 1.25][i % 4], nose: [1.3, 1, 1.15][i % 3], lips: she ? '#b8453f' : null, wide: she ? 0.95 : 1.04,
+    extras: [[part(box(0.034, 0.2, 0.012, 0.004), [RED, GOLD, '#7fb0c8'][i % 3], { p: [0, 1.27, -0.135], r: [0.1, 0, 0] }), 'spine'], [part(box(0.03, 0.028, 0.018, 0.006), [RED, GOLD, '#7fb0c8'][i % 3], { p: [0, 1.385, -0.098] }), 'spine']],
+  }), U = g.userData; U.sit(); U.bones.hips.position.y = 0.55; U.bones.spine.rotation.x = [-0.05, 0.12, -0.12][i % 3]; U.bones.head.rotation.set([0, -0.4, 0.1, -0.15][i % 4], [0.2, -0.3, 0.05, 0.35, -0.15][i % 5], i % 4 === 3 ? 0.28 : 0);
+  U.reach(1, [0.14, 1.08, -0.34], [0.8, -0.6, 0.3]); U.reach(-1, i % 4 === 1 ? [-0.06, 1.5, -0.2] : [-0.14, 1.08, -0.34], [-0.8, -0.6, 0.3]); U.bones.prop.scale.setScalar(0.001);
+  g.position.set(x, Y, z); g.rotation.y = yaw + PI; return [baked(g)];
 }
 const chair = (x, z, yaw, col = WOOD) => { const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, y, b) => [x + a * c + b * s, y + Y, z - a * s + b * c]; return [part(box(0.44, 0.06, 0.42, 0.02), col, { p: at(0, 0.44, 0), r: [0, yaw, 0] }), part(box(0.44, 0.5, 0.05, 0.02), col, { p: at(0, 0.74, -0.2), r: [0, yaw, 0] }), ...[[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]].map(([a, b]) => rod(at(a, 0, b), at(a, 0.42, b), 0.022, DARK, 5))]; };
 /** A captain, in oils. They all have the same moustache. It is handed down. */
-const portrait = (x, y, z, yaw, i) => { const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b, d) => [x + a * c + d * s, y + b, z - a * s + d * c], r = [0, yaw, 0]; return [part(box(0.62, 0.78, 0.06, 0.02), GOLD, { p: at(0, 0, 0), r }), slab(0.5, 0.66, 0.02, ['#3c4a3f', '#4a3c34', '#34424e'][i % 3], at(0, 0, 0.03), r), part(ball(0.11, 12, 8), ['#e2b48c', '#c98f62', '#a8744c'][i % 3], { p: at(0, 0.08, 0.045), s: [1, 1.2, 0.2], r }), part(ball(0.2, 12, 8), ['#7a2f2a', '#2c4a63', '#3f5a3a'][i % 3], { p: at(0, -0.22, 0.04), s: [1, 0.6, 0.12], r }), part(box(0.14, 0.035, 0.02, 0.008), '#eeeae0', { p: at(0, 0.035, 0.075), r }), part(box(0.2, 0.05, 0.02, 0.008), ['#eeeae0', '#6b4a2c', '#2a2320'][i % 3], { p: at(0, 0.19, 0.05), r })]; };
+const portrait = (x, y, z, yaw, i) => {
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b, d) => [x + a * c + d * s, y + b, z - a * s + d * c], r = [0, yaw, 0], g = bust({ skin: ['#efc6a2', '#c98f64', '#ab7850'][i % 3], hair: ['#eeeae0', '#6b4a2c', '#2a2320'][i % 3], top: '#f2ecda', over: ['#7a2f2a', '#2c4a63', '#3f5a3a'][i % 3], overWeave: 'knit', sleeve: 'long', style: ['ring', 'parting', 'short'][i % 3], moustache: 1.6, beard: i % 2 ? 1 : 0, brow: 1.7, frown: 0.2, smile: -0.5, belly: 0.3, nose: 1.25, glove: false, hat: i % 3 === 1 ? 'bowler' : null, hatCol: '#26262a', hatTrim: '#4a4d4c', sleepy: 0.6 });
+  g.scale(1.02, 1.02, 0.14); g.rotateY(yaw); g.translate(...at(0, 0.02, 0.055)); return [part(box(0.62, 0.78, 0.06, 0.02), GOLD, { p: at(0, 0, 0), r }), slab(0.5, 0.66, 0.02, ['#3c4a3f', '#4a3c34', '#34424e'][i % 3], at(0, 0, 0.03), r), g];
+};
 const lamp = (x, z, col = RED) => [rod([x, TOP, z], [x, TOP - 0.55, z], 0.012, '#3a3d3f', 5), part(cyl(0.06, 0.26, 0.2, 18), col, { p: [x, TOP - 0.62, z] }), part(ball(0.08, 10, 8), '#fff3c4', { p: [x, TOP - 0.72, z] })];
 
 function shopRoom() {
@@ -49,7 +57,7 @@ function shopRoom() {
   // Bags of clubs by the window, a mat, and a rail of shirts under the glass
   ps.push(...clubs(6.72, 2.68, '#3f86b8', Y, 0.08), ...clubs(6.72, 3.15, RED, Y, 0.1), part(box(1.3, 0.02, 0.8, 0.005), '#7a2f2a', { p: [3.4, Y + 0.02, 2.95] }), part(box(1.1, 0.022, 0.62, 0.005), '#a8483a', { p: [3.4, Y + 0.022, 2.95] }));
   // Behind the counter: the Secretary's cousin, who only came in for directions
-  ps.push(...sitter(6.28, 0.95, -PI / 2, 6).map((q) => q.translate(0, 0.32, 0)), part(cyl(0.2, 0.2, 0.06, 14), RED, { p: [6.3, Y + 0.74, 0.95] }), part(cyl(0.035, 0.035, 0.7, 8), '#8f989c', { p: [6.3, Y + 0.36, 0.95] }), part(cyl(0.2, 0.22, 0.04, 14), '#8f989c', { p: [6.3, Y + 0.02, 0.95] }));
+  ps.push(...sitter(6.28, 0.95, -PI / 2, 8).map((q) => q.translate(0, 0.32, 0)), part(cyl(0.2, 0.2, 0.06, 14), RED, { p: [6.3, Y + 0.74, 0.95] }), part(cyl(0.035, 0.035, 0.7, 8), '#8f989c', { p: [6.3, Y + 0.36, 0.95] }), part(cyl(0.2, 0.22, 0.04, 14), '#8f989c', { p: [6.3, Y + 0.02, 0.95] }));
   ps.push(...lamp(3.6, 1.2), ...lamp(5.5, 1.2), ...portrait(5.4, Y + 2.05, M + 0.14, 0, 1)); return ps;
 }
 function lockerRoom() {
