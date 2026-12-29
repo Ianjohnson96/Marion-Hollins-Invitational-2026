@@ -1,4 +1,4 @@
-import { PLAN, roomAt } from '../data/clubhouse.js';
+import { PLAN, ROOMS, roomAt } from '../data/clubhouse.js';
 import { DAYS, dayOf } from '../data/golf.js';
 import { BAYS, BOARD, COURSES, frontOf, spotOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
@@ -26,7 +26,8 @@ const ALONE = /** how fast a job goes with nobody helping, against one person ha
 const PARADE = 40;
 export function createGame(data = null) {
   const courses = data?.courses ?? 0, course = COURSES[courses % COURSES.length], log = data?.log ?? {}, world = createWorld(course, log);
-  const [sx, sz] = data?.spot ?? course.start;
+  // Somewhere that has since had a wall put round it is no place to wake up.
+  const club = course.buildings.club, [ox, oz] = data?.spot ?? course.start, room = roomAt(ox - club.x, oz - club.z), shut = Math.abs(ox - club.x) < PLAN.x + 0.4 && oz - club.z > PLAN.back - 0.4 && oz - club.z < PLAN.front + 0.4 && !(room && data?.built?.[ROOMS[room].job]), [sx, sz] = shut ? course.start : [ox, oz];
   const game = {
     world, course, holes: world.holes, courses,
     cash: data?.cash ?? 0, owned: { root: 1, ...(data?.owned ?? {}) }, built: data?.built ?? {}, /** the special fitted at each station */ specials: data?.specials ?? {}, /** building work paid for: { id: seconds done } */ sites: data?.sites ?? {},

@@ -143,7 +143,7 @@ function layoutOf(def) {
       if (pond && pondEdge(pond, x, z, def.seed) > 0) s = S.WATER;
       const court = inYard(x, z); if (court || (def.paths && s !== S.WATER && onPath(x, z))) s = S.PATH;
       else if (s !== S.WATER) for (const b of def.bunkers ?? []) if (blobEdge(b, x, z, def.seed + 21) > 0) s = S.BUNKER;
-      surface[c] = s;
+      surface[c] = s; if (def.stands?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.1)) continue;
       if (def.bare && (s === S.FAIRWAY || s === S.FRINGE) && def.bare.some((q) => blobEdge(q, x, z, def.seed + 71, 0.7) > 0)) kind[c] = K.BARE;
       else if (s === S.WATER) kind[c] = K.ALGAE;
       else if (s === S.PATH) kind[c] = court ? K.MOSS : K.DIRT;

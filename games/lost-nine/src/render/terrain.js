@@ -55,7 +55,7 @@ const GROUND = /* glsl */`
   forest *= .62 + .9 * blade;
   if (c.surf < .5) {
     // Light rough between the holes: shaggy, a little dry, and never mown.
-    vec3 rough = mix(${glc('#5a6f3a')}, ${glc('#74803f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.08, 1.02, .78), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
+    vec3 rough = mix(${glc('#4b7036')}, ${glc('#66853f')}, n1 * .55 + vnoise(xz * .21) * .45) * mix(vec3(.58, .62, .5), vec3(1.42, 1.36, 1.2), smoothstep(.16, .72, blade)); rough = mix(rough, rough * vec3(1.05, 1.02, .82), smoothstep(.55, .8, vnoise(xz * .4 + 9.)) * .6);
     col = mix(forest, rough, smoothstep(-.8, 1.6, landAt(xz).y + (n2 - .5) * 1.6));
   }
   else if (c.surf > 4.5 && c.surf < 5.5) {

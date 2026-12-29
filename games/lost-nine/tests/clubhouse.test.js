@@ -26,4 +26,10 @@ describe('the clubhouse', () => {
   it('has a floor to stand on, a step up from the grass', () => { const g = upTo('proshop'); expect(g.world.deck(C.x + 3.4, C.z + 1)).toBeGreaterThan(g.world.y(C.x + 3.4, C.z + 1)); expect(g.world.deck(C.x, C.z + 9)).toBeNull(); });
   it('lets you out again from every room, whatever is built', () => { const g = upTo('door'); put(g, -3.4, 0.4); expect(walk(g, [[-3.4, -3], [3.4, -3], [3.4, 2.4], [3.4, 7]])).toBe(true); expect(g.indoors()).toBe(false); });
   it('leaves a finished lawn finished when an old game is opened', () => { const g = createGame(), lawn = g.holes[g.course.lawn - 1]; g.logOf(g.course.lawn).finished = true; expect(createGame(restore(serialize(g))).percent(g.course.lawn)).toBe(100); expect(lawn.def.grounds).toBe(true); });
+  it('never leaves you walled in by an old save', () => {
+    for (const x of [-5, 0, 5]) for (const z of [-4, 1, 3]) for (const id of ['windows', 'proshop', 'lockers', 'veranda', 'door']) {
+      const g = upTo(id); put(g, x, z); const b = createGame(restore(serialize(g))); b.step(0.05, { yaw: 0 }); if (!b.indoors()) { const [u, v] = at(b); expect(Math.abs(u) > 7 || v > 3.5 || v < -5.3, `${id} ${x} ${z}`).toBe(true); continue; }
+      expect(walk(b, at(b)[1] < -1 ? [...(x > 2 ? [[2.4, -4.35]] : []), [3.4, -3], [3.4, 2.4], [3.4, 7]] : at(b)[0] < -2.4 ? [[-4, 0.9], [-3.4, 0.4], [-3.4, -3], [3.4, -3], [3.4, 2.4], [3.4, 7]] : at(b)[0] < 2.4 ? [[1.4, 1.2], [0.8, 2.6], [0, 2.9], [0, 7]] : [[3.4, 2.4], [3.4, 7]]), `${id} ${x} ${z}`).toBe(true);
+    }
+  });
 });

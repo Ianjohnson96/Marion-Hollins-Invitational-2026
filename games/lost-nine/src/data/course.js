@@ -63,7 +63,7 @@ const f = Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, front
 export const GROUNDS = {
   id: LAWN, grounds: true, name: 'The Clubhouse', par: 0, yards: 0, seed: 101, pay: 2.2, tough: 1, flower: 'daisy', landmark: 'club', tee: [0, 0], turn: 0,
   note: 'Closed for a fortnight. That was 1987.', sign: '', spine: [[0, 0, 28], [0.5, 0, 28]], mark: [0, 400],
-  tall: 0.34, leaves: 520, leafPay: 0.16, trailer: [11, 9], footprints: Object.values(BUILDINGS).map((b) => [b.x, b.z, b.hw, b.hd, !!b.round]).concat(Object.values(STATIONS).map((b) => [b.x, b.z, b.hw, b.hd, false])), yard: YARD,
+  tall: 0.34, leaves: 520, leafPay: 0.16, trailer: [11, 9], footprints: Object.values(BUILDINGS).map((b) => [b.x, b.z, b.hw, b.hd, !!b.round]).concat(Object.values(STATIONS).map((b) => [b.x, b.z, b.hw, b.hd, false])), yard: YARD, /** bare ground where the big machines stand */ stands: BAYS.filter((b) => b[3]).map(spotOf),
   paths: [[f.club, [0, -7], [3.6, -2], f.fountain], [[0, -7], [9, -3], f.barn], [[0, -7], [-4.8, -4.6]], [f.fountain, [3.4, 11], f.shop]], pathWidth: 1.25, plazas: [[5, 3, 3.6], [f.club[0], f.club[1] + 0.6, 2.6], [f.barn[0] - 0.8, f.barn[1], 2.4]],
   brambles: [[-18.5, -16.5, 3.4], [-20.5, 15.8, 2.9], [22, 9.5, 2.8], [14, -15, 3]],
   objects: [['fridge', 11.5, -14, 0.4], ['tyres', 14, -4, 0], ['bath', -22.6, 13.4, 1], ['trolley', 10, 13, 0.7], ['gnome', -2.6, -10.4, 0], ['sofa', 8.5, -9, 2.6], ['tv', -7.6, 7.4, 1], ['log', 12, 20, 0.4], ['log', -23.4, -12, 1.4]],

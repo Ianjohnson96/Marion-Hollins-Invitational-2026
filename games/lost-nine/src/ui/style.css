@@ -120,3 +120,8 @@ button { font: 700 17px/1.2 var(--body); color: inherit; cursor: pointer; } butt
 /* The tool for what is in front of you, and the key that takes it */
 .belt li { transition: box-shadow .2s, translate .2s; } .belt .right { box-shadow: inset 0 0 0 2px var(--coin); translate: 0 -4px; } .belt .right::before { content: "Q"; position: absolute; right: 3px; top: 3px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 16px; color: #17321f; background: var(--coin); border-radius: 3px; text-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .belt li { transition: none; } }
+/* The map's list scrolls and its buttons stay put, however short the screen */
+.mapscreen aside { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 14px; } .mapscreen aside > * { flex: none; } .mapscreen aside > ul { flex: 1 1 0; min-height: 120px; overflow: auto; scrollbar-width: thin; } .mapscreen aside > .row { margin-top: 10px; }
+/* Headlines stay between the hole card and the letters */
+.banner { left: 292px; right: 292px; } .banner h2 { font-size: clamp(32px, 4.4vw, 64px); text-wrap: balance; } .banner p { width: auto; max-width: 34em; margin-inline: auto; text-wrap: balance; }
+@media (max-width: 900px) { .banner { left: 250px; right: 20px; } .hud .banner { padding: 0; } }
