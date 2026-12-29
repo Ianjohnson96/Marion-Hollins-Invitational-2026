@@ -8,6 +8,7 @@ import { createPond } from './water.js';
 import { createMeadow, createBrambles, createPondPlants, createTrees, beechCrown } from './plants.js';
 import { createParticles } from './particles.js';
 import { createLeafMesh } from './leaves.js';
+import { lostShelf } from './clubhouse.js';
 import { building, notice, scaffold } from './buildings.js';
 import { landmark } from './landmarks.js';
 import { machine, cartView, RIDES } from './machines.js';
@@ -37,7 +38,6 @@ export const QUALITY = {
   low: { samples: 2, glow: false, density: 8, scale: 0.85, shadow: 1024, reach: 42, woods: 130, leaf: 6 }, medium: { samples: 4, glow: true, density: 14, scale: 1, shadow: 1536, reach: 66, woods: 190, leaf: 10 }, high: { samples: 4, glow: true, density: 20, scale: 1.5, shadow: 2048, reach: 95, woods: 320, leaf: 15 },
 };
 /** How far the front of each model stands behind the edge of its footprint. */
-const BACK = { club: -1.3 };
 
 export class View {
   constructor(canvas, quality = 'auto') {
@@ -113,13 +113,13 @@ export class View {
   /** Draw each building as far as its repairs have got, with scaffolding while work is going on. */
   dressClub(game) {
     for (const id in REPAIRS) {
-      const next = game.nextRepair(id), busy = !!next && game.sites[next.id] !== undefined, ok = !!next && next.needs <= game.done, can = ok && game.cash >= next.cost, key = `${next?.id}${busy}${ok}${can}`, had = this.buildings[id]; if (had?.key === key) continue;
+      const next = game.nextRepair(id), busy = !!next && game.sites[next.id] !== undefined, ok = !!next && next.needs <= game.done, can = ok && game.cash >= next.cost, found = id === 'club' && game.built.lockers ? Math.min(30, Math.ceil((game.totals.finds ?? 0) / 3)) : 0, key = `${next?.id}${busy}${ok}${can}${found}`, had = this.buildings[id]; if (had?.key === key) continue;
       const b = game.course.buildings[id]; let house = had?.house; const g = new THREE.Group(); g.position.set(b.x, Math.min(this.world.y(b.x - b.hw, b.z), this.world.y(b.x + b.hw, b.z), this.world.y(b.x, b.z + b.hd), this.world.y(b.x, b.z)) - 0.04, b.z); g.rotation.y = b.face * Math.PI / 2;
       if (had) { this.scene.remove(had.g); had.g.traverse((o) => { if (had.next === next?.id && this.within(o, house)) return; o.geometry?.dispose(); if (o.material && o.material !== M.propMaterial) { o.material.map?.dispose(); o.material.dispose(); } }); }
-      if (!had || had.next !== next?.id) { house = building(id, game.built); house.position.z = BACK[id] ?? 0; } g.add(house);
+      if (!had || had.next !== next?.id) { house = building(id, game.built); } g.add(house); if (found) g.add(lostShelf(found));
       const w = b.face % 2 ? b.hd : b.hw, d = b.face % 2 ? b.hw : b.hd;
-      if (busy) { const s = scaffold(b.round ? 3 : w * 1.7, b.round ? 2 : 2.9); s.position.z = b.round ? -b.hd - 0.6 : d - 0.55 + (id === 'club' && !game.built.veranda ? -1.2 : 0); g.add(s); }
-      if (next && !busy) { const s = notice([next.name, ok ? money(next.cost) : 'Later', ok ? 'Press E here' : `Finish ${next.needs} hole${next.needs > 1 ? 's' : ''} first`], can); s.position.set(b.round ? 0 : Math.min(w - 0.6, 2.6), 0.04, d + 0.75); s.rotation.y = 0.12; g.add(s); }
+      if (busy) { const s = scaffold(b.round ? 3 : w * 1.7, b.round ? 2 : 2.9); s.position.z = b.round ? -b.hd - 0.6 : d - 0.55; g.add(s); }
+      if (next && !busy) { const s = notice([next.name, ok ? money(next.cost) : 'Later', ok ? 'Press E here' : `Finish ${next.needs} hole${next.needs > 1 ? 's' : ''} first`], can); s.position.set(b.round ? 0 : id === 'club' ? 1.7 : Math.min(w - 0.6, 2.6), 0.04, d + 0.75); s.rotation.y = 0.12; g.add(s); }
       this.scene.add(g); this.buildings[id] = { key, g, house, next: next?.id }; this.renderer.shadowMap.needsUpdate = true;
     }
   }

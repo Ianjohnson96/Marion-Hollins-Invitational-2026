@@ -4,7 +4,7 @@ import { greenOf } from './hole.js';
 import { turn } from './rng.js';
 
 /** `FEE` is dollars a minute from the plainest hole, on its own. */
-const MOST = 36, FEE = 400, /** a new hole opens with this many seconds in the till */ FIRST = 25, BALL = 1.6, R = () => Math.random();
+const MOST = 36, FEE = 350, /** a new hole opens with this many seconds in the till */ FIRST = 25, BALL = 1.6, R = () => Math.random();
 
 /**
  * Golfers on finished holes. Once there is a pro shop, every finished hole is open and earns by the minute: the money builds up as they come

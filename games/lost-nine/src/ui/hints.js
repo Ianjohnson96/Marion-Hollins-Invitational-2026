@@ -2,6 +2,7 @@ import { NODES } from '../data/upgrades.js';
 import { REPAIRS } from '../data/club.js';
 import { byHand } from '../data/ladders.js';
 import { cost, nodeState } from '../sim/upgrades.js';
+import { golfOffers } from '../sim/golf.js';
 import { money } from './format.js';
 
 /** The few things nobody could guess, one at a time, each gone for good once you have done it. */
@@ -21,11 +22,13 @@ export function suggest(game, { ready, shop }) {
   if (game.bagWorth && !game.bagFull()) return q('worth', `There is <b>${money(game.bag.value)}</b> in the bag. That buys an upgrade.`);
   for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && game.sites[j.id] !== undefined) return q('build', `Finish the job at the <b>${REPAIRS[id].name.toLowerCase()}</b>`, game.sites[j.id] / j.work); }
   if (game.done && !game.stats.golf) { const j = game.nextRepair('club'), club = REPAIRS.club.jobs.find((q) => q.id === 'proshop'); return q('golf', j === club ? `Golfers want to play. <b>Open the pro shop</b> at the clubhouse, ${money(j.cost)}` : `Golfers want to play. The clubhouse needs <b>its boards off</b>, then a pro shop`, game.cash / j.cost); }
+  if (game.stats.golf && game.done && game.done < game.course.holes.length && !s.golf) return q('golfpage', `Golfers now pay <b>${money(game.guests.rate())} a minute</b>. Press <kbd>G</kbd> to see how to earn more.`);
   if (T > 60 && !s.rake && h.jobs.leaves && !h.jobs.leaves.done) return q('rake', 'Press <kbd>2</kbd> and pick up some leaves. They pay too.');
   if (T > 60 && !s.chop && h.objects.some((o) => o.hp > 0 && o.type === 'bush')) return q('chop', 'Press <kbd>3</kbd> and have a go at a bush');
   if (T > 60 && !s.auto) return q('auto', 'Tired finger? <kbd>F</kbd> keeps the tool going.');
   if (T > 150 && !s.board) return q('board', 'Grubb has <b>odd jobs</b> pinned up by the yard gate');
   if (T > 260 && !s.map) return q('map', 'Eighteen holes lie round this lawn. <kbd>M</kbd> for the map.');
+  const more = golfOffers(game).filter((o) => o.price <= game.cash).sort((a, b) => b.gain - a.gain)[0]; if (more) return q('golfmore', `<b>${more.name}</b>, ${money(more.price)}: golfers pay ${money(more.gain)} a minute more`);
   let fix = null; for (const id in REPAIRS) { const j = game.nextRepair(id); if (j && j.needs <= game.done && game.cash >= j.cost && (!fix || j.cost > fix.j.cost)) fix = { j, id }; }
   if (fix) return q('repair', `${REPAIRS[fix.id].name}: <b>${fix.j.name.toLowerCase()}</b>, ${money(fix.j.cost)}`);
   if (game.ended) return q('rest', 'Nothing needs doing. Have a walk round. It is yours.');

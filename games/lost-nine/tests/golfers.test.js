@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/sim/game.js';
 import { DAYS, STEPS } from '../src/data/golf.js';
 import { REPAIRS } from '../src/data/club.js';
-import { golfOffers } from '../src/sim/golf.js';
+import { golfLine, golfOffers } from '../src/sim/golf.js';
 import { buy, byId, nodeState } from '../src/sim/upgrades.js';
 import { restore, serialize } from '../src/sim/save.js';
 import { suggest } from '../src/ui/hints.js';
@@ -38,3 +38,11 @@ describe('who plays today', () => {
 });
 it('nobody pays to play the lawn or a cart path', () => { const g = open(1); g.logOf(g.course.lawn).finished = g.logOf(g.course.legs[0].id).finished = true; g.refresh(); expect(g.guests.rate(g.course.lawn)).toBe(0); expect(g.guests.rate(g.course.legs[0].id)).toBe(0); });
 it('the counter lists what would bring in more, and is right about it', () => { const g = open(1, 2); g.owned.biscuits = 1; g.cash = 1e6; g.refresh(); const list = golfOffers(g), o = list.find((q) => q.name === 'Green fees'), was = g.guests.rate(); expect(o).toBeTruthy(); expect(list.map((q) => q.price)).toEqual(list.map((q) => q.price).sort((a, b) => a - b)); buy(g, 'fees'); expect(g.guests.rate() - was).toBeCloseTo(o.gain, 3); expect(golfOffers(createGame())).toEqual([]); });
+
+describe('making golf money obvious', () => {
+  const shut = (n) => { const g = open(...Array.from({ length: n }, (_, i) => i + 1)); g.built = {}; g.refresh(); return g; };
+  const calm = (g) => { g.totals.time = 3000; Object.assign(g.seen, { rake: 1, chop: 1, auto: 1, board: 1, map: 1, shop: 1 }); return g; }, tip = (g) => suggest(g, { ready: 0, shop: g.shopAt() });
+  it('points at the golf page once golfers are paying, until you have read it', () => { const g = calm(open(1)); expect(tip(g).key).toBe('golfpage'); expect(tip(g).html).toMatch(/<kbd>G<\/kbd>/); g.seen.golf = 1; expect(tip(g).key).not.toBe('golfpage'); });
+  it('says when you can afford something that makes golfers pay more, and by how much', () => { const g = calm(open(1, 2)); g.seen.golf = 1; g.cash = 3200; const q = tip(g); expect(q.key).toBe('golfmore'); expect(q.html).toMatch(/\$\d+ a minute/); g.cash = 1; expect(tip(g).key).not.toBe('golfmore'); });
+  it('sums it up in one line for the corner of the screen', () => { expect(golfLine(shut(0))).toBeNull(); expect(golfLine(shut(1))).toMatchObject({ waiting: true }); expect(golfLine(open(1)).rate).toBeCloseTo(open(1).guests.rate(), 0); });
+});

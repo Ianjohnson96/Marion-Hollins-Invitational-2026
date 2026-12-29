@@ -1,3 +1,4 @@
+import { PLAN, roomAt } from '../data/clubhouse.js';
 import { DAYS, dayOf } from '../data/golf.js';
 import { BAYS, BOARD, COURSES, frontOf, spotOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
@@ -44,7 +45,7 @@ export function createGame(data = null) {
     get leaves() { return this.hole.leaves; },
     logOf(n) { return (this.log[n] ??= { finished: false, finds: [], letters: 0 }); },
     get rec() { return this.logOf(this.at); },
-    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials, this.legacy); this.count(); },
+    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials, this.legacy); this.world?.open(this.built); this.count(); },
     count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; this.paths = this.course.legs.filter((d) => this.logOf(d.id).finished).length; },
     /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
@@ -114,7 +115,7 @@ export function createGame(data = null) {
       const Y = this.course.yard, C = this.course.counter; if (Math.abs(p.x - Y.x) < Y.hw + 0.8 && Math.abs(p.z - Y.z) < Y.hd + 0.8) return { d: 0, x: x0, z: z0, limb: limb ?? 'mowing', yard: true };
       let best = near(x0, z0, STATION_NEAR, { limb: limb ?? 'mowing' }); const see = (q) => { if (q.d < best.d || (q.all && !q.d)) best = q; };
       if (!limb) for (const l in this.course.stations) see(near(...this.counter(l), STATION_NEAR, { limb: l }));
-      if (this.stats.golf && Math.hypot(C[0] - p.x, C[1] - p.z) < 3) return { d: 0, x: C[0], z: C[1], all: true };
+      if (this.stats.golf && (this.indoors() || Math.hypot(C[0] - p.x, C[1] - p.z) < 3)) return { d: 0, x: C[0], z: C[1], all: true };
       if (this.stats.shopRange) for (const d of this.course.holes) see(near(...this.locker(d), LOCKER_NEAR, { all: true })); return best;
     },
     /** Where the tool locker stands beside a tee. */
@@ -129,7 +130,7 @@ export function createGame(data = null) {
     day() { return this.stats.golf ? dayOf(this.specials) : null; },
     pickDay(id) { const d = DAYS.find((q) => q.id === id); if (!d || !this.stats.golf || d.needs > this.done || this.day() === d) return false; this.specials.day = id; this.refresh(); this.events.push({ type: 'day', day: d }); return true; },
     siteNear() {
-      const p = this.player; let best = null, bd = 3.4;
+      if (this.indoors()) return null; const p = this.player; let best = null, bd = 3.4;
       for (const id in REPAIRS) { const b = this.course.buildings[id], front = frontOf(b), d = Math.min(Math.hypot(front[0] - p.x, front[1] - p.z), Math.max(Math.abs(p.x - b.x) - b.hw, Math.abs(p.z - b.z) - b.hd) + 1.2); if (d < bd) { bd = d; best = { id, b, front, job: this.nextRepair(id) }; } }
       return best?.job ? best : null;
     },
@@ -213,7 +214,13 @@ export function createGame(data = null) {
     },
 
     /** Anything big waits at its stand while you are in the yard, and comes back at the gate. If there is still something to cut in there, ask and it comes in. */
+    /** Inside the clubhouse, or on its veranda, on foot. */
+    indoors(room = 0) { const p = this.player, c = this.course.buildings.club; return !!this.built.proshop && Math.abs(p.x - c.x) < PLAN.x + room && p.z < c.z + PLAN.front + room && p.z > c.z + PLAN.back; },
+    /** Which room you are in: shop, lockers, tea, hall, or null. */
+    room() { const p = this.player, c = this.course.buildings.club; return this.indoors() ? roomAt(p.x - c.x, p.z - c.z) : null; },
     valet(dt, input) {
+      // Nothing with wheels comes into the clubhouse. It waits on the grass, unless you are cutting right up to the step.
+      if (this.stats.ride && this.built.proshop) { const q = this.player, c = this.course.buildings.club, x = q.x - c.x, z = q.z - c.z; if ((Math.abs(x) < PLAN.x && z < PLAN.porch && z > PLAN.back) || (x > -1 && x < 4.6 && z > 0 && z < PLAN.porch + 1.2 && !(input.using && this.toCut(2.6)))) { q.off = !byHand(this); this.sent = 0; return; } }
       const p = this.player, Y = this.course.yard, room = p.off ? 0.6 : 0, big = this.stats.ride > 1 && p.tool === 1 && !byHand(this) && p.cart < 0.5 && Math.abs(p.x - Y.x) < Y.hw + room && Math.abs(p.z - Y.z) < Y.hd + room;
       if (!big) { p.off = false; return; } this.sent = input.using && (!p.off || this.toCut(2.6)) ? 0.8 : (this.sent ?? 0) - dt; const was = p.off; p.off = this.sent <= 0;
       if (p.off && !was) this.events.push({ type: 'valet', x: p.x, z: p.z });
@@ -223,7 +230,7 @@ export function createGame(data = null) {
 
     move(dt, input) {
       this.valet(dt, input); const p = this.player, s = this.stats, w = this.world, wet = this.surfaceAt(p.x, p.z) === S.WATER;
-      const carting = s.cart > 0 && input.sprint && !input.using && !wet; p.cart += ((carting ? 1 : 0) - p.cart) * (1 - Math.exp(-9 * dt));
+      const carting = s.cart > 0 && input.sprint && !input.using && !wet && !this.indoors(1); p.cart += ((carting ? 1 : 0) - p.cart) * (1 - Math.exp(-9 * dt));
       const hand = p.tool === 1 && byHand(this), riding = p.tool === 1 && s.ride > 0 && !carting && !hand && !p.off; let speed = s.walk;
       if (carting) speed = CART[s.cart] + s.walk * 0.4 + (this.hole.def.path && this.rec.finished && this.hole.inside(p.x, p.z) ? 3.5 + s.lane : 0); // Smooth going on a path you have cleared
       else if (hand && input.using) speed *= CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)].walk;
@@ -245,7 +252,7 @@ export function createGame(data = null) {
       if (s.gerald) this.makeWay(dt);
       if (Math.abs(p.x + 12) < 14) for (const i of this.parked()) if (BAYS[i][3]) { const [x, z, r] = spotOf(BAYS[i]); push(x, z, r + 0.3); }
       if (Math.abs(p.x + 12) < 14) push(BOARD.x, BOARD.z, 0.75);
-      w.collide(p, carting || riding ? 0.45 : 0.3);
+      w.collide(p, carting || riding ? 0.45 : 0.3, !riding && p.cart < 0.5);
       p.speed = Math.hypot(p.vx, p.vz);
       p.mowYaw = turn(p.mowYaw, p.yaw, 1 - Math.exp(-(s.ride > 2 ? 3 : riding ? 5 : 12) * dt));
       // Straight lines, for the striping roller.

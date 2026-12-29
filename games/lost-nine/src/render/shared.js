@@ -91,7 +91,7 @@ export function rod(a, b, r, color, n = 8) {
 /** Anything painted in one of these two colours is laid in blocks, with mortar between them. */
 export const STONE = '#aaa594', PALE = '#cbb893';
 /** Paint, wood and tin: a little grain, a little wear, and a cool edge where the sky catches it. */
-export const propMaterial = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }), {
+const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }), PROPS = {
   key: 'props', vertexHead: 'varying vec3 vOwn, vFace;', fragmentHead: 'varying vec3 vOwn, vFace;', vertex: { begin_vertex: '#include <begin_vertex>\n vOwn = position; vFace = normal;' },
   fragment: {
     color_fragment: `#include <color_fragment>
@@ -105,7 +105,12 @@ export const propMaterial = patch(new THREE.MeshStandardMaterial({ vertexColors:
     roughnessmap_fragment: 'float roughnessFactor = clamp(roughness + (wear - .5) * .35, .2, 1.);',
     emissivemap_fragment: 'float rim = pow(1. - max(dot(normalize(vViewPosition), normal), 0.), 3.5); totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .72, .95) * rim * .5;',
   },
-});
+};
+export const propMaterial = patch(paint(), PROPS);
+/** The same paint and wood under warm lamps, for the rooms of the clubhouse. `LAMPS` are [x, z] in the building's own metres. */
+export const LAMPS = [[3.6, 1.2], [5.5, 1.2], [4, -3.2], [0, -3.2], [-4, -3.2], [-4.9, 1.1], [0, 1]];
+export const roomMaterial = patch(paint(), { ...PROPS, key: 'rooms', fragment: { ...PROPS.fragment, emissivemap_fragment: `float lit = 0.; ${LAMPS.map(([x, z]) => `{ vec3 to = vec3(${x.toFixed(2)}, 2.7, ${z.toFixed(2)}) - vOwn; lit += (.35 + .65 * max(dot(normalize(vFace), normalize(to)), 0.)) / (1. + dot(to, to) * .34); }`).join(' ')} totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .74, .42) * min(lit, 1.4) * .85;` } });
+roomMaterial.dispose = () => {}; // Kept for the whole visit: every rebuild of the clubhouse uses it again
 export function mesh(parts, { shadow = true, material = propMaterial } = {}) {
   const m = new THREE.Mesh(mergeGeometries(parts), material);
   m.castShadow = shadow; m.receiveShadow = shadow;

@@ -15,6 +15,8 @@ import { clamp, lerp, smooth } from './sim/rng.js';
 import { dayAt, DRY_SAYS, SHOWER_SAYS } from './sim/day.js';
 import { MOWERS, NODES, STALLS } from './data/upgrades.js';
 import { STEPS } from './data/golf.js';
+import { KEEPER, MINUTES } from './data/clubhouse.js';
+import { golfLine } from './sim/golf.js';
 import { REPAIRS } from './data/club.js';
 import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
@@ -80,7 +82,7 @@ const screens = createScreens(ui, api);
 function redraw() { if (mode !== 'pause') return; if (!cam.free) view.camera.fov = settings.fov; view.camera.updateProjectionMatrix(); view.frame(0.0001, game, cam); }
 
 /** Step up to a station, or open the whole list from a locker, by telephone, or just to look. */
-function openShop(limb = null) { if (mode !== 'play' && mode !== 'pause') return; mode = 'shop'; input.live = false; input.auto = false; input.release(); hud.show(false); hud.hush('shop'); hud.speech([]); if (game.shopAt().d <= 0) game.seen.shop = 1; audio.ui('open'); counter.show(limb); shotOf = null; }
+function openShop(limb = null) { if (mode !== 'play' && mode !== 'pause') return; mode = 'shop'; input.live = false; input.auto = false; input.release(); hud.show(false); hud.hush('shop'); hud.speech([]); if (game.shopAt().d <= 0) game.seen.shop = 1; if (limb === 'golf' && game.stats.golf) game.seen.golf = 1; audio.ui('open'); counter.show(limb); shotOf = null; }
 function closeShop() { counter.hide(); audio.ui('open'); api.play(); if (bought) { const n = byId.get(bought); hud.banner(n.name, n.joke, 5, 'new'); view.fx.confetti(game.player.x, game.player.z, 60); if (n.limb === 'mowing' && !n.silly) { tool = 1; game.player.snip = false; } else if (n.id === 'gilt') { tool = 1; game.player.snip = true; } else if (n.tool) tool = n.tool; else if (['dustpan', 'raker', 'blower', 'vac', 'jet'].includes(bought)) { tool = 2; if (bought === 'vac') game.player.leafMode = 1; } bought = null; } }
 let shotOf = null; const shotAt = new THREE.Vector3(), shotTo = new THREE.Vector3();
 /** While you are at the counter, the view draws back to show the station you are spending on. */
@@ -97,7 +99,7 @@ input.onKey = (e) => {
   // A held key must not flick screens open and shut or press what appears under it.
   if (e.repeat && ['Tab', 'Escape', 'Enter', 'Space', 'KeyP', 'KeyH', 'KeyM', 'KeyE'].includes(e.code) && mode !== 'putt' && !(mode === 'play' && ['Space', 'KeyE'].includes(e.code))) return true;
   if (mode === 'shop') { if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyE') { closeShop(); return true; } return counter.key(e.key); }
-  if (mode === 'play') { if (e.code === 'Tab') { openShop(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
+  if (mode === 'play') { if (e.code === 'Tab') { openShop(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyG' && golfLine(game)) { openShop('golf'); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
   if (mode === 'putt') { if (e.code === 'Escape') { endPutt(true); return true; } return false; }
   if (mode === 'show') { if (['Escape', 'Space', 'Enter'].includes(e.code) && show.t > 3) { show.t = 99; return true; } return false; }
   if ((e.code === 'KeyM' || e.code === 'KeyH') && screens.open && mode === 'pause') { api.play(); return true; }
@@ -110,6 +112,7 @@ canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.a
 
 let cleanAt = /** @type {any} */ (null); const CLEAN = ['Clean cut', 'Lovely', 'Like butter', 'Textbook', 'Oh, nice'], TIMBER = ['Timber!', 'Timber! Sort of.', 'Mind your toes', 'It went that way'];
 /** Comes in by itself all day. The running total says so; it only pops up when you are there to see it. */
+const paid = /** @type {any[]} */ ([]); // Money changing hands, over whoever paid it
 const STEADY = new Set(['fee', 'fare', 'loop']);
 const LOUD = new Set(['pile', 'letter', 'job', 'hole', 'find', 'staff', 'skill', 'pipe', 'oddjob']);
 /** Pass on what happened in the rules to eyes and ears. */
@@ -125,7 +128,7 @@ function drain() {
       case 'pile': hud.float(`${e.n > 60 ? 'Mountain' : e.n > 30 ? 'Big heap' : 'Heap'} of ${e.n}, +${money(e.v)}`, 'heap'); break;
       case 'broke': if (e.what === 'sapling' && far < 6) hud.float(pick(TIMBER), 'neat'); break;
       case 'stripe': if (e.n > 1) hud.float(e.n > 5 ? 'Perfect stripes' : `Clean stripe x${e.n}`, 'neat'); break;
-      case 'cash': if (e.why === 'bag' || (STEADY.has(e.why) && far > 30)) break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
+      case 'cash': if ((e.why === 'fee' || e.why === 'fare') && far < 45) paid.push({ x: e.x, z: e.z, text: `+${money(e.v)}`, t: 2.2 }); if (e.why === 'bag' || (STEADY.has(e.why) && far > 30)) break; if (!LOUD.has(e.why) || e.why === 'pipe') hud.cash(e.v); break;
       case 'empty': hud.pour(e.v, e.lucky, e.full ? 'Full load, 10% extra' : ''); if (game.stats.trumpet) audio.event({ type: 'trumpet' }); game.seen.empty = 1; hud.hush('bag'); break;
       case 'parade': if (game.stats.trumpet) audio.event({ type: 'trumpet' }); if (game.stats.trumpet || game.stats.ticker) hud.pour(e.v, false, 'Up the tube, lately', false); break;
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
@@ -229,7 +232,7 @@ let wasWet = false, mendT = 0, toMend = /** @type {any} */ (null), messT = 0, me
 function markers(dt, shop, ready) {
   const B = game.bin, p = game.player, y = game.world.y, want = !game.stats.pipe && (game.bagWorth || game.bag.units > game.stats.bag * 0.82) && B.d > 3;
   hud.mark('bin', want ? toScreen(B.x, y(B.x, B.z) + 1.7, B.z) : null, `${B.goat ? 'Gerald, ' : ''}${Math.round(B.d)} m`);
-  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? (shop.d > 24 ? "The yard" : STALLS[shop.limb].name) : "Locker"}, ${Math.round(shop.d)} m`);
+  hud.mark('shop', !want && ready && shop.d > 6 && (shop.d < 60 || !game.seen.shop) ? toScreen(shop.x, y(shop.x, shop.z) + 2.6, shop.z) : null, `${shop.limb ? "Upgrades" : "Locker"}, ${Math.round(shop.d)} m`);
   if ((messT -= dt) < 0) {
     messT = 0.4; mess = null; const h = game.hole, id = Object.keys(h.jobs).find((k) => JOB_TOOL[k] === p.tool && !h.jobs[k].done && h.progress(k) > 0.7);
     if (id) {
@@ -250,6 +253,10 @@ function markers(dt, shop, ready) {
   const says = [], over = (o, h, text, cls, range) => { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > range || says.length > 3) return; const s = toScreen(o.x, y(o.x, o.z) + h, o.z); if (!s.off) says.push({ ...s, text, cls }); };
   for (const g of game.guests.list) if (g.sayFor > 0 && g.say) over(g, g.flop > 0 ? 0.9 : 2.05, g.say, '', 26);
   for (const c of game.hire.list) if (c.sayFor > 0 && c.say) over(c, 2.2, c.say, '', 24);
+  for (let i = paid.length - 1; i >= 0; i--) { const q = paid[i]; if ((q.t -= dt) <= 0 || paid.length > 6) { paid.splice(i, 1); continue; } over(q, 2.3 + (2.2 - q.t) * 0.5, q.text, 'pay', 45); }
+  const room = game.room(); if (room) { // Somebody in here has something to say
+    const c = game.course.buildings.club, n = Math.floor(game.time / 6), quiet = game.time % 6 > 4; if (!quiet && (room === 'shop' || room === 'lockers') && !game.built.door && n % 2) over({ x: c.x + 1.2, z: c.z + 1 }, 1.9, MINUTES[(n * 5 + 3) % MINUTES.length], 'wide', 9); else if (!quiet && room === 'shop') over({ x: c.x + 6.2, z: c.z + 0.95 }, 2.2, KEEPER[(n * 5 >> 1) % KEEPER.length], 'wide', 6);
+  }
   const gag = game.gags.now; if (gag?.sayFor > 0) over({ x: gag.x, z: gag.z }, gag.size + gag.up, gag.say, gag.up ? 'wide' : '', 40);
   const gb = game.grubb; if (gb.sayFor > 0 && gb.say) over(gb, 2.15, gb.say, 'wide', 13);
   for (const n of game.helpers.menders) over(n, 2, 'Nigel', 'name', 7);
@@ -266,7 +273,7 @@ function play(dt) {
   const using = input.using || (input.auto && tool !== 8), eye = view.eyeH ?? 1.62, aim = input.pitch < -0.12 ? eye / Math.tan(-input.pitch) : 12;
   const before = [p.x, p.z]; game.step(dt, { x: input.x, z: input.z, yaw: input.yaw, using, tool, sprint: input.down('ShiftLeft') || input.down('ShiftRight'), interact: input.hit('KeyE'), holding: input.down('KeyE'), whistle: input.hit('KeyT'), aim });
   moved += Math.hypot(p.x - before[0], p.z - before[1]); if (game.totals.cells > 25) game.seen.cut = 1;
-  cam.using = using && p.cart < 0.5; cam.pitch = input.pitch; cam.lean = lerp(cam.lean, input.x, 1 - Math.exp(-6 * dt)); cam.free = false; cam.noHands = false;
+  cam.using = using && p.cart < 0.5; cam.pitch = input.pitch; cam.lean = lerp(cam.lean, input.x, 1 - Math.exp(-6 * dt)); cam.free = false; cam.noHands = !!game.room() && !input.using;
   if ((bleatIn -= dt) < 0) { bleatIn = 25 + Math.random() * 45; const T = game.trailer; if (Math.hypot(T.x - p.x, T.z - p.z) < 14 || game.helpers.goats.length) audio.event({ type: 'goat' }, 0); }
   drain(); if ((saveIn -= dt) < 0) save(); if (mode !== 'play') return;
   if (game.ready() && !game.ended && Math.hypot(p.x - 1.5, p.z + 14) < 16) { openingDay(); return; }

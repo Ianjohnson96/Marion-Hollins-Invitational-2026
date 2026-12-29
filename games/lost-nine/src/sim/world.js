@@ -1,3 +1,4 @@
+import { PLAN, solids } from '../data/clubhouse.js';
 import { blobEdge, createHole, edgeDistance, greenOf, pondEdge, segDist } from './hole.js';
 import { createLeaves } from './leaves.js';
 import { clamp, lerp, makeRng, noise2, smooth } from './rng.js';
@@ -114,12 +115,13 @@ export function createWorld(course, saved = {}) {
   for (const h of holes) { h.y = land.y; h.leaves = createLeaves(h, saved[h.def.id]?.leaves ?? null); }
   // Things too big to walk through. Buildings are boxes; the rest are round.
   const round = [...B.filter((b) => b.round).map((b) => [b.x, b.z, b.hw - 0.3]), ...course.holes.filter((d) => SOLID[d.landmark]).map((d) => [d.mark[0], d.mark[1], SOLID[d.landmark]])];
-  const boxes = B.filter((b) => !b.round), corners = cornersOf(boxes);
+  const boxes = B.filter((b) => !b.round), corners = cornersOf(boxes), club = course.buildings.club, floor = club && Math.min(land.y(club.x - club.hw, club.z), land.y(club.x + club.hw, club.z), land.y(club.x, club.z + club.hd), land.y(club.x, club.z)) - 0.04 + PLAN.floor; let inner = /** @type {number[][]} */ ([]);
   const bridges = holes.flatMap((h) => h.mends.filter((o) => o.type === 'bridge').map((o) => { const s = Math.sin(o.rot), c = Math.cos(o.rot), l = o.len / 2 + 0.7, a = land.y(o.x - s * l, o.z - c * l), b = land.y(o.x + s * l, o.z + c * l); return { o, s, c, l, /** height of the deck this far along from the middle */ h: (v) => { const t = (v / l + 1) / 2; return a + (b - a) * t + 0.06 + 2.2 * t * (1 - t); } }; }));
   return {
     ...land, course, holes, round, boxes, bridges,
-    /** Height of a mended bridge under a point, or null. It climbs a little in the middle. */
-    deck(x, z) { for (const q of bridges) { if (!q.o.done) continue; const dx = x - q.o.x, dz = z - q.o.z, v = dx * q.s + dz * q.c; if (Math.abs(v) > q.l || Math.abs(dx * q.c - dz * q.s) > 0.95) continue; return q.h(v); } return null; },
+    /** What the walls and furniture of the clubhouse are now. */ open(built) { inner = solids(built); },
+    /** Height of a floor or a mended bridge under a point, or null. A bridge climbs a little in the middle. */
+    deck(x, z) { if (club && Math.abs(x - club.x) < PLAN.x && z < club.z + PLAN.porch && z > club.z + PLAN.back) return floor; for (const q of bridges) { if (!q.o.done) continue; const dx = x - q.o.x, dz = z - q.o.z, v = dx * q.s + dz * q.c; if (Math.abs(v) > q.l || Math.abs(dx * q.c - dz * q.s) > 0.95) continue; return q.h(v); } return null; },
     byId: (n) => holes[n - 1],
     /** The hole under a point, if any. */
     at: (x, z) => holes.find((h) => h.inside(x, z)) ?? null,
@@ -131,17 +133,23 @@ export function createWorld(course, saved = {}) {
       return best ?? [bx, bz];
     },
     /** Keep a walker of radius r out of trunks and walls. */
-    collide(p, r = 0.3) {
+    collide(p, r = 0.3, onFoot = false) {
       const push = (x, z, R) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } };
       land.treesNear(p.x, p.z, (t) => push(t.x, t.z, 0.34 * t.s + r));
       for (const [x, z, R] of round) push(x, z, R + r);
-      this.walls(p, r);
+      this.walls(p, r, onFoot);
     },
-    walls(p, r) {
+    walls(p, r, onFoot = false) {
       for (const b of boxes) {
-        const dx = p.x - b.x, dz = p.z - b.z, ix = b.hw + r - Math.abs(dx), iz = b.hd + r - Math.abs(dz);
-        if (ix > 0 && iz > 0) { if (ix < iz) p.x += Math.sign(dx || 1) * ix; else p.z += Math.sign(dz || 1) * iz; }
+        if (onFoot && b === club) { if (Math.abs(p.x - b.x) < b.hw + 1 && Math.abs(p.z - b.z) < b.hd + 1) for (const [x, z, hw, hd] of inner) keepOut(p, r, b.x + x, b.z + z, hw, hd); continue; }
+        keepOut(p, r, b.x, b.z, b.hw, b.hd);
       }
     },
   };
+}
+/** Push a round walker out of a box by the shortest way. Corners are rounded, so nobody catches on a door frame. */
+function keepOut(p, r, x, z, hw, hd) {
+  const dx = p.x - x, dz = p.z - z, ix = hw - Math.abs(dx), iz = hd - Math.abs(dz);
+  if (ix > 0 && iz > 0) { if (ix < iz) p.x = x + Math.sign(dx || 1) * (hw + r); else p.z = z + Math.sign(dz || 1) * (hd + r); return; }
+  const nx = dx - Math.max(-hw, Math.min(hw, dx)), nz = dz - Math.max(-hd, Math.min(hd, dz)), d = Math.hypot(nx, nz); if (d < r && d > 1e-6) { p.x += nx / d * (r - d); p.z += nz / d * (r - d); }
 }

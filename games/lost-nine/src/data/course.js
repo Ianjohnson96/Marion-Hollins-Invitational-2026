@@ -1,3 +1,4 @@
+import { TILL } from './clubhouse.js';
 import { HOLES } from './holes.js';
 import { edgeDistance, segDist } from '../sim/hole.js';
 import { layPaths } from '../sim/paths.js';
@@ -29,7 +30,7 @@ export const HUB = { x: 0, z: 0, r: 28 };
 export const LAWN = HOLES.length + 1;
 /** Buildings on the lawn, between the ways out to the holes: centre, half width, half depth, and which way the front faces (quarter turns from south). The buggy stand is just off it, where the cart paths begin. */
 export const BUILDINGS = {
-  club: { x: 1.5, z: -18.5, hw: 6.2, hd: 3.4, face: 0 }, barn: { x: 20.6, z: 0, hw: 3.4, hd: 4.8, face: 3 },
+  club: { x: 2.5, z: -20.6, hw: 7.2, hd: 5.5, face: 0 }, barn: { x: 20.6, z: 0, hw: 3.4, hd: 4.8, face: 3 },
   workshop: { x: -8.4, z: -12.4, hw: 3.7, hd: 2.9, face: 0 }, shop: { x: 2.3, z: 21, hw: 3.4, hd: 2.4, face: 2 }, fountain: { x: 5, z: 3, hw: 1.7, hd: 1.7, face: 0, round: true },
   stand: { x: 31.5, z: 0, hw: 1.5, hd: 2.6, face: 1 },
 };
@@ -46,7 +47,7 @@ export const STATIONS = {
   staff: { x: -15.6, z: -11.4, hw: 2.6, hd: 1.5, face: 0 }, hauling: { x: -14.8, z: 13, hw: 2.8, hd: 1.7, face: 2 }, carts: { x: -7.9, z: 13.2, hw: 2.7, hd: 2.1, face: 2 }, club: { x: -2.6, z: 7, hw: 1.5, hd: 2.2, face: 3 },
 };
 /** Where you stand to talk to the pro shop, at the end of the clubhouse porch. */
-export const COUNTER = [7.3, -13.4];
+export const COUNTER = [BUILDINGS.club.x + TILL[0], BUILDINGS.club.z + TILL[1]];
 /** The jobs board, just inside the gate, facing the yard. */
 export const BOARD = { x: -5.4, z: -4.1 };
 /**

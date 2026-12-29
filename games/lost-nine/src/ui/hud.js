@@ -11,6 +11,7 @@ import { avoid } from './place.js';
 export const JOB_TOOL = { weeds: 1, leaves: 2, brambles: 3, logs: 3, sand: 4, pond: 5, paths: 6, junk: 7, moles: 7, growth: 1, holes: 7, sprinklers: 'E', repairs: 'E', turf: 'E', flag: 'E' };
 /** What stands between you and a tool, by tool number. */
 const GET = { 4: 'a dinner fork', 5: 'a teacup', 6: 'a toothbrush', 7: 'a shoe' };
+import { golfLine } from '../sim/golf.js';
 const VIEW = 1.05; // Radians of the world the compass shows to each side
 
 export function createHud(root) {
@@ -34,7 +35,7 @@ export function createHud(root) {
       const add = (text, x, z, n) => { const m = document.createElement('b'); m.innerHTML = `<s></s><span>${text}</span>`; compass.append(m); points.push({ m, x, z, n }); }; for (const d of game.course.holes) add(d.id, d.tee[0], d.tee[1], d.id); add('Yard', game.course.yard.x, game.course.yard.z, 0);
     },
     update(dt, game, { affordable, auto, shop, tip }) {
-      const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = [...toolsOwned(game), 'E'], k = game.at + ids.join() + game.rec.finished + own.length;
+      el.classList.toggle('inside', !!game.room()); const h = game.hole, s = game.stats, p = game.player, ids = Object.keys(h.jobs), own = [...toolsOwned(game), 'E'], k = game.at + ids.join() + game.rec.finished + own.length;
       if (k !== key) { key = k; $('.card h2').textContent = h.def.grounds || h.def.path ? h.def.name : `${game.at}. ${h.def.name}`; $('.card').classList.toggle('won', !!game.rec.finished); jobs.innerHTML = ids.map((id) => `<li data-id="${id}"><span>${JOBS[id].name} ${own.includes(JOB_TOOL[id]) ? `<kbd>${JOB_TOOL[id]}</kbd>` : ''}</span>${own.includes(JOB_TOOL[id]) ? '<i><b></b></i><em></em>' : `<small>Needs ${GET[JOB_TOOL[id]]}</small>`}</li>`).join(''); }
       for (const li of jobs.children) { const b = li.querySelector('b'); if (!b) continue; const id = li.dataset.id, q = h.jobs[id].done ? 1 : Math.min(1, h.progress(id) / doneAt(id)); b.style.width = `${q * 100}%`; const t = h.jobs[id].done ? 'Done' : `${Math.floor(q * 100)}%`, em = li.querySelector('em'); if (em.textContent !== t) em.textContent = t; li.classList.toggle('done', h.jobs[id].done); }
       if ((pctT -= dt) < 0) { pctT = 0.3; const n = game.percent(game.at); $('.whole b').style.width = `${n}%`; $('.whole em').textContent = n >= 100 ? 'Restored' : `${n}% restored`; for (const q of points) if (q.n) q.m.firstChild.style.width = `${game.percent(q.n)}%`; }
@@ -44,7 +45,7 @@ export function createHud(root) {
         pours.t += dt; const k = Math.min(1, pours.t / pours.secs), e = k * k * (3 - 2 * k); if (pours.hold) target = Math.max(0, target - pours.v * (1 - e)); $('.pour b').textContent = `+${money(pours.v * e)}`; if (k >= 1 && !pours.done) { pours.done = true; $('.pour').classList.add('done'); $('.money').classList.remove('bump'); void $('.money').offsetWidth; $('.money').classList.add('bump'); } if (pours.t > pours.secs + 0.7) { pours = null; $('.pour').classList.remove('on', 'done'); }
       }
       shownCash += (target - shownCash) * Math.min(1, dt * 9); if (Math.abs(target - shownCash) < 0.05) shownCash = target; $('.money strong').textContent = money(shownCash);
-      if ((takeT -= dt) < 0) { takeT = 0.5; const v = (game.guests.rate() + game.hire.rate() * 60), t = v >= 1 ? `${svg('people', 17)}+${money(v)} a minute` : ''; if (t !== takeKey) { takeKey = t; $('.takings').innerHTML = t; $('.takings').hidden = !t; } }
+      if ((takeT -= dt) < 0) { takeT = 0.5; const v = golfLine(game), t = !v ? '' : v.waiting ? `${svg('people', 17)}Golfers waiting <kbd>G</kbd>` : `${svg('people', 17)}Golf +${money(v.rate)} a minute <kbd>G</kbd>`; if (t !== takeKey) { takeKey = t; $('.takings').innerHTML = t; $('.takings').hidden = !t; } }
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
       const em = $('.shopbtn em'); em.hidden = !affordable; em.textContent = String(affordable); $('.shopbtn').classList.toggle('on', affordable > 0); $('.shopbtn').classList.toggle('here', shop.d <= 0);
       if (s.carry !== bagKey) { bagKey = s.carry; $('.bag div').innerHTML = bagSvg(bagKey); $('.bag').title = CARRY[bagKey].name; }
