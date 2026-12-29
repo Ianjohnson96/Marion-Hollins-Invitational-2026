@@ -13,7 +13,9 @@ export const cost = (node, rank) => Math.round(node.cost * (node.growth ?? 1) **
 export const combosOf = (owned) => COMBOS.filter((c) => c.of.every(([id, r]) => (owned[id] ?? 0) >= r));
 
 /** What everything adds up to. `built` is the finished building jobs, `courses` how many whole courses came before this one, `legacy` what was put in the tin on them. */
-export function deriveStats(owned, built = {}, courses = 0, specials = {}, legacy = 0) {
+/** How much each stamp in the album adds to everything you earn. */
+export const STAMP = 0.02;
+export function deriveStats(owned, built = {}, courses = 0, specials = {}, legacy = 0, stamps = 0) {
   const s = { ...BASE };
   for (const n of NODES) if (owned[n.id]) n.fx(s, owned[n.id]);
   for (const r of ALL_REPAIRS) if (built[r.id]) r.fx(s);
@@ -24,7 +26,7 @@ export function deriveStats(owned, built = {}, courses = 0, specials = {}, legac
   for (const limb in SPECIALS) SPECIALS[limb].find((g) => g.id === specials[limb])?.fx(s);
   if (s.golf) dayOf(specials).fx(s);
   // Each course already restored makes the next one a little quicker.
-  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.1;
+  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.1; s.income *= 1 + stamps * STAMP;
   return s;
 }
 

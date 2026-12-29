@@ -1,0 +1,22 @@
+/** Which little drawing goes with each lost thing, hole by hole, in the order of FINDS. The lawn is 19. */
+export const THINGS = Object.fromEntries(Object.entries({
+  1: 'card ball club sign tin',
+  2: 'shoe memo memo sandwich cup',
+  3: 'map bell sock memo snorkel',
+  4: 'memo remote memo rod photo',
+  5: 'club card memo memo chair',
+  6: 'stone memo coin memo handle',
+  7: 'rake leaf leaf leaf memo',
+  8: 'hat loaf memo flag memo',
+  9: 'memo memo card card key',
+  10: 'apple bottle ladder memo memo',
+  11: 'rosette tape rosette seeds cap',
+  12: 'memo leg snorkel leg postcard',
+  13: 'ticket flask umbrella cap map',
+  14: 'windmill sign extinguisher map ball',
+  15: 'egg memo trowel egg foot',
+  16: 'ticket book biscuit cassette memo',
+  17: 'trombone music triangle memo memo',
+  18: 'photo memo tin spoon key',
+  19: 'mallet spoon hinge book biscuit',
+}).map(([n, s]) => [n, s.split(' ')]));

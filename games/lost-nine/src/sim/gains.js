@@ -29,7 +29,7 @@ const READ = [
 
 /** What buying one more level of something would really change. @returns {{ name: string, from: string, to: string }[]} the three that matter most */
 export function gains(game, id) {
-  const next = { ...game.owned, [id]: (game.owned[id] ?? 0) + 1 }, a = game.stats, b = deriveStats(next, game.built, game.courses, game.specials, game.legacy), out = [];
+  const next = { ...game.owned, [id]: (game.owned[id] ?? 0) + 1 }, a = game.stats, b = deriveStats(next, game.built, game.courses, game.specials, game.legacy, game.album.count), out = [];
   for (const [name, read] of READ) { const from = read(a), to = read(b); if (from !== null && to !== null && from !== to) out.push({ name, from, to }); if (out.length === 3) break; }
   return out;
 }

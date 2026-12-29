@@ -124,6 +124,9 @@ export function createAudio() {
         case 'buy': if (e.big) { [262, 330, 392, 523, 659, 784].forEach((f, i) => pluck(f, 0.16, t + 0.3 + i * 0.07, fx, 1.1)); tone('sawtooth', 40, 0.25, 1, { t: t + 0.2, to: 95 }); } hiss(1500, 0.9, 0.2, 0.09, { to: 600 }); tone('sine', 160, 0.3, 0.1, { to: 70 }); [392, 494, 587, 784].forEach((f, i) => pluck(f, 0.17, t + 0.06 + i * 0.065, fx, 0.7)); hiss(5400, 0.8, 0.07, 0.6, { a: 0.1, t: t + 0.14 }); break;
         case 'letter': hiss(3200, 0.8, 0.13, 0.16, { to: 1500 }); for (let i = 0; i < 6; i++) hiss(2100 + R() * 900, 5, 0.17, 0.02, { t: t + 0.18 + i * 0.085 + R() * 0.03 }); tone('sine', 2093, 0.09, 0.5, { t: t + 0.8 }); break;
         case 'find': [659, 784, 988, 1319, 1568].forEach((f, i) => pluck(f, 0.17, t + i * 0.09, fx, 0.8)); break;
+        case 'stamp': tone('sine', 170, 0.55, 0.16, { t: t + 0.32, to: 60 }); hiss(1400, 0.8, 0.3, 0.08, { t: t + 0.32, to: 500 }); [784, 1175].forEach((f, i) => pluck(f, 0.14, t + 0.5 + i * 0.09, fx, 0.8)); break;
+        case 'chapter': [330, 392, 494, 587].forEach((f, i) => pluck(f, 0.12, t + i * 0.16, fx, 1.2)); break;
+        case 'shutter': hiss(4200, 1.2, 0.3, 0.03); hiss(2600, 1.2, 0.26, 0.05, { t: t + 0.09 }); break;
         case 'job': [523, 659, 784, 1047].forEach((f, i) => pluck(f, 0.22, t + i * 0.1, fx, 0.9)); break;
         case 'legdone': [392, 523, 659, 784, 1047].forEach((f, i) => { pluck(f, 0.2, t + i * 0.09, fx, 0.9); pluck(f / 2, 0.1, t + i * 0.09, fx, 1); }); for (const d of [0.62, 0.8]) for (const f of [415, 523]) tone('square', f, 0.05, 0.11, { t: t + d }); break;
         case 'beep': for (const d of [0, 0.16]) for (const f of [415, 523]) tone('square', f, 0.06 * soft, 0.09, { t: t + d }); break;

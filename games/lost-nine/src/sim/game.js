@@ -13,6 +13,7 @@ import { createGags } from './gags.js';
 import { createGuests } from './guests.js';
 import { createHire } from './carts.js';
 import { createMechanic } from './mechanic.js';
+import { createAlbum } from './album.js';
 import { createBoard } from './board.js';
 import { FULL, MOW, blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
@@ -38,7 +39,7 @@ export function createGame(data = null) {
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
     /** levels of the biscuit tin from courses before this one */ legacy: data?.legacy ?? 0, seen: data?.seen ?? {}, ended: data?.ended ?? false,
-    time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), /** the jobs board */ board: /** @type {any} */ (null), paths: 0,
+    time: 0, /** an armful of planks */ arms: 0, /** the broken thing in reach */ mend: /** @type {any} */ (null), mending: /** @type {any} */ (null), rolling: false, events: /** @type {any[]} */ ([]), helpers: createHelpers(), shows: /** @type {any} */ (null), guests: /** @type {any} */ (null), hire: /** @type {any} */ (null), /** Grubb, who runs the yard */ grubb: /** @type {any} */ (null), /** the club album */ album: /** @type {any} */ (null), /** the jobs board */ board: /** @type {any} */ (null), paths: 0,
     player: { x: sx, z: sz, vx: 0, vz: 0, yaw: data?.yaw ?? 0.95, tool: 1, leafMode: 0, mowYaw: data?.yaw ?? 0.95, load: 0, working: false, speed: 0, cart: 0 },
     /** Gerald and his cart. The bins on each hole are always there; Gerald is the one that comes to you. */
     trailer: { x: 0.6, z: 8.2, yaw: 0.4, path: /** @type {number[][]} */ ([]), moving: false },
@@ -48,7 +49,7 @@ export function createGame(data = null) {
     get leaves() { return this.hole.leaves; },
     logOf(n) { return (this.log[n] ??= { finished: false, finds: [], letters: 0 }); },
     get rec() { return this.logOf(this.at); },
-    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials, this.legacy); this.world?.open(this.built); this.count(); },
+    refresh() { this.stats = deriveStats(this.owned, this.built, this.courses, this.specials, this.legacy, this.album?.count ?? 0); this.world?.open(this.built); this.count(); },
     count() { this.done = this.course.holes.filter((d) => this.logOf(d.id).finished).length; this.paths = this.course.legs.filter((d) => this.logOf(d.id).finished).length; },
     /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
@@ -185,7 +186,7 @@ export function createGame(data = null) {
         this.earnCash(this.leafValue(h) * this.payNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
       this.siteTick(dt, input); stepMends(this, dt, input); swingPlanks(this, dt, p.yaw);
-      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); this.board.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
+      stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); this.board.step(dt); this.album.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
       pickUp(this); this.lookAround(); this.act(input);
       if ((this.jobLook -= dt) <= 0) { this.jobLook = 0.2; this.checkJobs(); if ((this.bagTick = (this.bagTick ?? 0) + 1) % 5 === 0) this.watchBag(); }
     },
@@ -358,7 +359,7 @@ export function createGame(data = null) {
   };
   for (const h of game.holes) for (const id of game.logOf(h.def.id).jobsDone ?? []) if (h.jobs[id]) h.jobs[id].done = true;
   game.shows = createShows(game); game.gags = createGags(game); game.guests = createGuests(game); game.hire = createHire(game); game.grubb = createMechanic(game);
-  game.refresh(); game.board = createBoard(game, data?.job); game.bin = game.bins()[0]; game.act({});
+  game.album = createAlbum(game, data?.album, !!data && !data.album); game.refresh(); game.board = createBoard(game, data?.job); game.bin = game.bins()[0]; game.act({});
   return game;
 }
 export { greenOf };

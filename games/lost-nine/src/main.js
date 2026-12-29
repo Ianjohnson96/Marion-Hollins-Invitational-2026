@@ -20,6 +20,12 @@ import { pickTool } from './sim/pick.js';
 import { KEEPER, MINUTES } from './data/clubhouse.js';
 import { golfLine } from './sim/golf.js';
 import { REPAIRS } from './data/club.js';
+import { CHAPTERS, STAMPS } from './data/album.js';
+import { createPhotos } from './photos.js';
+import { takePhoto } from './render/photo.js';
+import { trinket } from './ui/trinkets.js';
+import { THINGS } from './data/things.js';
+import { svg } from './ui/icons.js';
 import { FINDS, FINISHED, LEG_SAYS, SMALL_TALK } from './data/letters.js';
 import { View } from './render/scene.js';
 import { createAudio } from './audio.js';
@@ -54,11 +60,11 @@ try { view = new View(canvas, settings.quality); } catch (e) {
 const cam = { pitch: -0.2, lean: 0, dx: 0, dy: 0, fov: settings.fov, using: false, calm: settings.calm, free: true, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 view.load(game);
 
-const hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
+const photos = createPhotos(store), hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
 fade.className = 'fade'; cine.className = 'cine'; power.className = 'power'; power.innerHTML = '<i></i>'; power.hidden = true; ui.append(cine, power, fade); hud.show(false); hud.reset(game);
 const counter = createCounter(ui, { game: () => game, sound: (k) => audio.ui(k), onClose: () => closeShop(), onBoard: () => openBoard(), onFit(limb, id) { if (game.shopAt().d > 0 || !fitSpecial(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { const n = byId.get(id); if (game.shopAt().d > 0 || !buy(game, id)) return false; if (n.big) bought = id; drain(); save(); return true; },
   onOrder(b) { if (!game.order(b)) return false; audio.ui('buy'); drain(); save(); return true; }, onDay: (id) => { if (game.shopAt().d <= 0) api.pickDay(id); }, onLift() { counter.hide(); api.travel(game.course.lawn); } });
-hud.onShop(() => openShop());
+hud.onShop(() => openShop()); hud.onAlbum(() => openAlbum());
 
 function save() { saveIn = 15; const ok = saveTo(store, game); saved = saved || ok; if (!ok && !saveWarned) { saveWarned = true; hud.post('<b>Not saved</b>This browser is not letting the game save. You can play on, but progress will be lost when you close the page.', 'news', 9); } }
 const later = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,7 +72,7 @@ async function curtain(f) { fade.classList.add('on'); await later(320); f(); vie
 function fresh(data) { game = createGame(data); tool = 1; hud.reset(game); view.load(game); input.yaw = game.player.yaw; input.pitch = -0.2; api.play(); save(); cleanAt = null; }
 
 const api = {
-  game: () => game, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
+  game: () => game, photos, ground: () => view.ground, settings, sound: (k) => audio.ui(k),
   pickDay(id) { if (game.pickDay(id)) audio.ui('buy'); drain(); save(); },
   takeJob(i) { if (game.board.take(i)) audio.ui('buy'); save(); api.play(); },
   /** What the automatic graphics have settled on, in words */ looks() { const c = view.renderer.domElement; return `${settings.quality === 'auto' ? `Keeps a steady 60. Now: ${view.quality}, ` : ''}${c.width} by ${c.height}`; },
@@ -74,7 +80,7 @@ const api = {
   play() { screens.close(); audio.start(); mode = 'play'; cam.free = false; input.live = true; input.clear(); input.capture(); hud.show(true); if (notice) { hud.post(`<b>Saved game</b>${notice}`, 'news', 8); notice = null; } },
   shop: (page) => { screens.close(); openShop(page); },
   toTitle() { save(); mode = 'title'; cam.free = true; hud.show(false); screens.title({ saved: true, notice: null }); },
-  newGame() { try { store.removeItem(KEY); } catch { /* nothing saved */ } screens.close(); curtain(() => fresh(null)); },
+  newGame() { photos.clear(); try { store.removeItem(KEY); } catch { /* nothing saved */ } screens.close(); curtain(() => fresh(null)); },
   /** Do it all again, a little quicker, keeping the running jokes. */
   nextCourse() { const { courses, seen } = game, legacy = game.legacy + (game.owned.tin ?? 0); screens.close(); curtain(() => { fresh({ courses: courses + 1, legacy, seen: { ...seen, boss: false, enter: null } }); hud.banner('Fernhollow Lower', 'Closed for a fortnight. You know how this goes.', 6); }); },
   /** A lift to a tee, once there is a cart. */
@@ -94,17 +100,18 @@ function atCounter(dt) {
   shotOf = counter.view; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
 }
 function openBoard() { if (mode !== 'play' && mode !== 'shop') return; if (mode === 'shop') closeShop(); game.seen.board = 1; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.board(); }
+function openAlbum(page) { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.album(page); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); setTimeout(() => { if (mode === 'pause' && rate.heavy) { lighten(); redraw(); } }, 120); }
 input.onUnlock = () => pause();
 input.onKey = (e) => {
   if (e.code === 'F3') { fpsOn = !fpsOn; if (!fpsOn) hud.fps(''); return true; }
   // A held key must not flick screens open and shut or press what appears under it.
-  if (e.repeat && ['Tab', 'Escape', 'Enter', 'Space', 'KeyP', 'KeyH', 'KeyM', 'KeyE'].includes(e.code) && mode !== 'putt' && !(mode === 'play' && ['Space', 'KeyE'].includes(e.code))) return true;
+  if (e.repeat && ['Tab', 'Escape', 'Enter', 'Space', 'KeyP', 'KeyH', 'KeyM', 'KeyE', 'KeyB'].includes(e.code) && mode !== 'putt' && !(mode === 'play' && ['Space', 'KeyE'].includes(e.code))) return true;
   if (mode === 'shop') { if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyE') { closeShop(); return true; } return counter.key(e.key); }
-  if (mode === 'play') { if (e.code === 'Tab') { openShop(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyG' && golfLine(game)) { openShop('golf'); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
+  if (mode === 'play') { if (e.code === 'Tab') { openShop(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyG' && golfLine(game)) { openShop('golf'); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } if (e.code === 'KeyB') { openAlbum(); return true; } return false; }
   if (mode === 'putt') { if (e.code === 'Escape') { endPutt(true); return true; } return false; }
   if (mode === 'show') { if (['Escape', 'Space', 'Enter'].includes(e.code) && show.t > 3) { show.t = 99; return true; } return false; }
-  if ((e.code === 'KeyM' || e.code === 'KeyH') && screens.open && mode === 'pause') { api.play(); return true; }
+  if ((e.code === 'KeyM' || e.code === 'KeyH' || e.code === 'KeyB') && screens.open && mode === 'pause') { api.play(); return true; }
   if (e.code === 'Escape' && screens.open) return screens.back();
   return false;
 };
@@ -139,7 +146,10 @@ function drain() {
       case 'valet': if (!game.seen.valet) { game.seen.valet = 1; hud.say('The big ones wait outside. Hold the button to call it in.', 4.5, 'valet'); } break;
       case 'whistle': hud.say(pick(SMALL_TALK.gerald), 2.4, 'gerald'); break;
       case 'letter': hud.post(`<b>From the Greens Committee</b>${e.text}<i>Enclosed: ${money(e.v)}</i>`, 'letter', 10); break;
-      case 'find': hud.post(`<b>Lost thing found</b>${FINDS[e.hole][e.i]}`, 'find', 6.5); break;
+      case 'find': hud.post(`${trinket(THINGS[e.hole][e.i], 54)}<b>Lost thing found</b>${FINDS[e.hole][e.i]}`, 'find', 6.5); break;
+      case 'stamp': { const s = STAMPS.find((q) => q.id === e.id); hud.post(`<span>${svg(s?.icon ?? 'ball', 34)}</span><b>${e.name}</b><i>${s?.how ?? 'A full set of lost things'}</i><em>New stamp: everything pays 2% more</em>`, 'stuck', 5.5); break; }
+      case 'chapter': hud.post(`<b>1987, part ${e.i + 1}</b>The lost things are starting to add up: "${CHAPTERS[e.i].title}". It is in the album.`, 'news', 6); break;
+      case 'album': hud.post(`<b>The keeper has started an album</b>It already has ${e.n} stamp${e.n === 1 ? '' : 's'} in it, and each one makes everything pay 2% more. Press B to look.`, 'letter', 10); break;
       case 'news': hud.post(`<b>${e.title || 'News'}</b>${e.text}`, 'news', 5.5); break;
       case 'job': hud.post(`<b>${e.name}: done</b>${e.id === 'weeds' ? 'The last few tufts gave themselves up.' : 'Tick.'}`, 'news', 3.4); break;
       case 'enter': arrive(e.n); break;
@@ -285,6 +295,13 @@ function play(dt) {
   if (game.ready() && !game.ended && Math.hypot(p.x - 1.5, p.z + 14) < 16) { openingDay(); return; }
   offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = readyN = counter.affordable(); hints(dt, shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { right, affordable: ready, auto: input.auto, shop, tip });
 }
+/** The album's photographs. Each hole is taken once before anybody touches it, a few seconds apart, and again when it is done and has had time to bloom. */
+let snapIn = 3;
+function snaps(dt) {
+  if ((snapIn -= dt) > 0) return; snapIn = 1.2; const n = game.courses, mine = game.holes.filter((h) => !h.def.path), won = (h) => game.logOf(h.def.id).finished;
+  const done = mine.find((h) => won(h) && !photos.has(n, h.def.id, 'after') && view.areas[h.def.id - 1].k > 0.97), h = done ?? mine.find((q) => !won(q) && !photos.has(n, q.def.id, 'before') && q.share() < 0.12); if (!h || (view.weather.rain > 0.1 && done)) return;
+  photos.put(n, h.def.id, done ? 'after' : 'before', takePhoto(view, game, h.def)); if (done && photos.has(n, h.def.id, 'before')) { game.album.fresh.photos++; if (mode === 'play') { audio.event({ type: 'shutter' }, 0); hud.post(`<b>One for the album</b>${h.def.name}, before and after.`, 'news', 4); } }
+}
 function idle() { // Title: a slow turn above the lawn, with the clubhouse in it
   const a = -0.5 + Math.sin(t * 0.05) * 0.5, y = game.world.y; cam.free = true; cam.noHands = true; cam.pos.set(6 + Math.sin(a) * 19, y(6, 14) + 4.4 + Math.sin(t * 0.07) * 0.7, Math.cos(a) * 22); cam.look.set(-6, 3.4, -13);
 }
@@ -309,9 +326,9 @@ function tick(dt) {
   if (falling > 0.5 && !wasWet) { wasWet = true; if (mode === 'play') hud.post(`<b>A shower</b>${pick(SHOWER_SAYS)}`, 'news', 5); } else if (falling < 0.02 && wasWet) { wasWet = false; if (mode === 'play') hud.post(`<b>That was nice</b>${pick(DRY_SAYS)}`, 'news', 5); }
   if (mode === 'play') play(dt); else if (mode === 'title') idle(); else if (mode === 'show') runShow(dt); else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
-  if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
+  if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) { if (mode === 'play' || mode === 'title') snaps(dt); view.frame(dt, game, cam); }
   audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game) || game.player.off, surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
 if (settings.quality === 'auto') { if (knew && knew.tier !== view.quality) view.setQuality(knew.tier, game, true); autoStart(); }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, HELD, people, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 40; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
+if (new URLSearchParams(location.search).has('debug')) window.lost = { dayAt, HELD, people, get game() { return game; }, view, input, cam, tick, api, K, counter, /** everything there is, for the browser checks */ buyAll() { for (let k = 0; k < 40; k++) for (const n of NODES) buy(game, n.id); },  openShop, closeShop, hud, screens, drain, snap() { snapIn = 0; snaps(0.01); }, openingDay, get mode() { return mode; }, get show() { return show; }, run(n, d = 0.05) { manual = true; draw = false; for (let i = 0; i < n; i++) tick(d); draw = true; view.draw = 1; tick(0.016); }, set tool(n) { tool = n; } };
