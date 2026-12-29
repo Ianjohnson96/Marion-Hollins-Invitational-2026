@@ -24,13 +24,13 @@ export function createGuests(game) {
     g.ball = { x: tx, z: tz - 0.5, y: 0, rest: true }; return g;
   };
   /** Dollars a minute from one hole, or from the whole course. However many of a group there is room to draw, they all pay. */
-  const isOpen = (def) => game.stats.golf && !def.grounds && !def.path && !!game.logOf(def.id).finished, of = (def) => (isOpen(def) ? FEE * def.pay ** 0.05 * worth(game.stats, game.done) : 0);
+  const isOpen = (def) => game.stats.golf && !def.grounds && !def.path && !!game.logOf(def.id).finished, basic = (def) => FEE * def.pay ** 0.05, of = (def) => (isOpen(def) ? basic(def) * worth(game.stats, game.done) : 0);
   const rate = (n = 0) => (n ? of(game.holes[n - 1].def) : game.course.holes.reduce((a, d) => a + of(d), 0)), till = /** @type {Record<number, number>} */ ({});
   const fee = (def) => of(def) / 3, pay = (g) => { const v = till[g.hole.id] ?? 0; till[g.hole.id] = 0; game.earnCash(v, 'fee', g.x, g.z); };
   /** Whoever was out when the game was saved has paid. */
   let back = game.totals.time > 0;
   return {
-    list, lost, rate,
+    list, lost, rate, /** what a hole is worth a minute before anything makes it better */ basic,
     step(dt) {
       const s = game.stats, p = game.player, fleet = s.fleet ? 3.4 : 1.7;
       const most = share(); for (const def of game.course.holes) {

@@ -52,7 +52,8 @@ view.load(game);
 
 const hud = createHud(ui), fade = document.createElement('div'), cine = document.createElement('p'), power = document.createElement('div');
 fade.className = 'fade'; cine.className = 'cine'; power.className = 'power'; power.innerHTML = '<i></i>'; power.hidden = true; ui.append(cine, power, fade); hud.show(false); hud.reset(game);
-const counter = createCounter(ui, { game: () => game, sound: (k) => audio.ui(k), onClose: () => closeShop(), onBoard: () => openBoard(), onFit(limb, id) { if (game.shopAt(limb).d > 0 || !fitSpecial(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { const n = byId.get(id); if (game.shopAt(n.limb).d > 0 || !buy(game, id)) return false; if (n.big) bought = id; drain(); save(); return true; } });
+const counter = createCounter(ui, { game: () => game, sound: (k) => audio.ui(k), onClose: () => closeShop(), onBoard: () => openBoard(), onFit(limb, id) { if (game.shopAt().d > 0 || !fitSpecial(game, limb, id)) return false; drain(); save(); return true; }, onBuy(id) { const n = byId.get(id); if (game.shopAt().d > 0 || !buy(game, id)) return false; if (n.big) bought = id; drain(); save(); return true; },
+  onOrder(b) { if (!game.order(b)) return false; audio.ui('buy'); drain(); save(); return true; }, onDay: (id) => { if (game.shopAt().d <= 0) api.pickDay(id); }, onLift() { counter.hide(); api.travel(game.course.lawn); } });
 hud.onShop(() => openShop());
 
 function save() { saveIn = 15; const ok = saveTo(store, game); saved = saved || ok; if (!ok && !saveWarned) { saveWarned = true; hud.post('<b>Not saved</b>This browser is not letting the game save. You can play on, but progress will be lost when you close the page.', 'news', 9); } }
@@ -67,7 +68,7 @@ const api = {
   /** What the automatic graphics have settled on, in words */ looks() { const c = view.renderer.domElement; return `${settings.quality === 'auto' ? `Keeps a steady 60. Now: ${view.quality}, ` : ''}${c.width} by ${c.height}`; },
   setting(k, v) { settings[k] = v; try { store.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* kept for this visit only */ } audio.setVolume(settings); cam.fov = settings.fov; cam.calm = settings.calm; if (k === 'quality') { if (v === 'auto') { view.setQuality(knew?.tier ?? first.tier, game, true); autoStart(); } else view.setQuality(v, game); } redraw(); },
   play() { screens.close(); audio.start(); mode = 'play'; cam.free = false; input.live = true; input.clear(); input.capture(); hud.show(true); if (notice) { hud.post(`<b>Saved game</b>${notice}`, 'news', 8); notice = null; } },
-  shop: () => { screens.close(); openShop(); },
+  shop: (page) => { screens.close(); openShop(page); },
   toTitle() { save(); mode = 'title'; cam.free = true; hud.show(false); screens.title({ saved: true, notice: null }); },
   newGame() { try { store.removeItem(KEY); } catch { /* nothing saved */ } screens.close(); curtain(() => fresh(null)); },
   /** Do it all again, a little quicker, keeping the running jokes. */
@@ -84,11 +85,10 @@ function closeShop() { counter.hide(); audio.ui('open'); api.play(); if (bought)
 let shotOf = null; const shotAt = new THREE.Vector3(), shotTo = new THREE.Vector3();
 /** While you are at the counter, the view draws back to show the station you are spending on. */
 function atCounter(dt) {
-  view.yard.shot(counter.limb, shotAt, shotTo); cam.noHands = true;
+  view.yard.shot(counter.view, shotAt, shotTo); cam.noHands = true;
   if (!shotOf) { const c = view.camera; cam.pos.copy(c.position); cam.look.set(0, 0, -5).applyQuaternion(c.quaternion).add(c.position); cam.free = true; if (cam.pos.distanceTo(shotAt) > 26) { cam.pos.copy(shotAt); cam.look.copy(shotTo); } }
-  shotOf = counter.limb; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
+  shotOf = counter.view; const k = settings.calm ? 1 : 1 - Math.exp(-4.5 * dt); cam.pos.lerp(shotAt, k); cam.look.lerp(shotTo, k);
 }
-function openCounter() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.golf(); }
 function openBoard() { if (mode !== 'play' && mode !== 'shop') return; if (mode === 'shop') closeShop(); game.seen.board = 1; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); audio.ui('open'); screens.board(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; input.live = false; input.auto = false; input.release(); hud.show(false); save(); screens.pause(); setTimeout(() => { if (mode === 'pause' && rate.heavy) { lighten(); redraw(); } }, 120); }
 input.onUnlock = () => pause();
@@ -97,7 +97,7 @@ input.onKey = (e) => {
   // A held key must not flick screens open and shut or press what appears under it.
   if (e.repeat && ['Tab', 'Escape', 'Enter', 'Space', 'KeyP', 'KeyH', 'KeyM', 'KeyE'].includes(e.code) && mode !== 'putt' && !(mode === 'play' && ['Space', 'KeyE'].includes(e.code))) return true;
   if (mode === 'shop') { if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyE') { closeShop(); return true; } return counter.key(e.key); }
-  if (mode === 'play') { if (e.code === 'Tab') { openShop(game.station()); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
+  if (mode === 'play') { if (e.code === 'Tab') { openShop(); return true; } if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return true; } if (e.code === 'KeyH' || e.code === 'KeyM') { pause(); screens.map(); return true; } return false; }
   if (mode === 'putt') { if (e.code === 'Escape') { endPutt(true); return true; } return false; }
   if (mode === 'show') { if (['Escape', 'Space', 'Enter'].includes(e.code) && show.t > 3) { show.t = 99; return true; } return false; }
   if ((e.code === 'KeyM' || e.code === 'KeyH') && screens.open && mode === 'pause') { api.play(); return true; }
@@ -140,11 +140,11 @@ function drain() {
       case 'enter': arrive(e.n); break;
       case 'holedone': hud.banner(e.n === game.course.lawn ? 'The lawn is a lawn' : `${game.holes[e.n - 1].def.name}, restored`, `${money(e.bonus)} from the Committee. ${e.n === game.course.lawn ? '' : game.stats.golf ? `Open for play: about ${money(game.guests.rate(e.n))} a minute here, ${money(game.guests.rate())} from all ${e.done}.${STEPS.some((q) => q.at === e.done) ? ` ${STEPS.find((q) => q.at === e.done).name}: every hole pays more.` : ''}` : 'Open a pro shop at the clubhouse and people will pay to play it.'}`, 6.5, 'won'); hud.post(`<b>From the Greens Committee</b>${FINISHED[e.n]}`, 'letter', 10); view.shake = Math.max(view.shake, 0.3); save(); break;
       case 'legdone': { const s = game.stats.hire, all = game.paths === game.course.legs.length; hud.banner(e.loop ? 'A whole loop' : `Cart path, ${game.holes[e.n - 1].def.name.replace(/^Cart path, /, '')}: clear`, `${money(e.bonus)}. ${all ? 'Every path is open. It goes everywhere now.' : e.loop ? 'The hire carts can go all the way round, and pay extra for it.' : e.joined ? (s ? 'The hire carts are on their way.' : 'Reopen cart hire at the buggy stand to earn from it.') : 'The hire carts will use it once it joins up with the rest.'}`, 5.5, 'won'); hud.post(`<b>From the Greens Committee</b>${LEG_SAYS[(e.leg - 1) % LEG_SAYS.length]}`, 'letter', 8); save(); break; }
-      case 'scaffold': hud.say('Now hold <kbd>E</kbd> and build', 4, 'build'); save(); break;
+      case 'scaffold': if (mode === 'play') hud.say('Hold <kbd>E</kbd> to hammer. It goes up by itself too, only slower.', 4.5, 'build'); save(); break;
       case 'built': hud.banner(e.job.did, e.job.id === 'proshop' ? `Golfers now pay about ${money(game.guests.rate())} a minute, wherever you are. More holes, more money.` : e.job.gives, e.job.id === 'proshop' ? 7 : 5, 'won'); hud.post(`<b>${REPAIRS[e.building].name}</b>${e.job.note}`, 'letter', 8); save(); break;
       case 'openshop': openShop(e.limb); break;
       case 'openboard': openBoard(); break;
-      case 'opencounter': openCounter(); break;
+      case 'opencounter': openShop('golf'); break;
       case 'oddgone': hud.post(`<b>Grubb</b>Never mind "${e.text.toLowerCase()}". Somebody got there first.`, 'news', 5); break;
       case 'oddjob': hud.banner('Odd job done', e.text, 3.2, 'won'); hud.pour(e.v, false, 'From Grubb, in a biscuit tin'); hud.post(`<b>Grubb</b>${pick(ODD_DONE)}`, 'news', 5); view.fx.confetti(p.x, p.z, 24); save(); break;
       case 'putt': startPutt(); break;
@@ -210,12 +210,13 @@ function hints(dt, shop, ready) {
   if (input.auto) s.auto = 1; if (p.tool === 2 && game.totals.leaves > 3) s.rake = 1; if (p.tool === 3 && input.using) s.chop = 1; if (game.totals.time > 420) s.map = s.auto = 1;
   if ((tipT -= dt) < 0) { tipT = 0.4; tip = settings.hints && s.cut && s.empty && s.shop ? suggest(game, { ready, shop }) : null; }
 }
+const shopAtYard = () => !!game.shopAt().yard; let readyN = 0;
 function prompts() {
   const a = game.action, p = game.player; if (!a || p.cart > 0.5) { hud.action(''); return; }
   const E = '<kbd>E</kbd> ', H = 'Hold <kbd>E</kbd> ';
   if (a.id === 'build') hud.action(`${H}to work<small>${a.job.name}</small>`, a.done);
   else if (a.id === 'repair') hud.action(a.locked ? `${a.job.name}: finish ${a.job.needs} hole${a.job.needs > 1 ? 's' : ''} first` : `${a.ok ? E : ''}${a.job.name}, <b class="${a.ok ? '' : 'short'}">${money(a.job.cost)}</b><small>${a.job.gives}</small>`);
-  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'counter') hud.action(`${E}Pro shop<small>Today: ${game.day().name}</small>`); else if (a.id === 'board') hud.action(`${E}${game.board.now ? 'Look at the odd jobs' : 'See the odd jobs'}`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'planks') hud.action(`${E}Pick up the planks`); else if (a.id === 'turf') hud.action(`${H}and walk to roll out turf`, a.done);
+  else if (a.id === 'bin') hud.action(game.bag.value >= 1 ? `${E}Empty the bag, ${money(game.bag.value)}` : ''); else if (a.id === 'shop') hud.action(a.limb ? `${E}${STALLS[a.limb].name}${offers[a.limb] ? `<small>${offers[a.limb]} you can afford</small>` : ''}` : shopAtYard() ? `${E}Upgrades${readyN ? `<small>${readyN} you can afford</small>` : ''}` : `${E}Open the locker`); else if (a.id === 'counter') hud.action(`${E}Pro shop<small>Today: ${game.day().name}</small>`); else if (a.id === 'board') hud.action(`${E}${game.board.now ? 'Look at the odd jobs' : 'See the odd jobs'}`); else if (a.id === 'putt') hud.action(`${E}${a.best === undefined ? 'Putt out for a bonus' : `Putt again. Your best is ${a.best}`}`); else if (a.id === 'planks') hud.action(`${E}Pick up the planks`); else if (a.id === 'turf') hud.action(`${H}and walk to roll out turf`, a.done);
   else if (a.id === 'mend') hud.action(a.need ? `This ${MENDS[a.what].name.slice(7)} needs planks<small>There is a stack nearby</small>` : a.what === 'cup' ? `${H}to cut the cup and plant the flag` : `${H}to mend the ${MENDS[a.what].name.slice(7)}`, a.need ? -1 : a.done);
   else if (a.id === 'pull') hud.action(`${H}to pull them out`, a.done); else hud.action('');
 }
@@ -269,7 +270,7 @@ function play(dt) {
   if ((bleatIn -= dt) < 0) { bleatIn = 25 + Math.random() * 45; const T = game.trailer; if (Math.hypot(T.x - p.x, T.z - p.z) < 14 || game.helpers.goats.length) audio.event({ type: 'goat' }, 0); }
   drain(); if ((saveIn -= dt) < 0) save(); if (mode !== 'play') return;
   if (game.ready() && !game.ended && Math.hypot(p.x - 1.5, p.z + 14) < 16) { openingDay(); return; }
-  offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = counter.affordable(); hints(dt, shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { affordable: ready, auto: input.auto, shop, tip });
+  offers = wants(game); const best = Object.keys(offers).filter((l) => game.course.stations[l]).sort((a, b) => game.shopAt(a).d - game.shopAt(b).d)[0], shop = game.shopAt(best ?? null), ready = readyN = counter.affordable(); hints(dt, shop, ready); prompts(); markers(dt, shop, ready); hud.update(dt, game, { affordable: ready, auto: input.auto, shop, tip });
 }
 function idle() { // Title: a slow turn above the lawn, with the clubhouse in it
   const a = -0.5 + Math.sin(t * 0.05) * 0.5, y = game.world.y; cam.free = true; cam.noHands = true; cam.pos.set(6 + Math.sin(a) * 19, y(6, 14) + 4.4 + Math.sin(t * 0.07) * 0.7, Math.cos(a) * 22); cam.look.set(-6, 3.4, -13);

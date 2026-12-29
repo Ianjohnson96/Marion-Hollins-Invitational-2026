@@ -19,7 +19,7 @@ import { clamp, lerp, turn } from './rng.js';
 import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
 
 export { toolsOwned, leafModes } from './tools.js';
-const AHEAD = 2, PATH_PAY = 0.45, HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
+const ALONE = /** how fast a job goes with nobody helping, against one person hammering */ 0.22, AHEAD = 2, PATH_PAY = 0.45, HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
 
 /** With the tube fitted nothing is ever emptied, so whoever celebrates that does it every so many seconds instead. */
 const PARADE = 40;
@@ -106,13 +106,15 @@ export function createGame(data = null) {
     /** The station in front of you, or null. */
     station() { const p = this.player; let best = null, bd = STATION_NEAR; for (const limb in this.course.stations) { const [x, z] = this.counter(limb), d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = limb; } } return best; },
     /**
-     * The nearest place that sells upgrades: a station in the yard, later a locker at any tee, later anywhere at all.
-     * Lockers sell everything. `limb` asks for one kind of upgrade. d is metres still to walk, 0 if you are there.
+     * The nearest place that sells upgrades: anywhere in the yard, or the pro shop; later a locker at any tee, later anywhere at all.
+     * All of them sell everything. `limb` is only which station to point at. d is metres still to walk, 0 if you are there.
      */
     shopAt(limb = null) {
       const p = this.player, near = (x, z, room, extra) => ({ d: Math.max(0, Math.hypot(x - p.x, z - p.z) - room), x, z, ...extra }), [x0, z0] = this.counter(limb ?? 'mowing'); if (this.stats.shopRange > 1) return { d: 0, x: x0, z: z0, all: true };
+      const Y = this.course.yard, C = this.course.counter; if (Math.abs(p.x - Y.x) < Y.hw + 0.8 && Math.abs(p.z - Y.z) < Y.hd + 0.8) return { d: 0, x: x0, z: z0, limb: limb ?? 'mowing', yard: true };
       let best = near(x0, z0, STATION_NEAR, { limb: limb ?? 'mowing' }); const see = (q) => { if (q.d < best.d || (q.all && !q.d)) best = q; };
       if (!limb) for (const l in this.course.stations) see(near(...this.counter(l), STATION_NEAR, { limb: l }));
+      if (this.stats.golf && Math.hypot(C[0] - p.x, C[1] - p.z) < 3) return { d: 0, x: C[0], z: C[1], all: true };
       if (this.stats.shopRange) for (const d of this.course.holes) see(near(...this.locker(d), LOCKER_NEAR, { all: true })); return best;
     },
     /** Where the tool locker stands beside a tee. */
@@ -135,6 +137,11 @@ export function createGame(data = null) {
       const j = site.job; if (this.sites[j.id] !== undefined) return true;
       if (j.needs > this.done || this.cash < j.cost) return false;
       this.cash -= j.cost; this.sites[j.id] = 0; this.events.push({ type: 'scaffold', building: site.id, job: j }); return true;
+    },
+    /** Order the next job on a building from the book, without the walk. */
+    order(building) {
+      const job = this.nextRepair(building), b = this.course.buildings[building]; if (!job || this.shopAt().d > 0 || this.sites[job.id] !== undefined) return false;
+      return this.startWork({ id: building, b, front: frontOf(b), job });
     },
     workOn(site, seconds) {
       const j = site.job; if (this.built[j.id] || this.sites[j.id] === undefined) return;
@@ -177,6 +184,8 @@ export function createGame(data = null) {
     },
 
     siteTick(dt, input) {
+      // Whatever is paid for gets built sooner or later. All but the front door, which is yours.
+      for (const id in REPAIRS) { const job = this.nextRepair(id); if (job && job.id !== 'door' && this.sites[job.id] !== undefined) this.workOn({ id, b: this.course.buildings[id], job }, dt * ALONE); }
       const site = this.siteNear(); this.site = site;
       if (!site && this.stats.hats) { for (const id in REPAIRS) { const j = this.nextRepair(id); if (j && this.sites[j.id] !== undefined) { this.site = { id, b: this.course.buildings[id], front: frontOf(this.course.buildings[id]), job: j, far: true }; break; } } }
       this.hammering = false;
@@ -197,7 +206,7 @@ export function createGame(data = null) {
       const m = this.mend; if (m) list.push(m.pile ? { id: 'planks', do: () => { this.arms = 1; this.events.push({ type: 'planks', x: p.x, z: p.z }); } } : m.turf ? { id: 'turf', done: m.h.progress('turf') } : { id: 'mend', what: m.o.type, need: m.need, done: m.o.t / MENDS[m.o.type].work });
       if (this.bag.units > 0 && this.bin.d < s.throwRange) list.push({ id: 'bin', do: () => this.emptyBag(this.bin.d > 3.4 ? 'throw' : 'hand') });
       if (this.board.near()) list.push({ id: 'board', do: () => this.events.push({ type: 'openboard' }) });
-      const limb = this.station(), shop = limb ? null : this.shopAt(); if (limb || (s.shopRange === 1 && shop.all && !shop.d && Math.hypot(shop.x - p.x, shop.z - p.z) < 3.4)) list.push({ id: 'shop', limb, do: () => this.events.push({ type: 'openshop', limb }) });
+      const limb = this.station(), shop = limb ? null : this.shopAt(); if (limb || shop?.yard || (s.shopRange === 1 && shop.all && !shop.d && Math.hypot(shop.x - p.x, shop.z - p.z) < 3.4)) list.push({ id: 'shop', limb, do: () => this.events.push({ type: 'openshop', limb }) });
       if (this.rec.finished && !this.hole.def.grounds && !this.hole.def.path) { const [gx, gz, gr] = greenOf(this.hole.def); if (Math.hypot(gx - p.x, gz - p.z) < gr - 1) list.push({ id: 'putt', best: this.rec.putt, do: () => this.events.push({ type: 'putt' }) }); }
       this.action = list[0] ?? null;
       if (input.interact && this.action?.do) this.action.do();

@@ -28,9 +28,9 @@ it('keeps every hole as you left it', () => { const g = createGame(), h = g.hole
 it('needs a strong enough mower, and says so', () => { const g = createGame(), h = on(g, 3); go(g, 2, { z: 1, using: true, tool: 1 }); expect(h.progress('weeds')).toBe(0); expect(type(g, 'tough')[0]).toMatchObject({ need: 2 }); g.owned.engine = 1; g.refresh(); go(g, 3, { z: 1, yaw: 2, using: true, tool: 1 }); expect(h.progress('weeds')).toBeGreaterThan(0); });
 it('hands over tools as they are bought', () => { const g = createGame(); expect(toolsOwned(g)).toEqual([1, 2, 3]); go(g, 1, { tool: 7, using: true }); expect(type(g, 'swing')).toHaveLength(0); expect(toolsOwned(rich())).toEqual([1, 2, 3, 4, 5, 6, 7, 8]); });
 it('a long pause or odd input does no harm', () => { const g = createGame(); g.step(30, { yaw: 0, z: 50, x: -50, using: true, tool: 1 }); expect(Number.isFinite(g.player.x + g.player.z + g.cash)).toBe(true); expect(g.player.speed).toBeLessThan(12); });
-it('sells each kind of upgrade at its own station, then everything at tees, then anywhere', () => {
+it('opens the book at whichever stall you walk up to, then at tees, then anywhere', () => {
   const g = createGame(); for (const limb in g.course.stations) { put(g, ...g.counter(limb)); expect(g.station()).toBe(limb); expect(g.shopAt(limb).d).toBe(0); go(g, 0.1); expect(g.action).toMatchObject({ id: 'shop', limb }); g.events.length = 0; g.step(0.05, { yaw: 0, interact: true }); expect(type(g, 'openshop')[0].limb).toBe(limb); }
-  put(g, ...g.counter('mowing')); expect(g.shopAt('club').d).toBeGreaterThan(5); put(g, ...g.course.holes[4].tee); expect(g.station()).toBeNull(); expect(g.shopAt().d).toBeGreaterThan(10);
+  put(g, ...g.counter('mowing')); expect(g.shopAt('club').d).toBe(0); put(g, ...g.course.holes[4].tee); expect(g.station()).toBeNull(); expect(g.shopAt().d).toBeGreaterThan(10);
   g.owned.cuttings = 1; g.refresh(); expect(g.shopAt('leaves').d).toBe(0); put(g, ...g.course.holes[4].spine[3]); expect(g.shopAt().d).toBeGreaterThan(10); g.owned.twig = 1; g.refresh(); expect(g.shopAt('staff').d).toBe(0);
 });
 it('lets you reach every station on foot, and parks machines where they pin nobody', () => {

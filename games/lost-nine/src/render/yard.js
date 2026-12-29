@@ -160,7 +160,7 @@ export function createYard(view, scene, world) {
   return {
     root, grubb, slots,
     /** Where to stand to see a station properly, and what to look at. `side` leaves room for the price list. */
-    shot(limb, pos, at) { const b = stations[limb], a = b.face * PI / 2, out = (b.face % 2 ? b.hw : b.hd), w = b.face % 2 ? b.hd : b.hw, far = out + 3.1 + w * 0.75, sx = Math.sin(a), sz = Math.cos(a), side = 0.7 + w * 0.42, h = y(b.x, b.z); pos.set(b.x + sx * far + sz * 0.9, h + 2.35, b.z + sz * far - sx * 0.9); at.set(b.x + sz * side, h + 1.25, b.z - sx * side); },
+    shot(limb, pos, at) { if (!stations[limb]) { const b = world.course.buildings.club, h = y(b.x, b.z); pos.set(b.x + 10.5, h + 4.4, b.z + 16); at.set(b.x + 6.6, h + 2.6, b.z); return; } const b = stations[limb], a = b.face * PI / 2, out = (b.face % 2 ? b.hw : b.hd), w = b.face % 2 ? b.hd : b.hw, far = out + 3.1 + w * 0.75, sx = Math.sin(a), sz = Math.cos(a), side = 0.7 + w * 0.42, h = y(b.x, b.z); pos.set(b.x + sx * far + sz * 0.9, h + 2.35, b.z + sz * far - sx * 0.9); at.set(b.x + sz * side, h + 1.25, b.z - sx * side); },
     /** Dress every station as far as it has got, and park what you own. */
     dress(game) {
       let sum = 0, bought = 0; for (const limb of LIMBS) {
