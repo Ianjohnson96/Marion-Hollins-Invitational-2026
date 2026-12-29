@@ -221,22 +221,39 @@ export function createPondPlants(hole) {
 }
 
 // ---- Trees and bushes: leaf cards wrapped round soft blobs, lit as if the blob were solid.
-const leafTexture = () => canvasTexture(256, 256, (c) => {
-  const r = makeRng(8);
-  for (let i = 0; i < 170; i++) {
-    const a = r() * 6.283, d = Math.sqrt(r()) * 100, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, s = 9 + r() * 11; c.save(); c.translate(x, y); c.rotate(r() * 6.3);
-    const v = Math.floor(168 + r() * 87); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.quadraticCurveTo(-s * 0.75, 0, 0, -s); c.fill();
+/** Two pictures side by side: a spray of broad leaves on the left, a fir bough (growing upward) on the right. */
+const leafTexture = () => canvasTexture(512, 256, (c) => {
+  const r = makeRng(8), leaf = (x, y, s, turn, v) => {
+    c.save(); c.translate(x, y); c.rotate(turn); c.fillStyle = `rgb(${v},${v},${v})`; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.8, -s * 0.1, 0, s); c.quadraticCurveTo(-s * 0.8, -s * 0.1, 0, -s); c.fill();
     // One half catches the light, with a vein down the middle.
-    c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.75, 0, 0, s); c.fill(); c.strokeStyle = 'rgba(60,70,40,.4)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, -s); c.lineTo(0, s); c.stroke(); c.restore();
-  }
+    c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.8, -s * 0.1, 0, s); c.fill(); c.strokeStyle = 'rgba(60,70,40,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -s); c.lineTo(0, s); c.stroke(); c.restore();
+  };
+  // Dark leaves at the back, then sprigs reaching out from the middle, palest at the tips.
+  for (let i = 0; i < 190; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 80; leaf(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 8 + r() * 6, r() * 6.3, Math.floor(128 + r() * 45)); }
+  for (let k = 0; k < 21; k++) { const a = k * 2.4 + r() * 0.5, L = 62 + r() * 48, bend = (r() - 0.5) * 0.9; for (let i = 3; i < 13; i++) { const u = i / 12, d = L * u, w = a + bend * u, x = 128 + Math.cos(w) * d, y = 128 + Math.sin(w) * d, v = Math.floor(158 + u * 62 + r() * 34); for (const side of [-1, 1]) leaf(x + Math.cos(w + side * 1.57) * 6, y + Math.sin(w + side * 1.57) * 6, 7.5 + r() * 4, w + 1.57 + side * (0.75 + r() * 0.3), v); } leaf(128 + Math.cos(a + bend) * L, 128 + Math.sin(a + bend) * L, 9, a + bend + 1.57, 245); }
+  // The bough: one stem, side shoots getting shorter toward the tip, needles off everything.
+  c.save(); c.translate(256, 0); c.lineCap = 'round'; const shoot = (x, y, w, L, v) => { for (let i = 0; i <= L; i += 2.6) { const px = x + Math.cos(w) * i, py = y + Math.sin(w) * i, n = 9 * (1 - i / L * 0.55); for (const side of [-1, 1]) { const g = Math.floor(v + r() * 60 + i / L * 30); c.strokeStyle = `rgb(${g},${g},${g})`; c.lineWidth = 2.1; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(w + side * 0.85) * n, py + Math.sin(w + side * 0.85) * n); c.stroke(); } } };
+  for (let i = 0; i < 15; i++) { const u = i / 15, y = 250 - u * 205, L = (1 - u * 0.82) * 112; for (const side of [-1, 1]) shoot(128, y, -Math.PI / 2 + side * (1.02 - u * 0.3 + r() * 0.1), L * (0.88 + r() * 0.2), 118); }
+  shoot(128, 252, -Math.PI / 2, 236, 140); c.restore();
 });
+/** A fir: rings of boughs, longest at the bottom, each drooping and tipped a little to one side. */
+function boughs(rings, each, wide, seed) {
+  const r = makeRng(seed), geos = [], M = new THREE.Matrix4(), E = new THREE.Euler();
+  for (let k = 0; k < rings; k++) for (let i = 0; i < each; i++) {
+    const u = (k + r() * 0.5) / rings, a = (i + r() * 0.5) / each * 6.283 + k * 1.7, L = (2.75 * (1 - u) ** 0.85 + 0.62) * (0.85 + r() * 0.3), y = 1.7 + u * 7.1, g = new THREE.PlaneGeometry(L * wide, L); g.translate(0, L * 0.47, 0);
+    g.rotateZ(0); g.applyMatrix4(M.makeRotationFromEuler(E.set(Math.PI / 2 - 0.02, 0, 0))); g.rotateZ((r() - 0.5) * 1.5); g.rotateX(0.42 - u * 0.75 + r() * 0.14); g.rotateY(a); g.translate(0, y, 0);
+    const uv = g.attributes.uv, n = g.attributes.normal, sx = Math.sin(a), cz = Math.cos(a); for (let q = 0; q < 4; q++) { uv.setX(q, 0.5 + uv.getX(q) * 0.5); n.setXYZ(q, sx * 0.8, 0.6, cz * 0.8); }
+    const sh = 0.95 + u * 0.4 + r() * 0.14, col = new Float32Array(12); for (let q = 0; q < 4; q++) { const tip = uv.getY(q) > 0.5 ? 1.12 : 0.55; col.set([sh * tip, sh * tip, sh * tip * 0.96], q * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
+  }
+  return mergeGeometries(geos);
+}
 function foliage(blobs, cards, size, seed) {
   const r = makeRng(seed), geos = [], v = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const [x, y, z, R, squash = 0.85] of blobs) for (let i = 0; i < cards; i++) {
     v.set(r() - 0.5, r() * 0.95 - 0.4, r() - 0.5).normalize();
     const g = new THREE.PlaneGeometry(size * R, size * R); q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(v.x + (r() - 0.5) * 0.9, v.y + (r() - 0.5) * 0.9, v.z + (r() - 0.5) * 0.9).normalize());
     g.rotateZ(r() * 6.28); g.applyQuaternion(q); const out = r(), d = R * (0.6 + out * 0.46); g.translate(x + v.x * d, y + v.y * d * squash, z + v.z * d);
-    const n = g.attributes.normal; for (let k = 0; k < 4; k++) n.setXYZ(k, v.x, v.y * 0.8 + 0.35, v.z);
+    const n = g.attributes.normal, uv = g.attributes.uv; for (let k = 0; k < 4; k++) { n.setXYZ(k, v.x, v.y * 0.8 + 0.35, v.z); uv.setX(k, uv.getX(k) * 0.5); }
     // Inner and lower cards are darker, which reads as depth.
     const shade = (0.5 + 0.62 * (v.y * 0.5 + 0.5)) * (0.78 + 0.3 * out) * (0.92 + r() * 0.16), warm = (r() - 0.4) * 0.16, col = new Float32Array(12); for (let k = 0; k < 4; k++) col.set([shade * (1 + warm), shade * (1 + warm * 0.4), shade * (1 - warm)], k * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
   }
@@ -283,8 +300,8 @@ export function createTrees(world) {
     [[2, 4.2, 0, 1.9, 0.7], [-1.4, 4.4, 1.6, 1.9, 0.7], [-0.9, 4.3, -1.8, 1.9, 0.7], [0.1, 5.2, 0, 2.2, 0.7]], [0, 1, 2, 3, 4, 5].map((i) => [0, 2 + i * 1.25, 0, 2.3 - i * 0.33, 0.45]), [[0, 0.55, 0, 0.95], [0.75, 0.42, 0.25, 0.7], [-0.6, 0.42, -0.3, 0.75]],
   ];
   const trunks = [trunkOf(4.6, 0.3, [[0.4, 2.6, 2.4], [2.6, 2.9, 2.2], [4.6, 3.1, 2]]), trunkOf(6, 0.22, [[1, 4, 1.6], [3.8, 4.4, 1.5]]), trunkOf(3.4, 0.36, [[0, 1.8, 2.8], [2, 2, 2.6], [4.2, 1.9, 2.7]]), trunkOf(8, 0.24, []), trunkOf(0.3, 0.05, [])];
-  const plain = [4.6, 6, 3.4, 8, 0.3].map((h, i) => part(i === 1 ? cyl(0.09, 0.17, h, 5) : cyl(0.16, 0.3, h, 5), i === 1 ? '#b5ad9a' : '#6b5140', { p: [0, h / 2, 0] }));
-  const near = blobs.map((b, i) => whole(trunks[i], foliage(b, i === 4 ? 12 : i === 3 ? 20 : 24, i === 4 ? 1.15 : 1, i + 1))), mid = blobs.map((b, i) => whole(plain[i], foliage(b, i === 4 ? 5 : i === 3 ? 8 : 9, i === 4 ? 1.6 : 1.62, i + 11))), far = blobs.map((b, i) => whole(plain[i], foliage(b, i === 4 ? 2 : i === 3 ? 3 : 4, 2.15, i + 21)));
+  const plain = [4.6, 6, 3.4, 7.6, 0.3].map((h, i) => part(i === 1 ? cyl(0.09, 0.17, h, 5) : cyl(0.16, 0.3, h, 5), i === 1 ? '#b5ad9a' : i === 3 ? '#4a382c' : '#5f4939', { p: [0, h / 2, 0] }));
+  const near = blobs.map((b, i) => whole(trunks[i], i === 3 ? boughs(12, 7, 0.8, 4) : foliage(b, i === 4 ? 12 : 24, i === 4 ? 1.2 : 1.12, i + 1))), mid = blobs.map((b, i) => whole(plain[i], i === 3 ? boughs(8, 5, 1.05, 4) : foliage(b, i === 4 ? 5 : 10, 1.68, i + 11))), far = blobs.map((b, i) => whole(plain[i], i === 3 ? boughs(5, 4, 1.4, 4) : foliage(b, i === 4 ? 2 : 4, 2.25, i + 21)));
   const buckets = new Map(), add = (t) => { const k = `${Math.floor(t.x / FOREST)},${Math.floor(t.z / FOREST)},${t.kind}`; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(t); };
   world.trees.forEach(add);
   // Undergrowth along the verges.

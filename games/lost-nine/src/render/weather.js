@@ -48,16 +48,16 @@ function drops(n) {
 
 /** Turns the time played into light, sky and showers. */
 export function createWeather(view, scene, ponds, sea = null) {
-  const sky = dome(), rain = drops(view.quality === 'low' ? 500 : 1100), U = sky.material.uniforms, painted = new Map(), dir = new THREE.Vector3(), C = {}, GREY = new THREE.Color('#b9c6cb'), cols = Object.fromEntries(Object.entries(DAY).map(([n, l]) => [n, Object.fromEntries(COLS.map((c) => [c, new THREE.Color(l[c])]))]));
+  const sky = dome(), rain = drops(view.quality === 'low' ? 500 : 1100), U = sky.material.uniforms, painted = new Map(), dir = new THREE.Vector3(), C = {}, GREY = new THREE.Color('#b9c6cb'), T = sea ? SEASIDE : DAY, cols = Object.fromEntries(Object.entries(T).map(([n, l]) => [n, Object.fromEntries(COLS.map((c) => [c, new THREE.Color(l[c])]))]));
   for (const c of COLS) C[c] = new THREE.Color(); scene.add(sky, rain); let seen = '', wet = 0;
-  /** Each sky is painted once, the first time it is wanted. */
-  const skyOf = (name) => { if (!painted.has(name)) painted.set(name, bakeSky(view.renderer, DAY[name], dirOf(DAY[name].sun, new THREE.Vector3()), false)); return painted.get(name).texture; };
+  /** Each sky is painted once, all of them while the course loads, so none is painted in the middle of a swing. */
+  const skyOf = (name) => { if (!painted.has(name)) painted.set(name, bakeSky(view.renderer, T[name], dirOf(T[name].sun, new THREE.Vector3()), false)); return painted.get(name).texture; }; for (const name in T) skyOf(name);
   return {
     rain: 0, bow: 0, day: 1,
     dispose() { for (const t of painted.values()) t.dispose(); painted.clear(); },
     /** @param {boolean} dry no showers, for the title and opening day */
     frame(dt, time, dry) {
-      const d = dayAt(time), T = sea ? SEASIDE : DAY, a = T[d.now], b = T[d.next], k = d.k; this.day = d.day; this.part = d.now; this.rain = dry ? 0 : d.rain; this.bow = dry ? 0 : d.bow; const w = this.rain;
+      const d = dayAt(time), a = T[d.now], b = T[d.next], k = d.k; this.day = d.day; this.part = d.now; this.rain = dry ? 0 : d.rain; this.bow = dry ? 0 : d.bow; const w = this.rain;
       for (const c of COLS) C[c].copy(cols[d.now][c]).lerp(cols[d.next][c], k); const N = {}; for (const n of NUMS) N[n] = mix(a[n], b[n], k);
       // Overnight the sun goes down one side and comes up the other, quickly, and never quite dark.
       let sun = [mix(a.sun[0], b.sun[0], k), mix(a.sun[1], b.sun[1], k)], night = 0; if (d.now === 'golden' && k > 0) { sun = k < 0.5 ? [74 + k * 40, mix(17, 7, k * 2)] : [mix(-72, -48, k * 2 - 1), mix(7, 33, k * 2 - 1)]; night = Math.max(0, 1 - Math.abs(k - 0.5) * 5); }

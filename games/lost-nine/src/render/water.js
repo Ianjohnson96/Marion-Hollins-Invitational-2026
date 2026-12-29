@@ -30,7 +30,9 @@ export function createPond(hole, look) {
         vec3 P = vWorld - mid.xyz; float b = dot(P, R), c0 = dot(P, P) - mid.w * mid.w; vec3 dir = P + R * (-b + sqrt(max(b * b - c0, 0.)));
         vec3 back = mix(sky, texture(env, dir).rgb, seen);
         vec3 deep = mix(${glc('#5f7355')}, ${glc('#17342f')}, smoothstep(.0, 1., depth)); float through = exp(-max(depth, 0.) * 3.1 / max(V.y, .25));
-        vec3 col = mix(deep, back, fr); col += uSunCol * pow(max(dot(R, uSunDir), 0.), 420.) * 5. * step(.02, depth);
+        vec3 col = mix(deep, back, fr); // The sun breaks up into glitter: each little facet leans its own way and flashes when it lines up.
+        vec2 gl = xz * 13. + rip * 26.; float spark = vnoise(gl + uTime * vec2(1.3, .8)) * vnoise(gl * 1.9 - uTime * vec2(.9, 1.4)), glow = pow(max(dot(R, uSunDir), 0.), 90.), core = pow(max(dot(R, uSunDir), 0.), 900.);
+        col += uSunCol * (glow * smoothstep(.3, .52, spark) * 2.6 + glow * .1 + core * 1.2 * smoothstep(.15, .45, spark)) * step(.02, depth) * (1. - .5 * smoothstep(0., .4, 1. - calm));
         float a = mix(1. - through * .92, 1., fr) * smoothstep(-.02, .05, depth);
         float rim = smoothstep(.09, .02, depth) * smoothstep(-.02, .01, depth) * (.35 + .3 * vnoise(xz * 9. + uTime * .3)); col = mix(col, vec3(.8, .85, .78), rim * .5);
         float n = vnoise(xz * 1.1), m = vnoise(xz * 34.), l = vnoise(xz * 5. + n * 3.), w = weedAt(xz + (vec2(l, m) - .5) * .16), k = smoothstep(.3 + l * .25, .42 + l * .25, w);
