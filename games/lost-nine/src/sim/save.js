@@ -1,5 +1,6 @@
+import { byId } from './upgrades.js';
 /** Saves are JSON. Grids are run-length packed so a whole course stays small. */
-export const VERSION = 4;
+export const VERSION = 5;
 /** The game that began with a mower kept its save under the old key. It is left alone, in case anybody wants it back. */
 export const OLD_KEY = 'lost-nine.save', KEY = 'lost-nine.scissors', BROKEN = 'lost-nine.scissors.broken';
 
@@ -42,10 +43,18 @@ export function serialize(game) {
   return JSON.stringify({ v: VERSION, cash, owned, built, specials, sites, at, bag, totals, seen, ended, courses, legacy, job, spot: [+p.x.toFixed(1), +p.z.toFixed(1)], yaw: +p.yaw.toFixed(2), log });
 }
 
+/** How many levels things used to have, when there were more of them and each did less. */
+const BEFORE = { sharp: 6, quick: 6, lean: 3, string: 3, deck: 5, grease: 4, stripes: 4, throttle: 4, mulch: 3, wings: 4, turbo: 3, reels: 3, gears: 4, annexe: 3, grip: 5, mould: 6, rake: 4, wrists: 4, nozzle: 4, backpack: 3, netting: 3, hose: 4, file: 5, gloves: 4, heavier: 5, swing: 3, sandwide: 4, bignet: 5, lance: 4, toolbelt: 4, quake: 3, permit: 3, magnet: 3, bag: 10, boots: 5, compost: 8, arm: 3, oats: 4, secret: 4, kevin: 5, brakes: 5, grin: 4, appetite: 3, batteries: 3, lunch: 3, night: 3, factory: 5, hirecarts: 5, seats: 7, tuning: 4, tour: 4, trolley: 3, streak: 6, whistle: 4, memory: 3, coffee: 5, biscuits: 5, fees: 6, gifts: 5, tin: 20 };
+/** Turn those levels into the bigger ones, rounding up, except that a couple of Kevins stay a couple. */
+function grown(d) {
+  for (const id in d.owned) { const n = byId.get(id); if (!n) { delete d.owned[id]; continue; } const had = d.owned[id], was = BEFORE[id]; d.owned[id] = Math.min(n.ranks, !was || id === 'kevin' ? had : Math.ceil(had * n.ranks / was)); }
+  d.legacy = Math.ceil((d.legacy ?? 0) / 4);
+}
 export function restore(text) {
   const d = JSON.parse(text);
   if (!d || typeof d !== 'object' || !(d.v >= 4)) throw new Error('not a save');
     if (!Number.isFinite(d.cash) || !d.owned || !d.log) throw new Error('not a save');
+  if (d.v < 5) grown(d);
   if (d.built?.roof && !d.built.proshop) d.built.proshop = true; // From before there was a pro shop
   for (const n in d.log) {
     const r = d.log[n]; if (!r.grid) continue;

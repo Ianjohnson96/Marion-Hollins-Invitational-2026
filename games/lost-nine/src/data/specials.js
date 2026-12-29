@@ -2,7 +2,7 @@
  * Specials: the one thing in the yard you cannot have all of. Once a station has enough levels fitted, Grubb will build
  * one of two for it. Swapping costs nothing, but it has to be done at the station (or by whatever way you can buy there).
  */
-export const SPECIAL_AT = 10;
+export const SPECIAL_AT = 7;
 
 /** Two for every station. fx works on the finished stats, after every upgrade and repair. */
 export const SPECIALS = {

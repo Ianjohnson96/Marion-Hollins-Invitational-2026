@@ -16,7 +16,7 @@ const rich = () => { const g = createGame(); for (const d of g.course.holes) g.l
 const type = (g, t) => g.events.filter((e) => e.type === t);
 
 it('mowing fills the bag, a full bag stops the mower, and a bin pays', () => {
-  const g = createGame(); g.owned.mower = 1; g.refresh(); g.stats.bag = 40; go(g, 8, { z: 1, yaw: 0.9, using: true, tool: 1 }); expect(g.bag.units).toBeGreaterThan(3); expect(g.cash).toBe(0);
+  const g = createGame(); g.owned.mower = 1; g.refresh(); g.stats.bag = 40; go(g, 2, { z: 1, yaw: 0.9, using: true, tool: 1 }); expect(g.bag.units).toBeGreaterThan(3); expect(g.cash).toBe(0);
   g.bag.units = g.stats.bag; const p = g.hole.overall(); go(g, 3, { z: 1, using: true, tool: 1 }); expect(g.hole.overall()).toBe(p); expect(type(g, 'moan')).toHaveLength(1);
   put(g, g.bin.x, g.bin.z + 1.5); go(g, 0.2); expect(g.bag.units).toBe(0); expect(g.cash).toBeGreaterThan(0);
 });

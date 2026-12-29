@@ -9,12 +9,12 @@ import { byId } from '../src/sim/upgrades.js';
 const row = (g, id, name) => gains(g, id).find((q) => q.name === name);
 describe('before and after', () => {
   it('says how many blades a better cutter takes, now and next', () => {
-    const g = createGame(), q = row(g, 'shears', 'Blades a snip'); expect(q).toEqual({ name: 'Blades a snip', from: '5', to: '13' });
+    const g = createGame(), q = row(g, 'shears', 'Blades a snip'); expect(q).toEqual({ name: 'Blades a snip', from: '8', to: '25' });
   });
-  it('says how much more you can carry, in clippings', () => { expect(row(createGame(), 'pockets', 'Carries')).toEqual({ name: 'Carries', from: '22 clippings', to: '50 clippings' }); });
+  it('says how much more you can carry, in clippings', () => { expect(row(createGame(), 'pockets', 'Carries')).toEqual({ name: 'Carries', from: '30 clippings', to: '80 clippings' }); });
   it('tells the truth: only what the upgrade really changes', () => { expect(row(createGame(), 'pockets', 'Blades a snip')).toBeUndefined(); expect(gains(createGame(), 'quick').map((q) => q.name)).toEqual(['Snips a second']); });
   it('counts what you already own', () => {
-    const g = createGame(); g.owned.sharp = 3; g.refresh(); const a = +row(g, 'shears', 'Blades a snip').to; expect(a).toBeGreaterThan(13);
+    const g = createGame(); g.owned.sharp = 3; g.refresh(); const a = +row(g, 'shears', 'Blades a snip').to; expect(a).toBeGreaterThan(25);
   });
   it('has something to say about most of what is for sale, and never breaks', () => {
     let some = 0; for (const n of NODES) if (n.id !== 'root') {

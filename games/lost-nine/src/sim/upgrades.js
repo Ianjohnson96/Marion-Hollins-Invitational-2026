@@ -24,7 +24,7 @@ export function deriveStats(owned, built = {}, courses = 0, specials = {}, legac
   for (const limb in SPECIALS) SPECIALS[limb].find((g) => g.id === specials[limb])?.fx(s);
   if (s.golf) dayOf(specials).fx(s);
   // Each course already restored makes the next one a little quicker.
-  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.02;
+  s.walk *= 1 + courses * 0.08; s.income *= 1 + courses * 0.25 + legacy * 0.1;
   return s;
 }
 
@@ -52,12 +52,15 @@ export function nextPrice(game) {
   return low;
 }
 
+/** Seconds of work a new machine or tool pays half as much again for. Nobody buys a scythe to go indoors. */
+export const TOY = 40;
 /** @returns {boolean} whether it was bought */
 export function buy(game, id) {
   const node = byId.get(id);
   if (!node || nodeState(game, node) !== 'ready') return false;
   const r = game.owned[id] ?? 0, price = cost(node, r), had = combosOf(game.owned).length;
   game.cash -= price; game.owned[id] = r + 1; game.refresh();
+  if (node.big && !r && !node.silly) game.toy = { id, left: TOY };
   game.events.push({ type: 'buy', id, limb: node.limb, rank: r + 1, price, big: !!node.big && !r }); game.grubb?.sold(node, node.limb);
   const now = combosOf(game.owned); if (now.length > had) game.events.push({ type: 'combo', combo: now.find((c) => c.of.some(([q, k]) => q === id && k === r + 1)) });
   return true;

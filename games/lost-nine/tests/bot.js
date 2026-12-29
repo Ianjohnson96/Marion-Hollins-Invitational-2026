@@ -18,7 +18,10 @@ export function makeBot(game, { pause = 0.12, order = null } = {}) {
   const LAWN = game.course.lawn, LEGS = game.course.legs, plan = order ?? [1, LAWN, ...game.course.holes.slice(1).map((d) => d.id)];
   let yaw = 0, rest = 0, job = null, hold = 0, target = null, stuck = 0, best = 1e9, path = null, pathTo = null, errand = 0, lanes = [], lane = 0, laneHole = 0, here = 0, arrived = false;
   const buys = [], skip = new Map();
+  /** The way out of the clubhouse, one doorway at a time, for when it has wandered in. */
+  const OUT = { shop: [3.4, 8], lockers: [3.4, 0.4], tea: [-3.4, -3], hall: [0, 8] }, C = game.course.buildings.club;
   const go = (tx, tz, dt, stop = 0.4) => {
+    const room = game.room(); if (room) { const [a, b] = OUT[room], x = game.player.x - C.x, z = game.player.z - C.z; if (room === 'lockers' && Math.abs(x - 3.4) > 0.22) { tx = C.x + 3.4; tz = C.z - (x > 1.5 && z < -4.2 ? 4.35 : 2.6); } else if (room === 'shop' && Math.abs(x - 3.4) > 0.22) { tx = C.x + 3.4; tz = C.z + 2.4; } else { tx = C.x + a; tz = C.z + b; } const want = Math.atan2(game.player.x - tx, game.player.z - tz); yaw = turn(yaw, want, 0.4); return { d: 9, diff: 0, z: 1 }; }
     const p = game.player, d = Math.hypot(tx - p.x, tz - p.z), [ax, az] = game.world.around(p.x, p.z, tx, tz), want = Math.atan2(p.x - ax, p.z - az), diff = Math.abs(turn(0, want - yaw, 1));
     yaw = turn(yaw, want, Math.min(1, 3.2 * dt / Math.max(diff, 1e-3)));
     return { d, diff, z: d > stop ? (diff > 1.2 ? 0.25 : 1) : 0 };

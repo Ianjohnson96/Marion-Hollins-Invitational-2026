@@ -26,7 +26,7 @@ describe('a very small start', () => {
 });
 describe('every ladder', () => {
   it.each([['cutting', CUTTERS, 1], ['leaves', LEAFERS, 2], ['clearing', CHOPPERS, 3], ['carrying', CARRY, 0]])('%s: each step but the first is bought, and says what it is', (_, list) => { list.forEach((q, i) => { if (i) expect(byId.get(q.id), q.id).toBeTruthy(); expect(q.name.length).toBeGreaterThan(3); }); });
-  it('cuts faster with every new cutter', () => { let was = 0; for (let i = 0; i < CUTTERS.length; i++) { const n = work(own(...CUTTERS.slice(1, i + 1).map((q) => q.id)), 1); expect(n, CUTTERS[i].name).toBeGreaterThan(was * 1.2); was = n; } });
+  it('cuts faster with every new cutter', () => { let was = 0; for (let i = 0; i < CUTTERS.length; i++) { const n = work(own(...CUTTERS.slice(1, i + 1).map((q) => q.id)), 1, 3); expect(n, CUTTERS[i].name).toBeGreaterThan(was * 1.45); was = n; } });
   it('gathers leaves faster with every new thing', () => {
     let was = 0; for (let i = 0; i < LEAFERS.length; i++) { const g = own(...LEAFERS.slice(1, i + 1).map((q) => q.id)), L = g.hole.leaves; let t = 0; for (; t < 30; t += 0.05) { let b = -1, bd = 1e9; for (let k = 0; k < L.n; k++) if (L.state[k] !== 2) { const d = (L.x[k] - g.player.x) ** 2 + (L.z[k] - g.player.z) ** 2; if (d < bd) { bd = d; b = k; } } g.bag.units = 0; g.step(0.05, { z: bd > 0.6 ? 0.8 : 0, yaw: Math.atan2(g.player.x - L.x[b], g.player.z - L.z[b]), using: true, tool: 2, aim: Math.sqrt(bd) }); }
       const n = g.totals.leaves; expect(n, LEAFERS[i].name).toBeGreaterThan(was * 1.15); was = n; }

@@ -1,3 +1,4 @@
+import { TOY, byId } from '../sim/upgrades.js';
 import { JOBS, doneAt } from '../sim/hole.js';
 import { toolsOwned } from '../sim/game.js';
 import { CARRY, look } from '../data/ladders.js';
@@ -18,7 +19,7 @@ export function createHud(root) {
   const el = document.createElement('div'); el.className = 'hud';
   el.innerHTML = `<div class="card"><h2></h2><div class="whole"><i><b></b></i><em></em></div><ul></ul><div class="job" hidden><span></span><p></p><i><b></b></i></div></div>
     <div class="compass"><i></i></div><div class="tip" role="status"><p></p><i><b></b></i></div>
-    <div class="money"><strong></strong><p class="takings" hidden></p><span class="streak"><i></i><b></b></span><button type="button" class="shopbtn" tabindex="-1">Upgrades <kbd>Tab</kbd><em hidden></em></button></div>
+    <div class="money"><strong></strong><p class="takings" hidden></p><span class="streak"><i></i><b></b></span><span class="toy" hidden><i></i><b></b></span><button type="button" class="shopbtn" tabindex="-1">Upgrades <kbd>Tab</kbd><em hidden></em></button></div>
     <div class="dot"></div><div class="pour" aria-hidden="true"><b></b><span></span></div><div class="floats"></div><div class="act" hidden><p></p><i><b></b></i></div><div class="prompt" role="status"></div><ol class="belt"></ol>
     <div class="bag"><div></div><p></p></div>
     <div class="mark bin" hidden><span></span></div><div class="mark shop" hidden><span></span></div><div class="mark mess" hidden></div><div class="mark mend" hidden><span></span></div><div class="soak"></div><div class="says"></div><div class="banner"><h2></h2><p></p></div><aside class="letters"></aside><p class="fps" hidden></p>`;
@@ -47,6 +48,7 @@ export function createHud(root) {
       shownCash += (target - shownCash) * Math.min(1, dt * 9); if (Math.abs(target - shownCash) < 0.05) shownCash = target; $('.money strong').textContent = money(shownCash);
       if ((takeT -= dt) < 0) { takeT = 0.5; const v = golfLine(game), t = !v ? '' : v.waiting ? `${svg('people', 17)}Golfers waiting <kbd>G</kbd>` : `${svg('people', 17)}Golf +${money(v.rate)} a minute <kbd>G</kbd>`; if (t !== takeKey) { takeKey = t; $('.takings').innerHTML = t; $('.takings').hidden = !t; } }
       const c = game.comboNow(); $('.streak').style.visibility = c > 1.04 ? '' : 'hidden'; $('.streak b').textContent = `x${c.toFixed(1)} streak`; $('.streak i').style.width = `${game.combo.level * 100}%`;
+      const ty = game.toy, tv = $('.toy'); tv.hidden = !(ty.left > 0); if (ty.left > 0) { const nm = `${byId.get(ty.id)?.name ?? 'New toy'}: pays x1.5`; if (tv.lastChild.textContent !== nm) tv.lastChild.textContent = nm; tv.firstChild.style.transform = `scaleX(${ty.left / TOY})`; }
       const em = $('.shopbtn em'); em.hidden = !affordable; em.textContent = String(affordable); $('.shopbtn').classList.toggle('on', affordable > 0); $('.shopbtn').classList.toggle('here', shop.d <= 0);
       if (s.carry !== bagKey) { bagKey = s.carry; $('.bag div').innerHTML = bagSvg(bagKey); $('.bag').title = CARRY[bagKey].name; }
       if (game.bag.units > bagWas + 0.02 && bagHop <= 0) { bagHop = 0.16; const v = $('.bag div'); v.classList.remove('hop'); void v.offsetWidth; v.classList.add('hop'); } bagHop -= dt; bagWas = game.bag.units;

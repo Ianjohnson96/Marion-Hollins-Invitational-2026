@@ -6,10 +6,10 @@
  * deep: extra layers one stroke takes. walk: how fast you can go while using it, against plain walking.
  */
 export const CUTTERS = [
-  { id: 'scissors', name: 'Kitchen scissors', icon: 'scissors', r: 0.32, rate: 3, deep: 0, walk: 0.55 },
-  { id: 'shears', name: 'Garden shears', icon: 'shears', r: 0.5, rate: 2.5, deep: 0, walk: 0.6 },
-  { id: 'scythe', name: 'Scythe', icon: 'scythe', r: 1, long: 0.9, rate: 1.5, deep: 1, walk: 0.7 },
-  { id: 'trimmer', name: 'String trimmer', icon: 'trimmer', r: 0.55, rate: 0, deep: 1, walk: 0.8 },
+  { id: 'scissors', name: 'Kitchen scissors', icon: 'scissors', r: 0.4, rate: 3.2, deep: 0, walk: 0.55 },
+  { id: 'shears', name: 'Garden shears', icon: 'shears', r: 0.7, rate: 2.6, deep: 0, walk: 0.6 },
+  { id: 'scythe', name: 'Scythe', icon: 'scythe', r: 1.4, long: 0.9, rate: 1.7, deep: 1, walk: 0.7 },
+  { id: 'trimmer', name: 'String trimmer', icon: 'trimmer', r: 0.84, rate: 0, deep: 1, walk: 0.8 },
   { id: 'mower', name: 'Rusty push mower', icon: 'mower' },
 ];
 /** Once these run out you are on wheels, and tool 1 is a mower. */
@@ -17,7 +17,7 @@ export const ON_WHEELS = CUTTERS.length - 1;
 
 export const LEAFERS = [
   { id: 'hands', name: 'Bare hands', icon: 'hand', r: 0.5, rate: 1.8, grab: 3 },
-  { id: 'dustpan', name: 'Dustpan', icon: 'dustpan', r: 0.7, rate: 1.9, grab: 7 },
+  { id: 'dustpan', name: 'Dustpan', icon: 'dustpan', r: 0.95, rate: 2, grab: 9 },
   { id: 'raker', name: 'Rake', icon: 'rake', key: 'rake' },
 ];
 export const CHOPPERS = [
@@ -29,8 +29,8 @@ export const CHOPPERS = [
 ];
 /** What you carry the stuff in, and how much goes in it. */
 export const CARRY = [
-  { id: 'handfuls', name: 'Two handfuls', icon: 'hand', holds: 2.2 }, { id: 'pockets', name: 'Pockets', icon: 'pocket', holds: 5 }, { id: 'bucket', name: 'Bucket', icon: 'bucket', holds: 11 }, { id: 'sack', name: 'Sack', icon: 'bag', holds: 25 },
-  { id: 'barrow', name: 'Wheelbarrow', icon: 'barrow', holds: 60 }, { id: 'handcart', name: 'Garden cart', icon: 'handcart', holds: 140 }, { id: 'trailer', name: 'Trailer', icon: 'trailer', holds: 320 }, { id: 'lorry', name: 'Tipper lorry', icon: 'lorry', holds: 750 },
+  { id: 'handfuls', name: 'Two handfuls', icon: 'hand', holds: 3 }, { id: 'pockets', name: 'Pockets', icon: 'pocket', holds: 8 }, { id: 'bucket', name: 'Bucket', icon: 'bucket', holds: 18 }, { id: 'sack', name: 'Sack', icon: 'bag', holds: 40 },
+  { id: 'barrow', name: 'Wheelbarrow', icon: 'barrow', holds: 90 }, { id: 'handcart', name: 'Garden cart', icon: 'handcart', holds: 200 }, { id: 'trailer', name: 'Trailer', icon: 'trailer', holds: 450 }, { id: 'lorry', name: 'Tipper lorry', icon: 'lorry', holds: 1000 },
 ];
 /** The other jobs have shorter ladders. The number is what the upgrades set. */
 const SAND = [null, ['fork', 'Dinner fork', 'dinner'], ['sandrake', 'Sand rake', 'sandrake']];

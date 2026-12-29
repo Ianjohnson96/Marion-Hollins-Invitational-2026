@@ -22,6 +22,8 @@ import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
 export { toolsOwned, leafModes } from './tools.js';
 const ALONE = /** how fast a job goes with nobody helping, against one person hammering */ 0.22, AHEAD = 2, PATH_PAY = 0.45, HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
 
+/** How much brisker you step out behind a mower with nothing to sit on. */
+const PUSH = 1.25;
 /** With the tube fitted nothing is ever emptied, so whoever celebrates that does it every so many seconds instead. */
 const PARADE = 40;
 export function createGame(data = null) {
@@ -32,7 +34,7 @@ export function createGame(data = null) {
     world, course, holes: world.holes, courses,
     cash: data?.cash ?? 0, owned: { root: 1, ...(data?.owned ?? {}) }, built: data?.built ?? {}, /** the special fitted at each station */ specials: data?.specials ?? {}, /** building work paid for: { id: seconds done } */ sites: data?.sites ?? {},
     stats: deriveStats({}), at: clamp(data?.at ?? course.lawn, 1, world.holes.length), done: 0,
-    bag: { units: 0, value: 0, ...(data?.bag ?? {}) }, combo: { level: 0, idle: 9 },
+    bag: { units: 0, value: 0, ...(data?.bag ?? {}) }, combo: { level: 0, idle: 9 }, /** the newest big thing from the yard, and how many seconds of work it stays exciting for */ toy: { id: '', left: 0 },
     /** per hole: { finished, finds, letters, jobsDone, putt, grid, leaves } */
     log, totals: { earned: 0, time: 0, cells: 0, bags: 0, leaves: 0, putts: 0, golfers: 0, bonks: 0, geese: 0, ...(data?.totals ?? {}) },
     /** levels of the biscuit tin from courses before this one */ legacy: data?.legacy ?? 0, seen: data?.seen ?? {}, ended: data?.ended ?? false,
@@ -51,6 +53,8 @@ export function createGame(data = null) {
     /** How far along a hole is, and the whole course, as whole percents. 100 means finished. */
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
     total() { let v = 0; for (const h of this.holes) v += (h.def.path ? 0.25 : 1) * this.percent(h.def.id); return Math.floor(v / (this.course.holes.length + 1 + this.course.legs.length * 0.25)); },
+    /** What work pays this second, against a slow and unexcited start: the streak, and whatever you have just bought. */
+    payNow() { return this.comboNow() * (this.toy.left > 0 ? 1.5 : 1); },
     comboNow() { return 1 + (this.stats.comboMax - 1) * this.combo.level; },
     /** The most any work pays yet: what the hole two on from your next one is worth. A far corner is no use to somebody with scissors. */
     get ceiling() { const H = this.course.holes; return H[Math.min(H.length - 1, this.done + AHEAD)].pay; },
@@ -171,13 +175,14 @@ export function createGame(data = null) {
 
       // Hot streak. It waits for you while you deal with a full bag.
       const c = this.combo;
+      if (p.working && this.toy.left > 0) this.toy.left -= dt;
       if (p.working) c.level = Math.min(1, c.level + dt * 0.045 * s.comboRate);
       else { c.idle += dt; if (c.idle > s.comboHold && !this.bagFull() && this.bin.d > 6) c.level = Math.max(0, c.level - dt * 0.2); }
 
       this.haul(dt, input);
       for (const h of this.holes) if (h.leaves.loose) stepLeaves(h.leaves, h, this.stats.gerald ? [{ x: h.def.trailer[0], z: h.def.trailer[1] }, this.trailer] : [{ x: h.def.trailer[0], z: h.def.trailer[1] }], s.netReach, dt, (i, how) => {
         this.leafGone(h); this.totals.leaves++;
-        this.earnCash(this.leafValue(h) * this.comboNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
+        this.earnCash(this.leafValue(h) * this.payNow() * (how === 'net' ? s.netPay : s.neighbour), how, h.leaves.x[i], h.leaves.z[i]);
       });
       this.siteTick(dt, input); stepMends(this, dt, input); swingPlanks(this, dt, p.yaw);
       stepHelpers(this, dt); blasts(this, dt); this.guests.step(dt); this.hire.step(dt); this.grubb.step(dt); this.board.step(dt); if (s.magnet && (this.tug = (this.tug ?? 0) - dt) < 0) { this.tug = 0.5; pull(this); } this.shows.step(dt, input); this.gags.step(dt);
@@ -235,10 +240,10 @@ export function createGame(data = null) {
       const hand = p.tool === 1 && byHand(this), riding = p.tool === 1 && s.ride > 0 && !carting && !hand && !p.off; let speed = s.walk;
       if (carting) speed = CART[s.cart] + s.walk * 0.4 + (this.hole.def.path && this.rec.finished && this.hole.inside(p.x, p.z) ? 3.5 + s.lane : 0); // Smooth going on a path you have cleared
       else if (hand && input.using) speed *= CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)].walk;
-      else if (p.tool === 1 && input.using) speed *= s.mowSpeed * lerp(1, s.drag, p.load);
+      else if (p.tool === 1 && input.using) speed *= s.mowSpeed * (s.ride ? 1 : PUSH) * lerp(1, s.drag, p.load);
       else if (riding) speed *= Math.max(1.35, s.mowSpeed) * (input.sprint ? 1.4 : 1);
       else if (input.sprint) speed *= 1.5;
-      if (wet) speed *= s.wade;
+      if (wet) speed *= s.wade; if (input.holding && this.mend?.o && !this.mend.need && !this.mend.pile) speed *= 0.12; // Holding E is also the brake
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw); let ix = input.x ?? 0, iz = input.z ?? 0;
       const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
       if (riding || carting) ix *= 0.35;

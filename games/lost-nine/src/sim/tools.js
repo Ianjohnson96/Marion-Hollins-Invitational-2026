@@ -26,7 +26,7 @@ function clear(game, x, z, r, run, extra = 1) {
   for (const h of game.near(x, z, r)) {
     const q = run(h); if (!q) continue;
     out.cells += q.cells; out.units += q.units; out.tall += q.tall; out.touched += q.touched; if (q.kind) out.kind = q.kind;
-    out.value += q.units * game.rate(h) * game.comboNow() * extra;
+    out.value += q.units * game.rate(h) * game.payNow() * extra;
     if (q.patches) for (const [px, pz] of q.patches) game.events.push({ type: 'patch', x: px, z: pz });
   }
   return out;
@@ -66,7 +66,7 @@ function cutByHand(game, dt) {
   const q = clear(game, x, z, r, (h) => (h.def.tough > s.grade ? (tooTough(game, h, x, z), null) : Q.long ? h.clearRect(MOW, x, z, p.yaw, r * 2, Q.long, Q.deep, game.time, 0.2) : h.clearCircle(MOW, x, z, r, Q.deep, game.time, Q.rate ? 0 : 0.3)), (gold ? GILT_PAY : 1) * (lucky ? CLEAN_PAY : 1));
   game.events.push({ type: 'cut', x, z, n: q.cells, tall: q.tall, kind: q.kind, hand: gold ? 'gilt' : Q.id, r, clean: lucky && q.cells > 0 }); if (!q.cells) return;
   game.worked(); game.totals.cells += q.cells; game.toBag(q.units * (q.kind === K.MOSS ? 0.3 : 1), q.value);
-  if (s.coins && Math.random() < s.coins * q.cells) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
+  if (s.coins && Math.random() < s.coins * q.cells) game.earnCash(COIN_PAY * game.rate(game.hole) * game.payNow(), 'coin', x, z);
 }
 
 /** Metres of straight cutting that make one clean stripe, and how much of it is paid again for each stripe in a row. */
@@ -98,7 +98,7 @@ export function useTool(game, dt) {
     stripe(game, r, x, z); if (!r.cells) return;
     game.worked(); game.totals.cells += r.cells; game.toBag(r.units * s.mulch * (r.kind === K.MOSS ? 0.3 : 1), r.value); // Moss squashes flat, and there is no bin on a path
     game.events.push({ type: 'cut', x, z, n: r.cells, tall: r.tall, kind: r.kind, neat: neat > 1 });
-    if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.comboNow(), 'coin', x, z);
+    if (s.coins && Math.random() < s.coins * r.cells / 4) game.earnCash(COIN_PAY * game.rate(game.hole) * game.payNow(), 'coin', x, z);
   } else if (p.tool === 2) useLeaves(game, dt);
   else if (p.tool === 3) {
     const T = CHOPPERS[s.chop], saw = !T.rate; let R = T.r * s.snipReach; if (!saw && game.stroke > 0) return;
@@ -161,7 +161,7 @@ function takeLeaves(game, h, x, z, r, max = 1e9) {
     if (L.state[i] === 2) continue;
     const dx = L.x[i] - x, dz = L.z[i] - z;
     if (dx * dx + dz * dz > r * r) continue;
-    const v = game.leafValue(h) * game.comboNow(), q = game.pile ??= { n: 0, v: 0, t: 0, x, z }; q.n++; q.v += v; q.t = game.time; q.x = x; q.z = z;
+    const v = game.leafValue(h) * game.payNow(), q = game.pile ??= { n: 0, v: 0, t: 0, x, z }; q.n++; q.v += v; q.t = game.time; q.x = x; q.z = z;
     L.drop(i); n++; game.leafGone(h);
     game.toBag(0.09, v);
     if (game.bagFull()) break;
@@ -242,7 +242,7 @@ export function damage(game, o, amount, by = 'smash') {
   if (o.hp > 0) return;
   o.hp = 0;
   const id = Object.keys(JOBS).find((j) => JOBS[j].types?.includes(o.type));
-  const v = OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.comboNow()), bulk = by === 'smash' ? OBJECTS[o.type].bulk : 0;
+  const v = OBJECTS[o.type].pay * game.rate(h) * (by === 'staff' ? 1 : game.payNow()), bulk = by === 'smash' ? OBJECTS[o.type].bulk : 0;
   if (bulk) { game.toBag(bulk, v * 0.6); game.earnCash(v * 0.4, by, o.x, o.z); } else game.earnCash(v, by, o.x, o.z); // A felled bush goes in the bag
   if (o.type === 'bush' || o.type === 'sapling') game.totals.felled = (game.totals.felled ?? 0) + 1; game.events.push({ type: 'broke', what: o.type, x: o.x, z: o.z });
   if (id && h.jobs[id]) h.jobs[id].left--;
