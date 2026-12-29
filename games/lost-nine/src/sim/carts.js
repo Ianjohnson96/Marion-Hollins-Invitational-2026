@@ -27,7 +27,7 @@ export function createHire(game) {
       if (on.length === b - a + 1) ways.push(stitch(on, true, false)); else { if (on.length) ways.push(stitch(on, false, false)); if (off.length) ways.push(stitch(off, false, true)); }
     }
   };
-  const fare = (n) => FARE * legs[n - 1].pay * game.stats.fares * game.stats.income;
+  const fare = (n) => FARE * Math.min(legs[n - 1].pay, game.ceiling) * game.stats.fares * game.stats.income;
   const put = (c) => {
     const { pts, at } = c.way; while (c.i < pts.length - 2 && at[c.i + 1] < c.s) c.i++;
     const a = pts[c.i], b = pts[c.i + 1] ?? a, l = at[c.i + 1] - at[c.i] || 1, t = Math.min(1, (c.s - at[c.i]) / l), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;

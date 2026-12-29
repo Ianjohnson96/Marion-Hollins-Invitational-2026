@@ -1,5 +1,5 @@
 import { DAYS, dayOf } from '../data/golf.js';
-import { BAYS, BOARD, COURSES, frontOf } from '../data/course.js';
+import { BAYS, BOARD, COURSES, frontOf, spotOf } from '../data/course.js';
 import { LETTERS } from '../data/letters.js';
 import { REPAIRS } from '../data/club.js';
 import { MENDS, greenOf, JOBS, OBJECTS, S, doneAt } from './hole.js';
@@ -13,13 +13,13 @@ import { createGuests } from './guests.js';
 import { createHire } from './carts.js';
 import { createMechanic } from './mechanic.js';
 import { createBoard } from './board.js';
-import { FULL, blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
+import { FULL, MOW, blasts, DECK, objectsNear, pickUp, pull, damage, useTool } from './tools.js';
 import { deriveStats, nextPrice } from './upgrades.js';
 import { clamp, lerp, turn } from './rng.js';
 import { CUTTERS, ON_WHEELS, byHand } from '../data/ladders.js';
 
 export { toolsOwned, leafModes } from './tools.js';
-const HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
+const AHEAD = 2, PATH_PAY = 0.45, HOLE_BONUS = 150, LEG_BONUS = 45, LAWN = 1.33, FIND_PAY = 12, /** how close to a station, or to a locker, counts as being there */ STATION_NEAR = 2.9, LOCKER_NEAR = 6, CART = [0, 8.5, 11.5];
 
 /** With the tube fitted nothing is ever emptied, so whoever celebrates that does it every so many seconds instead. */
 const PARADE = 40;
@@ -50,8 +50,10 @@ export function createGame(data = null) {
     percent(n) { return this.logOf(n).finished ? 100 : Math.min(99, Math.floor(this.holes[n - 1].share() * 100)); },
     total() { let v = 0; for (const h of this.holes) v += (h.def.path ? 0.25 : 1) * this.percent(h.def.id); return Math.floor(v / (this.course.holes.length + 1 + this.course.legs.length * 0.25)); },
     comboNow() { return 1 + (this.stats.comboMax - 1) * this.combo.level; },
-    /** What work is worth on a hole. The lawn keeps up with the rest of the course. */
-    payOf(h) { return h.def.pay * (h.def.grounds ? LAWN ** this.done : 1); },
+    /** The most any work pays yet: what the hole two on from your next one is worth. A far corner is no use to somebody with scissors. */
+    get ceiling() { const H = this.course.holes; return H[Math.min(H.length - 1, this.done + AHEAD)].pay; },
+    /** What work is worth on a hole. The lawn keeps up with the rest of the course, and a cart path is quick to cut, so it pays less. */
+    payOf(h) { return h.def.grounds ? h.def.pay * LAWN ** this.done : Math.min(h.def.pay, this.ceiling) * (h.def.path ? PATH_PAY : 1); },
     rate(h) { return this.payOf(h) * this.stats.price * this.stats.income; },
     leafValue(h) { return h.def.leafPay * this.rate(h) * this.stats.leafPay; },
     /** Holes a circle might touch. */
@@ -116,7 +118,7 @@ export function createGame(data = null) {
     /** Where the tool locker stands beside a tee. */
     locker(def) { const c = Math.cos(def.turn), s = Math.sin(def.turn); return [def.tee[0] - 3.6 * c + 1.5 * s, def.tee[1] + 3.6 * s + 1.5 * c]; },
     /** The mowers standing in the yard: every one you own, except the one you are using. */
-    parked() { const s = this.stats, now = s.cutter < ON_WHEELS ? -1 : s.ride ? s.ride + 1 : s.engine ? 1 : 0, out = []; for (let i = 0; i <= now; i++) if (i < now || (this.player.tool !== 1 || this.player.cart > 0.5 || byHand(this))) out.push(i); return out; },
+    parked() { const s = this.stats, now = s.cutter < ON_WHEELS ? -1 : s.ride ? s.ride + 1 : s.engine ? 1 : 0, out = []; for (let i = 0; i <= now; i++) if (i < now || (this.player.tool !== 1 || this.player.cart > 0.5 || this.player.off || byHand(this))) out.push(i); return out; },
 
     // ---- Building work
     /** The next job on a building, or null when it is finished. */
@@ -201,10 +203,19 @@ export function createGame(data = null) {
       if (input.interact && this.action?.do) this.action.do();
     },
 
+    /** Anything big waits at its stand while you are in the yard, and comes back at the gate. If there is still something to cut in there, ask and it comes in. */
+    valet(dt, input) {
+      const p = this.player, Y = this.course.yard, room = p.off ? 0.6 : 0, big = this.stats.ride > 1 && p.tool === 1 && !byHand(this) && p.cart < 0.5 && Math.abs(p.x - Y.x) < Y.hw + room && Math.abs(p.z - Y.z) < Y.hd + room;
+      if (!big) { p.off = false; return; } this.sent = input.using && (!p.off || this.toCut(2.6)) ? 0.8 : (this.sent ?? 0) - dt; const was = p.off; p.off = this.sent <= 0;
+      if (p.off && !was) this.events.push({ type: 'valet', x: p.x, z: p.z });
+    },
+    /** Is there anything left to mow within r metres? */
+    toCut(r) { const p = this.player, h = this.hole; for (let z = -r; z <= r; z += 0.25) for (let x = -r; x <= r; x += 0.25) { const c = h.idx(p.x + x, p.z + z); if (c >= 0 && h.stage[c] && MOW.includes(h.kind[c])) return true; } return false; },
+
     move(dt, input) {
-      const p = this.player, s = this.stats, w = this.world, wet = this.surfaceAt(p.x, p.z) === S.WATER;
+      this.valet(dt, input); const p = this.player, s = this.stats, w = this.world, wet = this.surfaceAt(p.x, p.z) === S.WATER;
       const carting = s.cart > 0 && input.sprint && !input.using && !wet; p.cart += ((carting ? 1 : 0) - p.cart) * (1 - Math.exp(-9 * dt));
-      const hand = p.tool === 1 && byHand(this), riding = p.tool === 1 && s.ride > 0 && !carting && !hand; let speed = s.walk;
+      const hand = p.tool === 1 && byHand(this), riding = p.tool === 1 && s.ride > 0 && !carting && !hand && !p.off; let speed = s.walk;
       if (carting) speed = CART[s.cart] + s.walk * 0.4 + (this.hole.def.path && this.rec.finished && this.hole.inside(p.x, p.z) ? 3.5 + s.lane : 0); // Smooth going on a path you have cleared
       else if (hand && input.using) speed *= CUTTERS[Math.min(s.cutter, ON_WHEELS - 1)].walk;
       else if (p.tool === 1 && input.using) speed *= s.mowSpeed * lerp(1, s.drag, p.load);
@@ -223,7 +234,7 @@ export function createGame(data = null) {
       for (const [o] of objectsNear(this, p.x, p.z, 0.3)) { if (!OBJECTS[o.type].solid) continue; if (s.swallow > 1 && riding) damage(this, o, 99); else push(o.x, o.z, o.r + 0.3); }
       for (const b of this.near(p.x, p.z, 1)) if (!b.def.noBin) push(b.def.trailer[0], b.def.trailer[1], 1.1);
       if (s.gerald) this.makeWay(dt);
-      if (Math.abs(p.x + 12) < 14) for (const i of this.parked()) if (BAYS[i][3]) push(BAYS[i][0], BAYS[i][1], BAYS[i][3] + 0.3);
+      if (Math.abs(p.x + 12) < 14) for (const i of this.parked()) if (BAYS[i][3]) { const [x, z, r] = spotOf(BAYS[i]); push(x, z, r + 0.3); }
       if (Math.abs(p.x + 12) < 14) push(BOARD.x, BOARD.z, 0.75);
       w.collide(p, carting || riding ? 0.45 : 0.3);
       p.speed = Math.hypot(p.vx, p.vz);

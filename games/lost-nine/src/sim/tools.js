@@ -83,6 +83,7 @@ function stripe(game, r, x, z) {
 export function useTool(game, dt) {
   const p = game.player, s = game.stats, now = game.time;
   const skilled = (r, extra, x, z) => { game.toBag(r.units, r.value); game.earnCash(r.value * extra, 'skill', x, z); game.worked(); game.events.push({ type: 'cut', x, z, n: r.cells, tall: 0, kind: r.kind }); };
+  if (p.tool === 1 && p.off) return;
   if (p.tool === 1 && byHand(game)) cutByHand(game, dt);
   else if (p.tool === 1) {
     if (game.bagFull()) { p.load = 0; game.complain(); return; }

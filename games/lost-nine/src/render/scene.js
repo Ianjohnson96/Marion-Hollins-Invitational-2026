@@ -163,7 +163,7 @@ export class View {
     u.uTime.value = t; this.ground.sync(this.renderer); this.syncTools(game);
     if ((this.look2 = (this.look2 ?? 0) - dt) < 0) { this.look2 = 0.25; this.dressClub(game); }
     // Camera
-    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting && !byHand(game), ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; if (Math.abs((this.eyeH ?? want) - want) > 1) this.eyeH = want; /* rising slowly through the bodywork shows its insides */ this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
+    const carting = p.cart > 0.5, riding = p.tool === 1 && s.ride > 0 && !carting && !byHand(game) && !p.off, ride = RIDES[s.ride], want = carting ? 1.52 : riding ? ride.eye : 1.62; if (Math.abs((this.eyeH ?? want) - want) > 1) this.eyeH = want; /* rising slowly through the bodywork shows its insides */ this.eyeH = lerp(this.eyeH ?? want, want, 1 - Math.exp(-6 * dt)); this.bite *= Math.exp(-7 * dt);
     this.bob += p.speed * dt * (riding || carting ? 0.9 : 2.55); const amp = (cam.calm ? 0 : 1) * Math.min(1, p.speed / 3) * (riding || carting ? 0.012 : 0.034);
     const g0 = floor(p.x, p.z), wet = game.surfaceAt(p.x, p.z) === S.WATER; this.groundY = lerp(this.groundY ?? g0, g0, 1 - Math.exp(-14 * dt)); if (Math.abs(this.groundY - g0) > 2) this.groundY = g0;
     this.shake = Math.max(0, this.shake - dt * 1.9); const sh = cam.calm ? 0 : this.shake * this.shake * 0.09 + (cam.using && p.tool === 1 && !byHand(game) ? this.bite * 0.0035 * (1 + s.ride * 0.5) : 0);
@@ -182,7 +182,7 @@ export class View {
     this.sun.target.position.set(lx, 0, lz); this.sun.position.set(lx, 0, lz).addScaledVector(this.sunDir, 85); this.handSun.position.copy(this.sunDir).applyQuaternion(camera.quaternion.clone().invert()).multiplyScalar(5);
 
     // Machine
-    const mow = this.mower, on = p.tool === 1 && !byHand(game) && !cam.free && !carting && !game.hammering && !game.mending && !game.rolling, using = cam.using, sin = Math.sin(p.mowYaw), cos = Math.cos(p.mowYaw), d = s.ride ? ride.back : 1.25, mx = p.x - sin * d, mz = p.z - cos * d, slope = (l) => Math.atan((y(mx - sin * l, mz - cos * l) - y(mx + sin * l, mz + cos * l)) / (2 * l)), U = mow.userData;
+    const mow = this.mower, on = p.tool === 1 && !byHand(game) && !p.off && !cam.free && !carting && !game.hammering && !game.mending && !game.rolling, using = cam.using, sin = Math.sin(p.mowYaw), cos = Math.cos(p.mowYaw), d = s.ride ? ride.back : 1.25, mx = p.x - sin * d, mz = p.z - cos * d, slope = (l) => Math.atan((y(mx - sin * l, mz - cos * l) - y(mx + sin * l, mz + cos * l)) / (2 * l)), U = mow.userData;
     mow.visible = on;
     if (on) {
       const big = 0.5 + s.ride * 0.5, k = (U.shake ?? 0) * (using ? 1.6 : 1); mow.position.set(mx, floor(mx, mz) + rand(k), mz); mow.rotation.set(slope(big) + this.bite * 0.012, p.mowYaw, rand(k * 0.6), 'YXZ');

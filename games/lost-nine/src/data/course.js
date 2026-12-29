@@ -49,8 +49,13 @@ export const STATIONS = {
 export const COUNTER = [7.3, -13.4];
 /** The jobs board, just inside the gate, facing the yard. */
 export const BOARD = { x: -5.4, z: -4.1 };
-/** Where each mower lives when you are not using it, oldest first: x, z, which way it points, and how much room it takes up. */
-export const BAYS = [[-20.2, -1.6, -1.5], [-20.2, 0.3, -1.6], [-20.3, 2.7, -1.5], [-10.6, 5.4, -1.2, 1.5], [-10.4, -3.2, -1.9, 2.2], [-13.5, 20.6, -2.5, 3.4]];
+/**
+ * Where each mower lives when you are not using it, oldest first: x, z, which way it points, how much room it takes up, and how
+ * far ahead of its back wheels the middle of it is. The small ones go under the roof. The big ones have a park of their own behind the sheds.
+ */
+export const BAYS = [[-20.2, -1.6, -1.5], [-20.2, 0.3, -1.6], [-20.3, 2.7, -1.5], [-5.6, 22.4, Math.PI, 1.5, 0.9], [-5.6, 20.2, 0, 1.9, 1.7], [-14.2, 23.6, 0, 3.4, 3]];
+/** The ground one of the big ones covers: x, z, radius. */
+export const spotOf = ([x, z, yaw, r, on]) => [x - Math.sin(yaw) * on, z - Math.cos(yaw) * on, r];
 
 const f = Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, frontOf(b, 1)]));
 /** The lawn itself is one more job, with no tee and no green. */
@@ -60,8 +65,8 @@ export const GROUNDS = {
   tall: 0.34, leaves: 520, leafPay: 0.16, trailer: [11, 9], footprints: Object.values(BUILDINGS).map((b) => [b.x, b.z, b.hw, b.hd, !!b.round]).concat(Object.values(STATIONS).map((b) => [b.x, b.z, b.hw, b.hd, false])), yard: YARD,
   paths: [[f.club, [0, -7], [3.6, -2], f.fountain], [[0, -7], [9, -3], f.barn], [[0, -7], [-4.8, -4.6]], [f.fountain, [3.4, 11], f.shop]], pathWidth: 1.25, plazas: [[5, 3, 3.6], [f.club[0], f.club[1] + 0.6, 2.6], [f.barn[0] - 0.8, f.barn[1], 2.4]],
   brambles: [[-18.5, -16.5, 3.4], [-20.5, 15.8, 2.9], [22, 9.5, 2.8], [14, -15, 3]],
-  objects: [['fridge', 11.5, -14, 0.4], ['tyres', 14, -4, 0], ['bath', -9, 17.6, 1], ['trolley', 10, 13, 0.7], ['gnome', -2.6, -10.4, 0], ['sofa', 8.5, -9, 2.6], ['tv', -7.6, 7.4, 1], ['log', 12, 20, 0.4], ['log', -23.4, -12, 1.4]],
-  finds: [[-7, 21.5], [20, 13], [-12.5, -17.5], [11, -22], [14.5, 3.5]],
+  objects: [['fridge', 11.5, -14, 0.4], ['tyres', 14, -4, 0], ['bath', -22.6, 13.4, 1], ['trolley', 10, 13, 0.7], ['gnome', -2.6, -10.4, 0], ['sofa', 8.5, -9, 2.6], ['tv', -7.6, 7.4, 1], ['log', 12, 20, 0.4], ['log', -23.4, -12, 1.4]],
+  finds: [[-24.8, 6.5], [20, 13], [-12.5, -17.5], [11, -22], [14.5, 3.5]],
 };
 
 /** Room each landmark takes up, as a radius. Nothing grows under it. The rose arch stands over the way in instead. */

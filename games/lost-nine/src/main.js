@@ -131,6 +131,7 @@ function drain() {
       case 'combo': hud.banner(e.combo.name, `${e.combo.text}. ${e.combo.joke}`, 6, 'new'); view.fx.confetti(p.x, p.z, 50); break;
       case 'moan': hud.say(pick(SMALL_TALK.full), 2.6, 'bag'); break;
       case 'tough': hud.say(`${byHand(game) && game.stats.cutter < 4 ? 'Not with those.' : 'This grass is winning.'} It wants a ${MOWERS[e.need - 1].toLowerCase()} or better. Holes 1 and 2 are kinder.`, 3.4, 'tough'); break;
+      case 'valet': if (!game.seen.valet) { game.seen.valet = 1; hud.say('The big ones wait outside. Hold the button to call it in.', 4.5, 'valet'); } break;
       case 'whistle': hud.say(pick(SMALL_TALK.gerald), 2.4, 'gerald'); break;
       case 'letter': hud.post(`<b>From the Greens Committee</b>${e.text}<i>Enclosed: ${money(e.v)}</i>`, 'letter', 10); break;
       case 'find': hud.post(`<b>Lost thing found</b>${FINDS[e.hole][e.i]}`, 'find', 6.5); break;
@@ -295,7 +296,7 @@ function tick(dt) {
   if (mode === 'play') play(dt); else if (mode === 'title') idle(); else if (mode === 'show') runShow(dt); else if (mode === 'putt') { input.turnKeys(dt); runPutt(dt); }
   if (mode !== 'play') cam.using = false;
   if (mode === 'pause') return; cam.dx = input.dx; cam.dy = input.dy; input.dx = input.dy = 0; if (draw) view.frame(dt, game, cam);
-  audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game), surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
+  audio.update(dt, { player: game.player, using: cam.using, stats: game.stats, tool, mode: look(game, 2).key, hand: byHand(game) || game.player.off, surface: game.surfaceAt(game.player.x, game.player.z), progress: game.hole.overall(), live: ['play', 'show', 'putt', 'result'].includes(mode), combo: game.combo.level, game });
 }
 if (settings.quality === 'auto') { if (knew && knew.tier !== view.quality) view.setQuality(knew.tier, game, true); autoStart(); }
 idle(); document.getElementById('loading')?.remove(); screens.title({ saved, notice }); requestAnimationFrame(frame);
